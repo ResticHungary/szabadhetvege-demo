@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lovarda Kezelő Minta</title>
+  <meta name="description" content="Kipróbálható lovarda-kezelő demó: vezető, oktató, lovász és bértartó felület, istálló, pályák, tanítványok, statisztika.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="fejlec">
+    <div class="keret fejlec-sor">
+      <div class="logo" aria-hidden="true">🐴</div>
+      <div class="cim">
+        <strong>Lovarda Kezelő</strong>
+        <span class="alcim">demó, kitalált adatokkal</span>
+      </div>
+      <button type="button" class="gomb gomb-szellem tema-gomb" data-act="tema" aria-label="Téma váltása">◐</button>
+    </div>
+    <nav class="keret szerepek" role="tablist" aria-label="Szerepkör">
+      <button type="button" role="tab" data-act="szerep" data-szerep="vezeto">Vezető</button>
+      <button type="button" role="tab" data-act="szerep" data-szerep="oktato">Oktató</button>
+      <button type="button" role="tab" data-act="szerep" data-szerep="lovasz">Lovász</button>
+      <button type="button" role="tab" data-act="szerep" data-szerep="berto">Bértartó</button>
+      <button type="button" role="tab" data-act="szerep" data-szerep="foglalo">Foglaló (előzetes)</button>
+    </nav>
+  </header>
+
+  <main class="keret" id="app" aria-live="polite">
+    <noscript><p class="kartya">Az alkalmazás futtatásához engedélyezd a JavaScriptet.</p></noscript>
+  </main>
+
+  <footer class="keret lablec">
+    <p>Demó: belépés nélkül, az adatok csak ebben a böngészőben tárolódnak. Fizetős funkció nincs benne.</p>
+    <button type="button" class="gomb gomb-veszely" data-act="visszaallit">Minta adatok visszaállítása</button>
+  </footer>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="logika.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
