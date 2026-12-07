@@ -1,0 +1,889 @@
+<title>Szabad Hétvége</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Szabad Hétvége: vidéki szállások keresése. A legtöbb szállás itt is foglalható, a szállás saját foglalójával; a foglalás közvetlenül a szállásadónál jön létre, jutalék nélkül. Teszt-weboldal.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Source+Sans+3:wght@400;600;700&display=swap">
+<script>
+/* animációk csak akkor, ha az IntersectionObserver létezik és nincs reduced-motion; különben a tartalom végig látszik */
+(function(){try{var d=document.documentElement;if("IntersectionObserver" in window&&!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)){d.classList.add("js-anim");setTimeout(function(){if(!window.__rvReady)d.classList.add("rv-done")},4000)}}catch(e){}})();
+</script>
+<style>
+/* Elrendezés: sötét fenyőzöld fejsáv a keresővel, alatta bal oldali szűrőoszlop + találati kártyák; telefonon egy oszlop. */
+:root{
+  --paper:#F1F4F0; --surface:#FFFFFF; --surface-2:#E7ECE6; --ink:#17221D; --muted:#56635B; --line:#D3DBD2;
+  --brand:#1D4A42; --brand-ink:#F4F7F2; --brand-soft:#DCEAE5; --accent:#E3A93E; --accent-ink:#2A1C02;
+  --free:#2C7A4B; --free-soft:#DDF0E3; --busy:#A8402C; --busy-soft:#F7E0DA; --warn:#8A5E0C; --warn-soft:#F7ECD3;
+  --focus:#1F6FD1;
+  --f-display:"Bricolage Grotesque", "Trebuchet MS", system-ui, sans-serif;
+  --f-body:"Source Sans 3", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --r:10px; --shadow:0 1px 2px rgba(20,35,28,.06), 0 6px 18px rgba(20,35,28,.07);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --paper:#0F1512; --surface:#17201B; --surface-2:#1F2A24; --ink:#E5ECE6; --muted:#9BA9A0; --line:#2D3A33;
+  --brand:#14332D; --brand-ink:#EAF2EE; --brand-soft:#1E3A33; --accent:#EDBA58; --accent-ink:#241700;
+  --free:#6CCB8E; --free-soft:#173726; --busy:#F09079; --busy-soft:#3D1F18; --warn:#E8BC62; --warn-soft:#3A2D12;
+  --focus:#7DB4FF; --shadow:0 1px 2px rgba(0,0,0,.3), 0 6px 18px rgba(0,0,0,.25); color-scheme:dark } }
+:root[data-theme="dark"]{
+  --paper:#0F1512; --surface:#17201B; --surface-2:#1F2A24; --ink:#E5ECE6; --muted:#9BA9A0; --line:#2D3A33;
+  --brand:#14332D; --brand-ink:#EAF2EE; --brand-soft:#1E3A33; --accent:#EDBA58; --accent-ink:#241700;
+  --free:#6CCB8E; --free-soft:#173726; --busy:#F09079; --busy-soft:#3D1F18; --warn:#E8BC62; --warn-soft:#3A2D12;
+  --focus:#7DB4FF; --shadow:0 1px 2px rgba(0,0,0,.3), 0 6px 18px rgba(0,0,0,.25); color-scheme:dark }
+
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.5;margin:0}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
+h1,h2,h3{font-family:var(--f-display);line-height:1.15;text-wrap:balance;margin:0}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:4px}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.muted{color:var(--muted)}
+.num{font-variant-numeric:tabular-nums}
+
+/* fejsáv */
+.top{background:var(--brand);color:var(--brand-ink)}
+.top .wrap{padding-block:18px 84px}
+.brandrow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--f-display);font-weight:800;font-size:1.35rem;letter-spacing:-.01em;text-decoration:none}
+.logo svg{flex:none}
+.top .claim{margin-top:28px;max-width:40ch}
+.top h1{font-size:clamp(1.8rem, 4.4vw, 2.8rem);font-weight:800;letter-spacing:-.02em}
+.top p{margin:10px 0 0;opacity:.85;font-size:1.05rem}
+.pill-note{font-size:.85rem;border:1px solid color-mix(in srgb, var(--brand-ink) 30%, transparent);border-radius:999px;padding:4px 12px}
+
+/* kereső */
+.search{margin-top:-64px;background:var(--surface);border-radius:14px;box-shadow:var(--shadow);border:1px solid var(--line);padding:14px}
+.modes{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.modes button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);border-radius:999px;padding:7px 14px;cursor:pointer}
+.modes button[aria-selected="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.fields{display:grid;gap:10px;grid-template-columns:1.3fr 1fr 1fr .9fr .7fr .7fr auto;align-items:end}
+.fields.mikor{grid-template-columns:1.4fr .8fr 1.3fr .9fr .7fr .7fr auto}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field label,.lbl{font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+input,select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-height:44px;width:100%;min-width:0}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;min-height:44px}
+.seg label{flex:1;display:flex;align-items:center;justify-content:center;font-size:.92rem;font-weight:600;cursor:pointer;padding:0 8px;text-transform:none;letter-spacing:0;color:var(--ink);border-left:1px solid var(--line);position:relative}
+.seg label:first-child{border-left:0}
+.seg input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
+.seg label:has(input:checked){background:var(--brand-soft);color:var(--ink)}
+.seg label:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:-3px}
+.btn{font:inherit;font-weight:700;border:0;border-radius:8px;padding:10px 18px;min-height:44px;cursor:pointer;background:var(--accent);color:var(--accent-ink);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn:hover{filter:brightness(1.05)}
+.btn[disabled]{opacity:.45;cursor:not-allowed;filter:none}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.formerr{color:var(--busy);font-weight:600;margin:8px 0 0;font-size:.95rem}
+
+/* elv-sáv */
+.how{display:flex;gap:10px 22px;flex-wrap:wrap;margin:18px 0 4px;font-size:.93rem;color:var(--muted)}
+.how b{color:var(--ink)}
+
+/* tartalom */
+.main{display:grid;grid-template-columns:250px minmax(0,1fr);gap:22px;margin:18px auto 40px;align-items:start}
+aside{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;position:sticky;top:12px}
+aside h2{font-size:1.05rem;margin-bottom:10px}
+aside fieldset{border:0;padding:0;margin:0 0 14px}
+aside legend{font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;padding:0}
+.chk{display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer}
+.chk input{width:18px;height:18px;min-height:0;accent-color:var(--brand)}
+.resbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.resbar h2{font-size:1.25rem}
+.resbar .field{flex-direction:row;align-items:center;gap:8px}
+.resbar select{width:auto}
+.list{display:flex;flex-direction:column;gap:14px}
+
+.card{display:grid;grid-template-columns:230px minmax(0,1fr) 210px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.card .pic{position:relative;min-height:170px;background:var(--surface-2)}
+.card .pic .illus{position:absolute;inset:0;width:100%;height:100%;display:block}
+.card .body{padding:14px 16px;min-width:0;display:flex;flex-direction:column;gap:6px}
+.card h3{font-size:1.2rem}
+a.pic{display:block;color:inherit}
+.card .pic-more{position:absolute;left:8px;bottom:8px;background:rgba(20,26,18,.74);color:#F2F4EC;font-size:.78rem;padding:2px 9px;border-radius:6px;z-index:1}
+.card h3 .dlink{color:inherit;text-decoration:underline;text-decoration-color:color-mix(in srgb, currentColor 35%, transparent);text-underline-offset:3px}
+.card h3 .dlink:hover{text-decoration-color:currentColor}
+.place{color:var(--muted);font-size:.93rem}
+.meta{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:.92rem}
+.score{display:inline-flex;align-items:center;gap:6px;font-weight:700}
+.score .b{background:var(--brand);color:var(--brand-ink);border-radius:6px 6px 6px 0;padding:1px 7px;font-variant-numeric:tabular-nums}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:.8rem;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--muted)}
+.desc{font-size:.93rem;margin:0}
+.side{padding:14px 16px;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:8px;justify-content:space-between;text-align:right;min-width:0}
+.state{align-self:flex-end;font-size:.82rem;font-weight:700;border-radius:999px;padding:3px 10px;text-align:left}
+.state.ok{background:var(--free-soft);color:var(--free)}
+.state.busy{background:var(--busy-soft);color:var(--busy)}
+.state.warn{background:var(--warn-soft);color:var(--warn)}
+.price{font-family:var(--f-display);font-size:1.5rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.price small{display:block;font-family:var(--f-body);font-size:.82rem;font-weight:400;color:var(--muted)}
+.sugg{display:flex;flex-direction:column;gap:6px;padding-top:6px;border-top:1px dashed var(--line);margin-top:4px}
+.sugg .lbl{text-transform:none;letter-spacing:0;font-size:.85rem}
+.wins{display:flex;gap:6px;flex-wrap:wrap}
+.win{font:inherit;font-size:.86rem;text-align:left;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:6px 9px;cursor:pointer;font-variant-numeric:tabular-nums}
+.win b{display:block;font-weight:700}
+.win span{color:var(--muted);font-size:.8rem}
+.win[aria-pressed="true"]{border-color:var(--brand);background:var(--brand-soft);box-shadow:inset 0 0 0 1px var(--brand)}
+.empty{background:var(--surface);border:1px dashed var(--line);border-radius:var(--r);padding:24px;text-align:center;color:var(--muted)}
+.nowin{font-size:.9rem;color:var(--muted)}
+.brandside{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap}
+.hostlink{color:inherit;font-size:.9rem;font-weight:700;text-underline-offset:3px}
+.footlinks{display:flex;gap:6px 16px;flex-wrap:wrap;align-items:center}
+.score.na{font-weight:400;font-size:.88rem}
+.linkbtn.modlink{font-size:.85em;opacity:.75}
+.ulist{display:flex;flex-direction:column;gap:6px;padding-top:6px;border-top:1px dashed var(--line);margin-top:4px}
+.ulist .lbl{text-transform:none;letter-spacing:0;font-size:.85rem}
+.ulist .uo{font-size:.86rem;border:1px dashed var(--line);border-radius:8px;padding:6px 9px;color:var(--muted)}
+.ulist .uo b{display:block;font-weight:700;text-decoration:line-through;text-decoration-thickness:1px}
+.ucount{font-weight:700}
+
+/* v5: gyerekkor, babaágy, csillagok, szűrőcsoportok, rugalmas dátum, térkép */
+.agesrow{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+.agesrow .field{width:130px}
+.agesrow .crib{display:flex;flex-direction:column;gap:4px;min-width:0}
+.agesrow .seg{min-width:200px}
+/* v9: gyerekenkénti babaágy-jelölés, csak felnőtteknek szóló szállások jelzése */
+.agesrow .cribchk{display:flex;align-items:center;gap:6px;font-size:.88rem;margin-top:6px;cursor:pointer;text-transform:none;letter-spacing:0;font-weight:500;color:var(--ink)}
+.agesrow .cribchk input{width:18px;height:18px;min-height:0;flex:none;accent-color:var(--brand)}
+.agesrow .cribsum{flex-basis:100%;font-size:.88rem;color:var(--muted);margin:0}
+.adultnote{margin:-4px 0 12px;font-size:.92rem;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.stars{--v:5;display:inline-block;letter-spacing:1px;line-height:1;background:linear-gradient(90deg, var(--accent) calc(var(--v) / 5 * 100%), color-mix(in srgb, var(--muted) 35%, transparent) 0);-webkit-background-clip:text;background-clip:text;color:transparent}
+.fbox > summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.fbox > summary::-webkit-details-marker{display:none}
+.fbox > summary h2{margin:0}
+.fbox > summary .fcount{font-size:.85rem;color:var(--muted);font-weight:600}
+.fbox[open] > summary{margin-bottom:10px}
+aside .grp{font-size:.8rem;font-weight:700;color:var(--muted);margin:8px 0 2px}
+aside select{min-height:40px;padding:7px 9px}
+@media (min-width: 981px){ aside{max-height:calc(100vh - 24px);overflow-y:auto} .fbox > summary{pointer-events:none} .fbox > summary .tg{display:none} }
+.chip.good{border-color:var(--free);color:var(--free)}
+.chip.warn{border-color:var(--warn);color:var(--warn)}
+.win i{font-style:normal;color:var(--free);font-weight:700}
+.mapwrap{margin-bottom:14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.mapwrap .map{height:380px;position:relative;z-index:0;background:var(--surface-2)}
+.mapwrap .mapnote{padding:10px 14px;margin:0;font-size:.9rem;color:var(--muted)}
+.pop b{display:block}
+@media (max-width: 600px){ .mapwrap .map{height:300px} .agesrow .field{width:calc(50% - 7px)} }
+/* v6: foglalás a keresőben, a szállás saját foglalójával (párbeszédablak + beágyazott szállásoldal) */
+.chip.here{border-color:var(--brand);background:var(--brand-soft);color:var(--ink);font-weight:700}
+.chip.ext{border-style:dashed}
+.btn.ext{background:transparent;color:var(--ink);border:1.5px solid var(--ink);text-align:center}
+.extnote{font-size:.88rem;margin:6px 0 0;padding:8px 10px;border-radius:8px;background:var(--warn-soft);color:var(--ink);border:1px solid var(--warn)}
+.booknote{margin:0 0 12px;padding:10px 14px;border-radius:var(--r);background:var(--free-soft);border:1px solid var(--free);color:var(--ink)}
+.bkdlg{border:0;padding:0;margin:auto;inset:0;width:min(1120px, calc(100vw - 32px));height:calc(100vh - 32px);height:calc(100dvh - 32px);max-width:100vw;max-height:100dvh;border-radius:14px;background:var(--surface);color:var(--ink);box-shadow:0 24px 70px rgba(0,0,0,.4);overflow:hidden}
+.bkdlg[open]{display:flex;flex-direction:column}
+.bkdlg::backdrop{background:rgba(8,18,14,.62)}
+.bkhead{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 10px 8px 16px;border-bottom:1px solid var(--line);flex:none}
+.bkhead > div{min-width:0}
+.bkhead h2{font-size:1.1rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bkhead .lbl{display:block;text-transform:none;letter-spacing:0;font-weight:600}
+.bkhead .btn{min-height:40px;padding:6px 14px;flex:none}
+.bkbody{position:relative;flex:1;min-height:0;background:var(--paper)}
+.bkbody iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+.bkload{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:var(--muted)}
+html.dlg-open{overflow:hidden}
+@media (max-width: 640px){ .bkdlg{width:100vw;height:100vh;height:100dvh;border-radius:0;margin:0} .bkhead .lbl{display:none} }
+footer{border-top:1px solid var(--line);font-size:.88rem;color:var(--muted)}
+footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.linkbtn{font:inherit;background:none;border:0;padding:0;color:var(--muted);text-decoration:underline;cursor:pointer}
+.linkbtn.danger{color:var(--busy);font-weight:700}
+
+@media (max-width: 980px){
+  .fields,.fields.mikor{grid-template-columns:1fr 1fr}
+  .fields .go,.fields .wide{grid-column:1 / -1}
+  .main{grid-template-columns:minmax(0,1fr)}
+  aside{position:static}
+  .card{grid-template-columns:200px minmax(0,1fr)}
+  .card .side{grid-column:1 / -1;border-left:0;border-top:1px solid var(--line);text-align:left;flex-direction:row;flex-wrap:wrap;align-items:center}
+  .card .side .state{align-self:center}
+}
+@media (max-width: 600px){
+  .card{grid-template-columns:minmax(0,1fr)}
+  .card .pic{min-height:150px}
+  .top .wrap{padding-block:14px 76px}
+}
+
+/* ---------- animációk (reduced-motion alatt mind kikapcsolva, lásd a lap alján) ---------- */
+@keyframes rvIn{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes rise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@keyframes kb{from{transform:scale(1.02) translate(0,0)}to{transform:scale(1.13) translate(-1.6%,-1.2%)}}
+.js-anim:not(.rv-done) .rv:not(.in){opacity:0}
+.rv.in{animation:rvIn .6s ease var(--d,0ms) backwards}
+.ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+
+.top{position:relative;overflow:hidden}
+.top .heroart{position:absolute;inset:0;z-index:0}
+.top .heroart img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:70% 50%;display:block;animation:kb 26s ease-in-out infinite alternate;transform-origin:70% 60%}
+.top .heroart::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg, rgba(10,28,24,.9) 0%, rgba(10,28,24,.68) 42%, rgba(10,28,24,.12) 100%), linear-gradient(0deg, rgba(10,28,24,.45) 0%, rgba(10,28,24,0) 40%)}
+.top .wrap{position:relative;z-index:1}
+.search{position:relative;z-index:2;animation:rise .8s ease .3s backwards}
+.top .brandrow{animation:fadein .7s ease backwards}
+.top .claim h1{animation:rise .8s ease .1s backwards}
+.top .claim p{animation:rise .8s ease .22s backwards}
+.fields:not([hidden]){animation:fadein .4s ease}
+.list.swap{animation:fadein .4s ease}
+.card{transition:transform .28s ease, box-shadow .28s ease}
+.card .pic{overflow:hidden}
+.card .pic .illus,.card .pic .ph{transition:transform .7s ease}
+@media (hover:hover){
+  .card:hover{transform:translateY(-3px);box-shadow:var(--shadow)}
+  .card:hover .pic .illus,.card:hover .pic .ph{transform:scale(1.06)}
+}
+@media (prefers-reduced-motion: reduce){ *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important} .js-anim .rv{opacity:1!important} }
+</style>
+
+<header class="top">
+  <div class="heroart"><img src="img/hero-portal.jpg" alt="Vidéki vendégházak a dombok és erdők között" loading="eager" fetchpriority="high" decoding="async" onerror="this.parentNode.remove()"></div>
+  <div class="wrap">
+    <div class="brandrow">
+      <a class="logo" href="./" id="logo-link">
+        <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="var(--accent)"/><path d="M6 24 L13 14 L18 20 L22 15 L28 24Z" fill="var(--brand)"/><circle cx="24" cy="10" r="3" fill="var(--brand)"/></svg>
+        Szabad Hétvége
+      </a>
+      <span class="brandside"><span class="pill-note">Teszt-weboldal, kitalált szállásokkal</span><a class="hostlink" href="beallitasok.html">Szállásadóknak</a></span>
+    </div>
+    <div class="claim">
+      <h1>Hova mennél, és mikor?</h1>
+      <p>Vidéki vendégházak egy helyen. Mi megmutatjuk, hol van szabad hely. A foglalás közvetlenül a szállásadónál jön létre, jutalék nélkül.</p>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <form class="search" id="search" novalidate>
+    <div class="modes" role="tablist" aria-label="Keresési mód">
+      <button type="button" role="tab" id="mode-datum" aria-selected="true" aria-controls="fields-datum">Dátumra keresek</button>
+      <button type="button" role="tab" id="mode-mikor" aria-selected="false" aria-controls="fields-mikor" tabindex="-1">Mikor tudok menni?</button>
+    </div>
+
+    <div class="fields" id="fields-datum" role="tabpanel" aria-labelledby="mode-datum">
+      <div class="field"><label for="q-region">Úti cél, régió</label>
+        <select id="q-region"></select></div>
+      <div class="field"><label for="q-from">Érkezés</label><input type="date" id="q-from" required></div>
+      <div class="field"><label for="q-to">Távozás</label><input type="date" id="q-to" required></div>
+      <div class="field"><label for="q-flex">Rugalmasság</label><select id="q-flex"></select></div>
+      <div class="field"><label for="q-adults">Felnőtt</label><select id="q-adults"></select></div>
+      <div class="field"><label for="q-children">Gyerek</label><select id="q-children"></select></div>
+      <div class="field go"><button class="btn" type="submit" id="q-go">Keresés</button></div>
+    </div>
+
+    <div class="fields mikor" id="fields-mikor" role="tabpanel" aria-labelledby="mode-mikor" hidden>
+      <div class="field"><label for="m-region">Úti cél, régió</label><select id="m-region"></select></div>
+      <div class="field"><label for="m-nights">Hány éj?</label><select id="m-nights"></select></div>
+      <div class="field wide"><span class="lbl" id="m-mode-l">Mikor?</span>
+        <div class="seg" role="radiogroup" aria-labelledby="m-mode-l">
+          <label><input type="radio" name="m-mode" id="m-mode-hetvege" value="hetvege" checked>Hétvége</label>
+          <label><input type="radio" name="m-mode" id="m-mode-hetkoznap" value="hetkoznap">Hétköznap</label>
+          <label><input type="radio" name="m-mode" id="m-mode-barmikor" value="barmikor">Bármikor</label>
+        </div></div>
+      <div class="field"><label for="m-weeks">Időszak</label><select id="m-weeks">
+        <option value="4">Következő 4 hét</option><option value="8" selected>Következő 8 hét</option><option value="12">Következő 12 hét</option><option value="16">Következő 16 hét</option></select></div>
+      <div class="field"><label for="m-adults">Felnőtt</label><select id="m-adults"></select></div>
+      <div class="field"><label for="m-children">Gyerek</label><select id="m-children"></select></div>
+      <div class="field go"><button class="btn" type="submit" id="m-go">Mutasd</button></div>
+    </div>
+    <div class="agesrow" id="ages-row" hidden></div>
+    <p class="formerr" id="q-err" role="alert" hidden></p>
+  </form>
+
+  <div class="how">
+    <span><b>1.</b> Itt keresel és összehasonlítasz.</span>
+    <span><b>2.</b> Az „Azonnal foglalható itt” jelölésű szállást itt is lefoglalhatod: a szállás saját foglalója nyílik meg, ugyanúgy, mintha az oldalán foglalnál.</span>
+    <span><b>3.</b> A szerződés és a fizetés közvetlenül a szállásadóval jön létre, mi csak a keretet adjuk. A többi szállásnál a gomb a szállás saját oldalára visz.</span>
+  </div>
+</div>
+
+<div class="wrap main">
+  <aside aria-labelledby="f-title">
+    <details class="fbox" id="f-box" open>
+    <summary><h2 id="f-title">Szűrők</h2><span class="fcount"><span id="f-count"></span> <span class="tg">(megnyitás / bezárás)</span></span></summary>
+    <fieldset>
+      <legend>Elérhetőség</legend>
+      <label class="chk"><input type="checkbox" id="f-free">Csak foglalható szállások</label>
+      <label class="chk"><input type="checkbox" id="f-here">Itt foglalható (a szállás saját foglalójával)</label>
+    </fieldset>
+    <fieldset>
+      <legend>Ár éjszakánként</legend>
+      <label class="sr" for="f-price">Legfeljebb ennyi éjszakánként</label>
+      <select id="f-price">
+        <option value="0">Bármennyi</option><option value="30000">30 000 Ft-ig</option><option value="40000">40 000 Ft-ig</option>
+        <option value="50000">50 000 Ft-ig</option><option value="70000">70 000 Ft-ig</option>
+      </select>
+    </fieldset>
+    <fieldset>
+      <legend>Értékelés</legend>
+      <label class="sr" for="f-rating">Legalább ennyi csillag</label>
+      <select id="f-rating"><option value="0">Bármennyi</option><option value="3">Legalább 3 csillag</option><option value="4">Legalább 4 csillag</option><option value="4.5">Legalább 4,5 csillag</option><option value="4.8">Legalább 4,8 csillag</option></select>
+    </fieldset>
+    <fieldset>
+      <legend>Ellátás</legend>
+      <label class="sr" for="f-meal">Ellátás</label>
+      <select id="f-meal"></select>
+    </fieldset>
+    <fieldset id="f-area"><legend>Környék</legend></fieldset>
+    <fieldset id="f-amen"><legend>Felszereltség</legend></fieldset>
+    <fieldset>
+      <legend>Feltételek</legend>
+      <label class="chk"><input type="checkbox" id="f-cancel">Lemondási díj nélkül</label>
+      <label class="chk"><input type="checkbox" id="f-nodep">Előleg nélkül (mindent a helyszínen)</label>
+      <label class="lbl" for="f-paym" style="display:block;margin-top:6px;text-transform:none;letter-spacing:0">Fizetési mód</label>
+      <select id="f-paym"></select>
+      <label class="lbl" for="f-lang" style="display:block;margin-top:6px;text-transform:none;letter-spacing:0">Beszélt nyelv</label>
+      <select id="f-lang"></select>
+    </fieldset>
+    <button type="button" class="linkbtn" id="f-clear">Szűrők törlése</button>
+    </details>
+  </aside>
+
+  <section aria-labelledby="res-title" style="min-width:0">
+    <div class="resbar">
+      <h2 id="res-title" aria-live="polite">Találatok</h2>
+      <div class="field"><button type="button" class="btn ghost" id="map-btn" aria-pressed="false" aria-controls="map-wrap" style="min-height:40px;padding:6px 14px">Térkép</button><label for="f-sort">Rendezés</label>
+        <select id="f-sort">
+          <option value="ajanlott">Ajánlott</option><option value="ar-nov">Ár szerint, olcsóbb elöl</option>
+          <option value="ar-csokk">Ár szerint, drágább elöl</option><option value="ertekeles">Értékelés szerint</option>
+        </select></div>
+    </div>
+    <p class="muted" id="res-sub" style="margin:-6px 0 12px"></p>
+    <p class="adultnote" id="res-adult" role="status" hidden></p>
+    <div class="mapwrap" id="map-wrap" hidden><div class="map" id="map" role="region" aria-label="Térkép a találatokkal"></div><p class="mapnote" id="mapnote">A térkép betöltése…</p></div>
+    <p class="booknote" id="bk-note" role="status" hidden></p>
+    <div class="list" id="list"></div>
+  </section>
+</div>
+
+<footer>
+  <div class="wrap">
+    <span>Szabad Hétvége, teszt-weboldal. Minden szállás, név és ár kitalált. <span id="test-count"></span></span>
+    <span class="footlinks"><a class="linkbtn" href="beallitasok.html" id="foot-host">Szállásadóknak: foglaló beállításai</a> <a class="linkbtn" href="ertekeles.html" id="foot-mine">Foglalásaim, értékelés</a> <a class="linkbtn modlink" href="moderacio.html" id="foot-mod">Moderáció (belső)</a> <span id="reset-box"><button type="button" class="linkbtn" id="reset">Tesztadatok visszaállítása</button></span></span>
+  </div>
+</footer>
+
+<dialog class="bkdlg" id="bk-dlg" aria-labelledby="bk-title">
+  <div class="bkhead"><div><span class="lbl">A szállás saját foglalója, közvetlenül a szállásadónál</span><h2 id="bk-title">Foglalás</h2></div>
+    <button type="button" class="btn ghost" id="bk-close">Bezárás <span aria-hidden="true">✕</span></button></div>
+  <div class="bkbody"><p class="bkload" id="bk-load">A foglaló betöltése…</p><iframe id="bk-frame" title="Foglalás" src="about:blank"></iframe></div>
+</dialog>
+
+<script src="data.js"></script>
+<script>
+(function(){
+  "use strict";
+  var $ = function(s){ return document.querySelector(s); };
+  var S = window.SH;
+  if(!S){ document.getElementById("list").innerHTML = '<div class="empty">A data.js nem töltődött be, ezért a kereső nem tud működni.</div>'; return; }
+
+  /* görgetésre beúszás: csak ha a html-en van .js-anim (azaz van IntersectionObserver és nincs reduced-motion) */
+  var io = null;
+  if(document.documentElement.classList.contains("js-anim")){
+    try{
+      io = new IntersectionObserver(function(es){ var k = 0; es.forEach(function(en){ if(en.isIntersecting){ en.target.style.setProperty("--d", (Math.min(k++, 6) * 70) + "ms"); en.target.classList.add("in"); io.unobserve(en.target); } }); }, {rootMargin:"0px 0px -6% 0px", threshold:0.05});
+      window.__rvReady = 1;
+    }catch(e){ io = null; }
+  }
+  function reveal(el){ if(io && el){ el.classList.add("rv"); io.observe(el); } }
+  var animNext = true; /* az első kirajzolásnál, kereséskor és módváltáskor animálunk, szűrőnél nem */
+  var WIN_LIMIT = 6;   /* a "Mikor tudok menni?" módban ennyi időpontot mutatunk szállásonként; ha ennyi van, "6+" a felirat */
+  var st = { mode:"datum", region:"", from:"", to:"", adults:2, children:0, nights:2, mmode:"hetvege", weeks:8, flex:0, ages:[], cribFor:[], kidFor:[], picks:{}, upick:{} };
+  var BABY_AGE = 3; /* a keresőben ennyi év alatt (0-2 évesek) jelölhető a babaágy (a szállásoldalon a szállásadó beállítása dönt) */
+
+  /* űrlap feltöltése */
+  function opts(sel, from, to, val, fmt){ var h=""; for(var i=from;i<=to;i++) h += '<option value="'+i+'"'+(i===val?" selected":"")+'>'+(fmt?fmt(i):i)+'</option>'; sel.innerHTML = h; }
+  ["#q-region","#m-region"].forEach(function(id){ $(id).innerHTML = '<option value="">Bárhol</option>' + S.REGIONS.map(function(r){ return '<option>'+r+'</option>'; }).join(""); });
+  opts($("#q-adults"),1,10,2); opts($("#m-adults"),1,10,2); opts($("#q-children"),0,6,0); opts($("#m-children"),0,6,0);
+  opts($("#m-nights"),1,7,2,function(i){ return i + " éj"; });
+  opts($("#q-flex"),0,7,0,function(i){ return i ? "± " + i + " nap" : "Pontos dátum"; });
+  /* felszereltség csoportonként; a fürdőszoba saját/közös is itt van */
+  $("#f-amen").insertAdjacentHTML("beforeend", S.AMEN_GROUPS.map(function(g){
+    var ks = g[1].filter(function(k){ return S.FILTER_AMEN.indexOf(k)>=0 || k==="furdo" || k==="kozosfurdo"; });
+    return ks.length ? '<div class="grp">'+g[0]+'</div>' + ks.map(function(k){ return '<label class="chk"><input type="checkbox" id="f-'+k+'" data-amen="'+k+'">'+S.AMEN[k]+'</label>'; }).join("") : "";
+  }).join(""));
+  $("#f-area").insertAdjacentHTML("beforeend", Object.keys(S.AREA).map(function(k){ return '<label class="chk"><input type="checkbox" id="f-area-'+k+'" data-area="'+k+'">'+S.AREA[k]+'</label>'; }).join(""));
+  $("#f-meal").innerHTML = '<option value="">Bármilyen</option>' + S.MEAL_KEYS.map(function(k){ return '<option value="'+k+'">'+S.MEALS[k]+'</option>'; }).join("");
+  $("#f-paym").innerHTML = '<option value="">Bármelyik</option>' + Object.keys(S.PAYM).map(function(k){ return '<option value="'+k+'">'+S.PAYM[k]+'</option>'; }).join("");
+  $("#f-lang").innerHTML = '<option value="">Bármelyik</option>' + Object.keys(S.LANGS).map(function(k){ return '<option value="'+k+'">'+S.LANGS[k]+'</option>'; }).join("");
+  try{ if(matchMedia("(max-width: 980px)").matches) $("#f-box").open = false; }catch(e){}
+
+  /* gyerekek kora és a babaágy-kérdés (mindkét keresési módban) */
+  function curChildren(){ return +(st.mode==="datum" ? $("#q-children") : $("#m-children")).value; }
+  function isBaby(a){ return a!=="" && a!=null && a < BABY_AGE; }
+  function babyKids(){ return st.ages.filter(isBaby); }
+  /* v9: gyerekenként jelölhető, KINEK kell babaágy; a szám = a bejelölt babakorú gyerekek száma */
+  function cribFlags(){ return st.ages.slice(0, st.children).map(function(a,i){ return isBaby(a) && st.cribFor[i] ? 1 : 0; }); }
+  function cribNeed(){ return S.cribCount(cribFlags()); }
+  /* v10: gyerekágy ugyanígy, a babakor és S.KID_BED_MAX_AGE (10) közötti gyerekeknél; kor nélkül nem jelölhető, mert a kor dönti el, babaágy vagy gyerekágy kell */
+  function isKid(a){ return S.isKidBedAge(a, BABY_AGE); }
+  function kidKids(){ return st.ages.filter(isKid); }
+  function kidFlags(){ return st.ages.slice(0, st.children).map(function(a,i){ return isKid(a) && st.kidFor[i] ? 1 : 0; }); }
+  function kidNeed(){ return S.cribCount(kidFlags()); }
+  function agesRow(){
+    var n = curChildren(); st.ages = st.ages.slice(0,n); while(st.ages.length < n) st.ages.push("");
+    st.cribFor = st.ages.map(function(a,i){ return isBaby(a) && st.cribFor[i] ? 1 : 0; });
+    st.kidFor = st.ages.map(function(a,i){ return isKid(a) && st.kidFor[i] ? 1 : 0; });
+    var row = $("#ages-row"); row.hidden = !n; if(!n){ row.innerHTML = ""; return; }
+    var nb = babyKids().length, nc = S.cribCount(st.cribFor), nk = kidKids().length, nkc = S.cribCount(st.kidFor);
+    row.innerHTML = st.ages.map(function(a,i){
+      var h = '<option value=""'+(a===""?" selected":"")+'>Válassz</option>';
+      for(var k=0;k<=17;k++) h += '<option value="'+k+'"'+(a===k?" selected":"")+'>'+(k ? k+" éves" : "1 év alatt")+'</option>';
+      return '<div class="field"><label for="q-age-'+i+'">'+(i+1)+'. gyerek kora</label><select id="q-age-'+i+'" data-age="'+i+'">'+h+'</select>' +
+        (isBaby(a) ? '<label class="cribchk" for="q-crib-'+i+'"><input type="checkbox" id="q-crib-'+i+'" data-crib="'+i+'"'+(st.cribFor[i]?" checked":"")+'>Babaágy kell neki</label>' : '') +
+        (isKid(a) ? '<label class="cribchk" for="q-kid-'+i+'"><input type="checkbox" id="q-kid-'+i+'" data-kid="'+i+'"'+(st.kidFor[i]?" checked":"")+'>Gyerekágy kell neki</label>' : '') + '</div>';
+    }).join("") + (nb ? '<p class="cribsum" id="q-cribsum">'+(nc ? 'Összesen <b>'+nc+' babaágy</b> kell; csak az a szállás szabad, ahol van legalább ennyi.' : 'Babaágyat a '+BABY_AGE+' évesnél fiatalabb gyerekeknél jelölhetsz.')+'</p>' : '') +
+      (nk ? '<p class="cribsum" id="q-kidsum">'+(nkc ? 'Összesen <b>'+nkc+' gyerekágy</b> kell; csak az a szállás szabad, ahol van legalább ennyi.' : 'Gyerekágyat a '+BABY_AGE+'–'+S.KID_BED_MAX_AGE+' éves gyerekeknél jelölhetsz.')+'</p>' : '');
+  }
+  $("#ages-row").addEventListener("change", function(e){
+    var t = e.target;
+    if(t.hasAttribute("data-age")){ st.ages[+t.getAttribute("data-age")] = t.value==="" ? "" : +t.value; agesRow(); var f = document.getElementById(t.id); if(f) f.focus(); }
+    else if(t.hasAttribute("data-crib")){ st.cribFor[+t.getAttribute("data-crib")] = t.checked ? 1 : 0; agesRow(); var g = document.getElementById(t.id); if(g) g.focus(); }
+    else if(t.hasAttribute("data-kid")){ st.kidFor[+t.getAttribute("data-kid")] = t.checked ? 1 : 0; agesRow(); var k = document.getElementById(t.id); if(k) k.focus(); }
+    if(readForm()) render();
+  });
+  ["#q-children","#m-children"].forEach(function(id){ $(id).addEventListener("change", function(){ agesRow(); }); });
+
+  var fri = S.nextFriday(S.addDays(S.TODAY,1));
+  $("#q-from").min = S.TODAY; $("#q-to").min = S.addDays(S.TODAY,1);
+  $("#q-from").value = fri; $("#q-to").value = S.addDays(fri,2);
+  $("#q-from").addEventListener("change", function(){ var f=this.value; if(S.isDate(f)){ $("#q-to").min = S.addDays(f,1); if(!(S.isDate($("#q-to").value) && $("#q-to").value > f)) $("#q-to").value = S.addDays(f,2); } });
+
+  /* üzemmód */
+  function setMode(m, quiet){
+    st.mode = m;
+    $("#mode-datum").setAttribute("aria-selected", m==="datum"); $("#mode-mikor").setAttribute("aria-selected", m==="mikor");
+    /* fül-mintázat: csak az aktív fül van a Tab-sorrendben, a másikra nyíllal lehet lépni */
+    $("#mode-datum").tabIndex = m==="datum" ? 0 : -1; $("#mode-mikor").tabIndex = m==="mikor" ? 0 : -1;
+    $("#fields-datum").hidden = m!=="datum"; $("#fields-mikor").hidden = m!=="mikor";
+    if(quiet) return;
+    /* a két mód osztozik a régión és a létszámon */
+    if(m==="mikor"){ $("#m-region").value=$("#q-region").value; $("#m-adults").value=$("#q-adults").value; $("#m-children").value=$("#q-children").value; }
+    else { $("#q-region").value=$("#m-region").value; $("#q-adults").value=$("#m-adults").value; $("#q-children").value=$("#m-children").value; }
+    readForm(); animNext = true; render();
+  }
+  $("#mode-datum").addEventListener("click", function(){ setMode("datum"); });
+  $("#mode-mikor").addEventListener("click", function(){ setMode("mikor"); });
+  $(".modes").addEventListener("keydown", function(e){
+    if(["ArrowLeft","ArrowRight","Home","End"].indexOf(e.key) < 0) return;
+    e.preventDefault(); var m = st.mode === "datum" ? "mikor" : "datum";
+    if(e.key === "Home") m = "datum"; else if(e.key === "End") m = "mikor";
+    setMode(m); $("#mode-" + m).focus();
+  });
+
+  function readForm(){
+    var err = "";
+    if(st.mode==="datum"){
+      st.region=$("#q-region").value; st.adults=+$("#q-adults").value; st.children=+$("#q-children").value;
+      var f=$("#q-from").value, t=$("#q-to").value;
+      if(!S.isDate(f) || !S.isDate(t)) err = "Add meg az érkezés és a távozás napját.";
+      else if(f < S.TODAY) err = "Az érkezés nem lehet a mai napnál korábbi.";
+      else if(t <= f) err = "A távozás legyen az érkezés utáni napon vagy később.";
+      else if(S.diffDays(f,t) > 21) err = "Egyszerre legfeljebb 21 éjszakára kereshetsz.";
+      if(!err){ st.from=f; st.to=t; }
+      st.flex=+$("#q-flex").value;
+    } else {
+      st.region=$("#m-region").value; st.adults=+$("#m-adults").value; st.children=+$("#m-children").value;
+      st.nights=+$("#m-nights").value; st.weeks=+$("#m-weeks").value;
+      var r=document.querySelector('input[name="m-mode"]:checked'); st.mmode = r ? r.value : "barmikor";
+      if(st.mmode==="hetkoznap" && st.nights>5){ err = "Hétköznap legfeljebb 5 éj fér bele egy hétbe (vasárnaptól péntekig)."; }
+    }
+    if(!err && st.ages.some(function(a){ return a===""; })) err = "Add meg minden gyerek életkorát.";
+    $("#q-err").hidden = !err; $("#q-err").textContent = err;
+    st.picks = {}; st.upick = {};
+    return !err;
+  }
+  $("#search").addEventListener("submit", function(e){ e.preventDefault(); if(readForm()) { animNext = true; render(); $("#res-title").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start"}); } });
+  ["#f-price","#f-sort","#f-free","#f-here","#f-rating","#f-cancel","#f-nodep","#f-paym","#f-lang"].forEach(function(id){ $(id).addEventListener("change", render); });
+  $("#f-meal").addEventListener("change", function(){ st.picks = {}; st.upick = {}; render(); });
+  $("#f-amen").addEventListener("change", function(){ st.upick = {}; render(); });
+  $("#f-area").addEventListener("change", render);
+  $("#f-clear").addEventListener("click", function(){
+    ["#f-price","#f-rating"].forEach(function(id){ $(id).value="0"; }); ["#f-meal","#f-paym","#f-lang"].forEach(function(id){ $(id).value=""; });
+    ["#f-free","#f-here","#f-cancel","#f-nodep"].forEach(function(id){ $(id).checked=false; });
+    document.querySelectorAll("[data-amen],[data-area]").forEach(function(x){ x.checked=false; }); render(); });
+
+  /* egy szállás állapota a keresés szerint, EGYSÉGSZINTEN: szabad, ha van szabad és befogadó egység (vagy egység-kombináció),
+     és a felszereltség-szűrő is egységszinten értékelődik */
+  function needList(){ return Array.prototype.filter.call(document.querySelectorAll("[data-amen]"), function(c){ return c.checked; }).map(function(c){ return c.getAttribute("data-amen"); }); }
+  function evaluate(p){
+    var need = needList(), meal = $("#f-meal").value, cn = cribNeed(), kn = kidNeed(), o = {adults:st.adults, children:st.children, need:need, meal:meal || undefined, cribs:cn, kidBeds:kn}, x = {p:p, need:need, cribNeed:cn, kidNeed:kn};
+    /* v9: a szállás egészében sincs elég babaágy: szerkezeti hiány, nem időpont kérdése; v10: ugyanígy a gyerekágy */
+    x.cribShort = cn > p.cribs; x.kidShort = kn > p.kidBeds; x.bedShort = x.cribShort || x.kidShort;
+    if(st.mode==="datum"){
+      x.sp = S.searchProp(p, st.from, st.to, o);
+      x.ok = x.sp.ok; x.exact = x.sp.ok; x.hidden = x.sp.codes.indexOf("nincs")>=0;
+      x.perNight = x.ok ? x.sp.best.perNight : p.basePrice;
+      /* rugalmas dátum: ugyanannyi éj, az érkezés ±flex nappal; a pontos dátum is benne van, ha szabad */
+      if(st.flex > 0 && !x.hidden && !x.bedShort){
+        var fl = S.flexDates(p, st.from, S.diffDays(st.from, st.to), st.flex, o);
+        x.flexWins = fl.filter(function(w){ return w.offset !== 0; });
+        if(!x.ok && fl.length){ x.ok = true; x.perNight = fl[0].perNight; x.flexBest = fl[0]; }
+        x.wins = x.flexWins;
+      } else if(!x.ok && x.sp.codes.indexOf("fo")<0 && x.sp.codes.indexOf("babaagy")<0 && x.sp.codes.indexOf("gyerekagy")<0 && !x.hidden){
+        x.wins = S.nearestFree(p, st.from, S.diffDays(st.from, st.to), 3, function(s, t){ return S.searchProp(p, s, t, o).ok; })
+          .map(function(w){ var r = S.searchProp(p, w.from, w.to, o); return {from:w.from, to:w.to, total:r.best.total, units:r.best.units}; });
+      }
+    } else {
+      x.hidden = !need.every(function(k){ return p.units.some(function(u){ return u.amen.indexOf(k)>=0; }); });
+      x.wins = st.adults + st.children > p.maxGuests || x.bedShort ? [] : S.freeWindows(p, {nights:st.nights, mode:st.mmode, weeks:st.weeks, adults:st.adults, children:st.children, need:need, cribs:cn, kidBeds:kn, limit:WIN_LIMIT});
+      x.ok = x.wins.length > 0;
+      x.perNight = x.wins.length ? Math.min.apply(null, x.wins.map(function(w){ return w.perNight; })) : p.basePrice;
+    }
+    return x;
+  }
+
+  function stateHtml(x){
+    var p = x.p;
+    if(x.cribShort) return '<span class="state warn" data-cribstate="kevés">Kevés babaágy</span>';
+    if(x.kidShort) return '<span class="state warn" data-kidstate="kevés">Kevés gyerekágy</span>';
+    if(st.mode==="mikor") return x.ok ? '<span class="state ok">'+x.wins.length+(x.wins.length >= WIN_LIMIT ? '+' : '')+' szabad időpont</span>' : '<span class="state busy">Nincs szabad időpont</span>';
+    if(x.ok && !x.exact) return '<span class="state ok">Szabad ±'+st.flex+' napon belül</span>';
+    if(x.ok) return '<span class="state ok">'+(x.sp.combo ? "Szabad, több egységben" : "Szabad")+(x.flexWins && x.flexWins.length ? ", más napon is" : "")+'</span>';
+    var c = x.sp.codes;
+    if(c.indexOf("fo")>=0) return '<span class="state warn">Legfeljebb '+p.maxGuests+' fő</span>';
+    if(c.indexOf("min")>=0) return '<span class="state warn">Legalább '+x.sp.minNights+' éj</span>';
+    if(c.indexOf("szabaly")>=0) return '<span class="state warn">Nem foglalható így</span>';
+    if(c.indexOf("foglalt")>=0) return '<span class="state busy">Foglalt erre az időszakra</span>';
+    return '<span class="state warn">Nem foglalható</span>';
+  }
+
+  /* többegységes szállás: egységek listája a kért időszakra; a megfelelők választhatók, a választott egység megy a foglalásba */
+  function unitsHtml(x){
+    var p = x.p; if(!p.multi || st.mode!=="datum") return "";
+    var sp = x.sp, pick = st.upick[p.id];
+    var fitIds = sp.options.filter(function(o){ return o.units.length===1; }).map(function(o){ return o.units[0]; });
+    var h = '<div class="ulist"><span class="lbl"><span class="ucount" data-ucount="'+p.id+'">'+sp.unitCount+' egység, '+sp.freeCount+' szabad</span>'+(fitIds.length>1 ? ', válassz egyet:' : '')+'</span><div class="wins">';
+    sp.units.forEach(function(ui){
+      var u = ui.unit, opt = sp.options.filter(function(o){ return o.units.length===1 && o.units[0]===u.id; })[0];
+      if(opt) h += '<button type="button" class="win" data-unit="'+p.id+'|'+u.id+'" aria-pressed="'+(pick===u.id?"true":"false")+'"><b>'+S.esc(u.name)+'</b><span>'+u.maxGuests+' fő, '+S.ft(opt.total)+'</span></button>';
+      else h += '<span class="uo" data-ustate="'+(ui.free?"szabad":"foglalt")+'" data-uid="'+u.id+'"><b>'+S.esc(u.name)+'</b>'+(!ui.free ? "foglalt" : !ui.match ? "nincs meg a kért felszereltség" : !ui.fits ? "legfeljebb "+u.maxGuests+" fő" : "nem foglalható így")+'</span>';
+    });
+    h += '</div>';
+    if(sp.combo) h += '<span class="lbl">Egy egységben nem fértek el, de együtt igen: <b>'+S.esc(S.unitNames(p, sp.best.units))+'</b></span>';
+    return h + '</div>';
+  }
+
+  function winBtns(x){
+    var p = x.p, pick = st.picks[p.id];
+    return '<div class="wins">' + x.wins.map(function(w){
+      var on = pick && pick.from===w.from && pick.to===w.to;
+      var un = p.multi && w.units ? ', ' + S.esc(S.unitNames(p, w.units)) : '';
+      var off = w.offset ? ' <i>'+(w.offset>0?"+":"−")+Math.abs(w.offset)+' nap</i>' : '';
+      return '<button type="button" class="win" data-pick="'+p.id+'|'+w.from+'|'+w.to+'|'+(w.units||[]).join(",")+'" aria-pressed="'+(on?"true":"false")+'"><b>'+S.hrange(w.from,w.to)+off+'</b><span>'+S.diffDays(w.from,w.to)+' éj, '+S.ft(w.total)+un+'</span></button>';
+    }).join("") + '</div>';
+  }
+
+  function cardHtml(x){
+    var p = x.p, pick = st.picks[p.id], side = "", sugg = "";
+    var need = x.need, shown = need.concat(p.amen.filter(function(k){ return need.indexOf(k)<0 && ["jakuzzi","dezsa","finnszauna","infraszauna","medence","merulomedence","kandallo","kutya","evtolto","legkondi"].indexOf(k)>=0; }));
+    var via = p.sajatFoglalo ? '<span class="chip here" data-via="itt">Azonnal foglalható itt</span>' : '<span class="chip ext" data-via="kulso">Foglalás a szállás oldalán</span>';
+    var amen = via + shown.slice(0,6).map(function(k){ return '<span class="chip">'+S.AMEN[k]+'</span>'; }).join("") +
+      '<span class="chip">'+(p.meals.length>1 ? p.meals.length+" ellátás: "+p.meals.map(function(k){ return S.MEALS[k].replace(/ \(.*\)/,"").toLowerCase(); }).join(", ") : S.MEALS[p.meals[0]])+'</span>' +
+      p.area.map(function(k){ return '<span class="chip">'+S.AREA[k]+'</span>'; }).join("") +
+      (p.cancel.free ? '<span class="chip good">Díjmentes lemondás '+p.cancel.days+' napig</span>' : '<span class="chip warn">Díjmentes lemondás nincs</span>') +
+      (p.onsiteOnly ? '<span class="chip good">Előleg nélkül, fizetés a helyszínen</span>' : '') +
+      (x.cribNeed ? (x.cribShort ? '<span class="chip warn" data-cribchip="'+p.cribs+'">'+(p.cribs ? 'Csak '+p.cribs+' babaágy' : 'Nincs babaágy')+'</span>' : '<span class="chip good" data-cribchip="'+p.cribs+'">'+p.cribs+' babaágy</span>') : '') +
+      (x.kidNeed ? (x.kidShort ? '<span class="chip warn" data-kidchip="'+p.kidBeds+'">'+(p.kidBeds ? 'Csak '+p.kidBeds+' gyerekágy' : 'Nincs gyerekágy')+'</span>' : '<span class="chip good" data-kidchip="'+p.kidBeds+'">'+p.kidBeds+' gyerekágy</span>') : '') +
+      (p.adultsOnly ? '<span class="chip" data-adultchip="1">Csak felnőtteknek</span>' : '');
+    var target = null;
+    if(st.mode==="datum"){
+      var sp = x.sp, people = (st.adults+st.children)+' fő';
+      if(x.ok && !x.exact){
+        var fb = pick || x.flexBest; target = {from:fb.from, to:fb.to, units:fb.units || null};
+        side = '<div class="price">'+S.ft(fb.total)+'<small>'+S.hrange(fb.from,fb.to)+(p.multi && fb.units ? ', '+S.esc(S.unitNames(p, fb.units)) : '')+'</small><small>a kért naptól '+(fb.offset ? Math.abs(fb.offset)+' nappal '+(fb.offset>0?"később":"korábban") : "eltérve")+'</small></div>';
+      } else if(x.ok && pick){ target = pick;
+        side = '<div class="price">'+S.ft(pick.total)+'<small>'+S.hrange(pick.from,pick.to)+(p.multi && pick.units ? ', '+S.esc(S.unitNames(p, pick.units)) : '')+'</small><small>a választott közeli dátum</small></div>';
+      } else if(x.ok){
+        var up = st.upick[p.id], chosen = up ? sp.options.filter(function(o){ return o.units.length===1 && o.units[0]===up; })[0] : null;
+        var single = sp.options.length===1 || sp.combo;  /* egyetlen megfelelő ajánlat, vagy kombináció: egyértelmű */
+        var off = chosen || sp.best, many = p.multi && !chosen && !single;
+        target = {from:st.from, to:st.to, units:(chosen || single) ? off.units : null};
+        side = '<div class="price">'+S.ft(off.total)+(many ? '-tól' : '')+'<small>'+off.q.nights+' éj, '+people+', takarítással és IFA-val'+(p.multi ? ', '+S.esc(S.unitNames(p, off.units)) : '')+'</small><small>átlag '+S.ft(off.perNight)+' / éj</small></div>';
+      } else if(pick){ target = pick;
+        side = '<div class="price">'+S.ft(pick.total)+'<small>'+S.hrange(pick.from,pick.to)+'</small></div>';
+      } else {
+        side = '<div class="price muted" style="font-size:1.05rem">'+S.ft(S.nightPrice(p, st.from))+(p.multi ? '-tól' : '')+'<small>/ éj ezen a napon'+(p.multi ? ', a legolcsóbb egységben' : '')+'</small></div>';
+      }
+      if(st.flex > 0 && x.wins && x.wins.length) sugg = '<div class="sugg"><span class="lbl">'+(x.exact ? "Más napokon is szabad (±"+st.flex+" nap):" : "A kért napon nem szabad, de ±"+st.flex+" napon belül igen, válassz:")+'</span>'+winBtns(x)+'</div>';
+      else if(st.flex > 0 && !x.ok) sugg = '<p class="nowin">±'+st.flex+' napon belül sincs szabad időpont.</p>';
+      else if(!x.ok && x.wins && x.wins.length) sugg = '<div class="sugg"><span class="lbl">Közeli szabad időpontok, válassz egyet:</span>'+winBtns(x)+'</div>';
+      else if(!x.ok && sp.codes.indexOf("fo")>=0) sugg = '<p class="nowin">Ennyi főt ez a szállás nem tud fogadni.</p>';
+      else if(!x.ok && x.bedShort) sugg = cribShortHtml(x);
+      else if(!x.ok && sp.codes.indexOf("szabaly")>=0) sugg = '<p class="nowin">'+S.esc(sp.ruleMsg)+'</p>';
+      else if(!x.ok) sugg = '<p class="nowin">A következő hetekben nincs a közelben szabad időpont.</p>';
+    } else {
+      if(pick){ target = pick; side = '<div class="price">'+S.ft(pick.total)+'<small>'+S.hrange(pick.from,pick.to)+(p.multi && pick.units ? ', '+S.esc(S.unitNames(p, pick.units)) : '')+'</small></div>'; }
+      else side = '<div class="price" style="font-size:1.15rem">'+S.ft(x.perNight)+'-tól<small>éjszakánként, a legolcsóbb szabad időpontra'+(p.multi ? ' és egységre' : '')+'</small></div>';
+      if(x.ok) sugg = '<div class="sugg"><span class="lbl">Szabad időpontok, válassz egyet:</span>'+winBtns(x)+'</div>';
+      else sugg = x.bedShort ? cribShortHtml(x) : '<p class="nowin">'+(st.adults+st.children > p.maxGuests ? "Ennyi főt ez a szállás nem tud fogadni." : "A következő "+st.weeks+" hétben ezzel a feltétellel nincs szabad időpont.")+'</p>';
+    }
+    /* a mi foglalónkat használó szállás itt nyílik meg (párbeszédablak); a többi a saját oldalára visz, új lapon */
+    var btn = !p.sajatFoglalo
+      ? '<a class="btn ext" href="'+S.esc(p.kulsoUrl)+'" target="_blank" rel="noopener" data-ext="'+p.id+'">Foglalás a szállás oldalán <span aria-hidden="true">↗</span><span class="sr"> (új lapon nyílik)</span></a>'
+      : target
+      ? '<button type="button" class="btn" aria-haspopup="dialog" data-book="'+p.id+'|'+target.from+'|'+target.to+'|'+(target.units||[]).join(",")+'">Foglalás</button>'
+      : '<button type="button" class="btn" disabled aria-disabled="true">Foglalás</button>';
+    /* v8: az adatlap (ugyanabban az ablakban); a választott vagy a keresett időpontot és létszámot visszük */
+    var dt = target || (st.mode==="datum" ? {from:st.from, to:st.to, units:null} : null);
+    var dhref = S.esc(S.detailUrl(p, dt && dt.from, dt && dt.to, st.adults, st.children, dt && dt.units, curX()));
+    var ddata = p.id+'|'+(dt ? dt.from+'|'+dt.to+'|'+(dt.units||[]).join(",") : '||');
+    var unitMeta = p.multi ? '<span>'+p.units.length+' lakóegység</span><span>összesen legfeljebb '+p.maxGuests+' fő</span>' : '<span>Legfeljebb '+p.maxGuests+' fő</span><span>'+p.rooms+' hálószoba</span>';
+    return '<article class="card" aria-labelledby="t-'+p.id+'" data-prop="'+p.id+'">' +
+      '<a class="pic" href="'+dhref+'" data-detail="'+ddata+'" tabindex="-1" aria-hidden="true">'+S.photo('img/'+p.id+'.jpg', p.name+', '+p.village+': a szállás borítóképe', p)+'<span class="pic-more">Adatlap</span></a>' +
+      '<div class="body"><h3 id="t-'+p.id+'"><a class="dlink" href="'+dhref+'" data-detail="'+ddata+'">'+S.esc(p.name)+'</a></h3>' +
+        '<div class="place">'+S.esc(p.village)+', '+S.esc(p.region)+'</div>' +
+        '<div class="meta">'+(p.ratingOk ? '<span class="score" data-score="'+p.id+'"><span class="b">'+p.rating.toFixed(1).replace(".",",")+'</span><span class="stars" style="--v:'+(Math.round(p.rating*10)/10)+'" role="img" aria-label="'+p.rating.toFixed(1).replace(".",",")+' / 5 csillag">★★★★★</span><span class="muted">'+p.reviews+' ellenőrzött értékelés</span></span>' : '<span class="score na muted" data-score-na="'+p.id+'">Értékelés nem elérhető (nem nálunk foglalható)</span>') +
+        unitMeta+'</div>' +
+        '<p class="desc">'+S.esc(p.short)+'</p><div class="chips">'+amen+'</div>' + unitsHtml(x) + sugg + '</div>' +
+      '<div class="side">'+stateHtml(x)+side+btn+'</div></article>';
+  }
+
+  /* v9: érthető jelzés, ha a szállásnak kevesebb babaágya van, mint ahány kell (nem csendes kiesés) */
+  function cribShortHtml(x){
+    var w = x.p.multi ? " összesen" : "";
+    return (x.cribShort ? '<p class="nowin" data-cribshort="'+x.p.id+'">'+S.esc(S.cribShortMsg(x.p.cribs, x.cribNeed, w))+'</p>' : '') +
+      (x.kidShort ? '<p class="nowin" data-kidshort="'+x.p.id+'">'+S.esc(S.kidBedShortMsg(x.p.kidBeds, x.kidNeed, w))+'</p>' : '');
+  }
+  /* a kor, az ellátás és a babaágy (gyerekenként), ahogy a foglalóba és az adatlapra visszük */
+  function curX(){ return {ages:st.ages.slice(0, st.children), meal:$("#f-meal").value || null, cribFor:babyKids().length ? cribFlags() : [], kidBedFor:kidKids().length ? kidFlags() : []}; }
+
+  /* ---------- v8: a keresés állapota az URL-ben (és a munkamenetben), hogy az adatlapról visszalépve minden megmaradjon ---------- */
+  var SKEY = "szabadhetvege:kereso";
+  function checkedKeys(attr){ return Array.prototype.filter.call(document.querySelectorAll("["+attr+"]"), function(c){ return c.checked; }).map(function(c){ return c.getAttribute(attr); }); }
+  function stateQuery(){
+    var q = [], add = function(k, v){ q.push(k + "=" + encodeURIComponent(v)); };
+    add("mod", st.mode); if(st.region) add("regio", st.region);
+    if(st.mode==="datum"){ add("erkezes", st.from); add("tavozas", st.to); if(st.flex) add("rugalmas", st.flex); }
+    else { add("ej", st.nights); add("mikor", st.mmode); add("het", st.weeks); }
+    add("felnott", st.adults); add("gyerek", st.children);
+    if(st.ages.length) add("kor", st.ages.map(function(a){ return a==="" ? "x" : a; }).join(","));
+    if(babyKids().length) add("babaagyak", cribFlags().join(","));
+    if(kidNeed()) add("gyerekagyak", kidFlags().join(","));
+    [["ar","#f-price","0"],["csillag","#f-rating","0"],["rend","#f-sort","ajanlott"],["ellatas","#f-meal",""],["fizetes","#f-paym",""],["nyelv","#f-lang",""]].forEach(function(f){ var v = $(f[1]).value; if(v !== f[2]) add(f[0], v); });
+    [["szabad","#f-free"],["itt","#f-here"],["lemondas","#f-cancel"],["eloleg","#f-nodep"]].forEach(function(f){ if($(f[1]).checked) add(f[0], 1); });
+    var am = checkedKeys("data-amen"), ar = checkedKeys("data-area");
+    if(am.length) add("felszereltseg", am.join(",")); if(ar.length) add("kornyek", ar.join(","));
+    return q.join("&");
+  }
+  function saveState(y){
+    var q = stateQuery(), cur = null;
+    try { cur = history.state; } catch(e){}
+    var stt = {y: typeof y === "number" ? y : (cur && typeof cur.y === "number" ? cur.y : 0)};
+    try { history.replaceState(stt, "", "?" + q + location.hash); } catch(e){}
+    try { sessionStorage.setItem(SKEY, JSON.stringify({q:q, y:stt.y})); } catch(e){}
+  }
+  function setSel(id, v){ var el = $(id); if(el && v != null && Array.prototype.some.call(el.options, function(o){ return o.value === String(v); })) el.value = String(v); }
+  function restoreState(){
+    var src = location.search.replace(/^\?/, ""), y = null;
+    try { if(history.state && typeof history.state.y === "number") y = history.state.y; } catch(e){}
+    if(!/(^|&)mod=/.test(src)){
+      /* ha a gazdaoldal elhagyta a lekérdezést, visszalépésnél a munkamenetből vesszük */
+      var nav = ""; try { nav = performance.getEntriesByType("navigation")[0].type; } catch(e){}
+      if(nav === "back_forward"){ try { var sv = JSON.parse(sessionStorage.getItem(SKEY) || "null"); if(sv && sv.q){ src = sv.q; if(y === null) y = sv.y; } } catch(e){} }
+    }
+    if(!/(^|&)mod=/.test(src)) return null;
+    var q = {}; try { new URLSearchParams(src).forEach(function(v, k){ q[k] = v; }); } catch(e){ return null; }
+    var m = q.mod === "mikor" ? "mikor" : "datum";
+    ["#q-region","#m-region"].forEach(function(id){ setSel(id, q.regio || ""); });
+    ["#q-adults","#m-adults"].forEach(function(id){ setSel(id, q.felnott); });
+    ["#q-children","#m-children"].forEach(function(id){ setSel(id, q.gyerek); });
+    if(S.isDate(q.erkezes) && S.isDate(q.tavozas) && q.erkezes >= S.TODAY && q.tavozas > q.erkezes){ $("#q-from").value = q.erkezes; $("#q-to").value = q.tavozas; $("#q-to").min = S.addDays(q.erkezes, 1); }
+    setSel("#q-flex", q.rugalmas || 0); setSel("#m-nights", q.ej); setSel("#m-weeks", q.het);
+    if(q.mikor){ var r = document.getElementById("m-mode-" + q.mikor); if(r) r.checked = true; }
+    st.ages = q.kor ? q.kor.split(",").map(function(a){ var n = parseInt(a, 10); return n >= 0 && n <= 17 ? n : ""; }) : [];
+    st.cribFor = S.parseCribs(q, st.ages, BABY_AGE);
+    st.kidFor = S.parseKidBeds(q, st.ages, BABY_AGE);
+    setSel("#f-price", q.ar || "0"); setSel("#f-rating", q.csillag || "0"); setSel("#f-sort", q.rend || "ajanlott");
+    setSel("#f-meal", q.ellatas || ""); setSel("#f-paym", q.fizetes || ""); setSel("#f-lang", q.nyelv || "");
+    $("#f-free").checked = q.szabad === "1"; $("#f-here").checked = q.itt === "1"; $("#f-cancel").checked = q.lemondas === "1"; $("#f-nodep").checked = q.eloleg === "1";
+    var am = (q.felszereltseg || "").split(","), ar = (q.kornyek || "").split(",");
+    document.querySelectorAll("[data-amen]").forEach(function(c){ c.checked = am.indexOf(c.getAttribute("data-amen")) >= 0; });
+    document.querySelectorAll("[data-area]").forEach(function(c){ c.checked = ar.indexOf(c.getAttribute("data-area")) >= 0; });
+    setMode(m, true);
+    return y === null ? 0 : y;
+  }
+
+  /* rendezéshez: ellenőrzött értékelés nélkül a sor végére */
+  function rt(p){ return p.ratingOk ? p.rating : -1; }
+  function render(){
+    var maxP = +$("#f-price").value, onlyFree = $("#f-free").checked, sort = $("#f-sort").value;
+    var minR = +$("#f-rating").value, meal = $("#f-meal").value, area = Array.prototype.filter.call(document.querySelectorAll("[data-area]"), function(c){ return c.checked; }).map(function(c){ return c.getAttribute("data-area"); });
+    var fCancel = $("#f-cancel").checked, fNodep = $("#f-nodep").checked, fPaym = $("#f-paym").value, fLang = $("#f-lang").value, fHere = $("#f-here").checked;
+    var nAct = needList().length + area.length + [minR, meal, fCancel, fNodep, fPaym, fLang, maxP, onlyFree, fHere].filter(Boolean).length;
+    $("#f-count").textContent = nAct ? nAct + " aktív" : "";
+    var adultHidden = [];
+    var xs = S.PROPS.filter(function(p){ return !st.region || p.region===st.region; })
+      /* v7: a nem nálunk foglalható szállásnak nincs ellenőrzött értékelése, ezért csillag-minimumra szűrve kimarad (a „Bármennyi” mutatja) */
+      .filter(function(p){ return (p.ratingOk ? p.rating >= minR : !minR) && (!meal || p.meals.indexOf(meal)>=0) && area.every(function(k){ return p.area.indexOf(k)>=0; }) &&
+        (!fCancel || p.cancel.free) && (!fNodep || p.onsiteOnly) && (!fPaym || p.paym.indexOf(fPaym)>=0) && (!fLang || p.langs.indexOf(fLang)>=0) && (!fHere || p.sajatFoglalo); })
+      /* v9: gyerekkel a csak felnőtteket fogadó szállásokat elrejtjük, és kiírjuk, hányat */
+      .filter(function(p){ if(st.children > 0 && p.adultsOnly){ adultHidden.push(p); return false; } return true; })
+      .map(evaluate)
+      .filter(function(x){ return !x.hidden; })
+      .filter(function(x){ return !maxP || x.perNight <= maxP; })
+      .filter(function(x){ return !onlyFree || x.ok; });
+    xs.sort(function(a,b){
+      if(sort==="ar-nov") return a.perNight-b.perNight;
+      if(sort==="ar-csokk") return b.perNight-a.perNight;
+      if(sort==="ertekeles") return rt(b.p)-rt(a.p);
+      return (b.ok-a.ok) || (rt(b.p)-rt(a.p));
+    });
+    var free = xs.filter(function(x){ return x.ok; }).length;
+    $("#res-title").textContent = xs.length + " szállás, ebből " + free + (st.mode==="datum" ? " szabad" : " ahol van szabad időpont");
+    var pp = st.adults + " felnőtt" + (st.children ? ", " + st.children + " gyerek" : "");
+    $("#res-sub").textContent = st.mode==="datum"
+      ? S.hrange(st.from, st.to) + (st.flex ? " (±" + st.flex + " nap)" : "") + ", " + S.diffDays(st.from, st.to) + " éj, " + pp + (st.region ? ", " + st.region : "")
+      : st.nights + " éj, " + ({hetvege:"hétvégén", hetkoznap:"hétköznap", barmikor:"bármikor"})[st.mmode] + ", a következő " + st.weeks + " hétben, " + pp + (st.region ? ", " + st.region : "");
+    var an = adultHidden.length, ra = $("#res-adult"); ra.hidden = !an;
+    ra.textContent = an ? (an === 1 ? "1 szállás" : an + " szállás") + " csak felnőtteket fogad, " + (an === 1 ? "ezt" : "ezeket") + " elrejtettük, mert a keresésben gyerek is van" + (an <= 3 ? " (" + adultHidden.map(function(p){ return p.name; }).join(", ") + ")" : "") + "." : "";
+    $("#list").innerHTML = xs.length ? xs.map(cardHtml).join("") : '<div class="empty">Ezekkel a szűrőkkel nincs találat. Próbáld meg kevesebb szűrővel vagy másik régióval.</div>';
+    var list = $("#list");
+    if(animNext){ list.classList.remove("swap"); void list.offsetWidth; list.classList.add("swap"); }
+    if(animNext && io){ Array.prototype.forEach.call(list.querySelectorAll(".card"), reveal); }
+    animNext = false;
+    lastXs = xs; if(!$("#map-wrap").hidden) drawMap();
+    saveState();
+  }
+
+  /* ---------- térkép a találatokkal (Leaflet a cdnjs-ről, OSM-csempék); ha nem töltődik, a lista ugyanúgy használható ---------- */
+  var lastXs = [], LM = null, LG = null;
+  function loadLeaflet(cb){
+    if(window.L) return cb(true);
+    var css = document.createElement("link"); css.rel = "stylesheet"; css.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.appendChild(css);
+    var js = document.createElement("script"); js.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js";
+    js.onload = function(){ cb(!!window.L); }; js.onerror = function(){ cb(false); }; document.head.appendChild(js);
+  }
+  function drawMap(){
+    loadLeaflet(function(ok){
+      var note = $("#mapnote");
+      if(!ok){ note.textContent = "A térkép most nem tölthető be. A találatok listája alább ugyanúgy használható."; return; }
+      try {
+        if(!LM){ LM = L.map("map", {scrollWheelZoom:false}); var errs = 0;
+          L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:18, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).on("tileerror", function(){ if(++errs===3) note.textContent = "A térképcsempék nem töltődnek be; a jelölők és a lista használható."; }).addTo(LM);
+          LG = L.layerGroup().addTo(LM); }
+        LG.clearLayers(); var pts = [];
+        lastXs.forEach(function(x){ var p = x.p; pts.push(p.geo);
+          L.marker(p.geo, {title:p.name, alt:p.name}).addTo(LG).bindPopup('<div class="pop"><b>'+S.esc(p.name)+'</b>'+S.esc(p.village)+'<br>'+(x.ok ? "Szabad" : "Nem szabad a kért időszakra")+', '+S.ft(x.perNight)+' / éj-től<br><a href="#t-'+p.id+'">Ugrás a kártyához</a></div>'); });
+        if(pts.length) LM.fitBounds(pts, {padding:[30,30], maxZoom:11}); else LM.setView([47.2, 19.4], 7);
+        note.textContent = lastXs.length + " szállás a térképen. A jelölőre kattintva látod a nevét és az árát.";
+        setTimeout(function(){ LM.invalidateSize(); }, 50);
+      } catch(e){ note.textContent = "A térkép most nem jeleníthető meg. A találatok listája alább ugyanúgy használható."; }
+    });
+  }
+  $("#map-btn").addEventListener("click", function(){
+    var w = $("#map-wrap"), on = w.hidden; w.hidden = !on; this.setAttribute("aria-pressed", on ? "true" : "false"); this.textContent = on ? "Térkép elrejtése" : "Térkép";
+    if(on) drawMap();
+  });
+
+  $("#list").addEventListener("click", function(e){
+    var w = e.target.closest("[data-pick]");
+    if(w){
+      var a = w.getAttribute("data-pick").split("|"), p = S.getProp(a[0]);
+      var cur = st.picks[a[0]], wu = a[3] ? a[3].split(",") : null;
+      if(cur && cur.from===a[1] && cur.to===a[2]) delete st.picks[a[0]];
+      else { var pq = S.quote(p, a[1], a[2], {units:wu, adults:st.adults, children:st.children, meal:$("#f-meal").value || undefined}); st.picks[a[0]] = {from:a[1], to:a[2], units:wu, total:pq.total, offset:S.diffDays(st.from, a[1])}; }
+      render();
+      var again = document.querySelector('[data-pick="'+a.join("|")+'"]'); if(again) again.focus();
+      return;
+    }
+    var uu = e.target.closest("[data-unit]");
+    if(uu){
+      var ua = uu.getAttribute("data-unit").split("|");
+      if(st.upick[ua[0]]===ua[1]) delete st.upick[ua[0]]; else st.upick[ua[0]] = ua[1];
+      render();
+      var ag = document.querySelector('[data-unit="'+ua.join("|")+'"]'); if(ag) ag.focus();
+      return;
+    }
+    var b = e.target.closest("[data-book]");
+    if(b){
+      var c = b.getAttribute("data-book").split("|"), pr = S.getProp(c[0]), units = c[3] ? c[3].split(",") : null;
+      openBooking(pr, c[1], c[2], units, curX(), b);
+      return;
+    }
+    var dl = e.target.closest("[data-detail]");
+    if(dl){
+      /* v8: az adatlap ugyanabban az ablakban nyílik; előtte elmentjük a keresést és a görgetést (vissza gombhoz),
+         és a meglévő átadással is odavisszük az időpontot (ha a gazdaoldal elhagyná a lekérdezést) */
+      var d = dl.getAttribute("data-detail").split("|"), dp = S.getProp(d[0]);
+      saveState(window.scrollY || window.pageYOffset || 0);
+      if(dp && d[1] && d[2]) S.saveHandoff({id:dp.id, from:d[1], to:d[2], adults:st.adults, children:st.children, units:d[3] ? d[3].split(",") : null});
+      return;
+    }
+    var ex = e.target.closest("[data-ext]");
+    if(ex){
+      /* a demó külső címei kitaláltak (.example): élesben új lapon nyílna, itt csak megmutatjuk, hova vinne */
+      var host = ""; try { host = new URL(ex.href).hostname; } catch(er){}
+      if(/\.example$/.test(host)){
+        e.preventDefault();
+        var card = ex.closest(".card"), old = card.querySelector(".extnote"); if(old) old.remove();
+        card.querySelector(".body").insertAdjacentHTML("beforeend", '<p class="extnote" role="status">Külső oldal: élesben ez a gomb új lapon megnyitná a szállás saját foglalóoldalát (<b>'+S.esc(host)+'</b>). A demóban ez a cím kitalált, ezért nem nyitjuk meg.</p>');
+      }
+    }
+  });
+
+  /* ---------- foglalás a keresőben: a szállás saját foglalója (szallas.html) beágyazva, párbeszédablakban ----------
+     Ugyanaz a kód fut, mint a szállás oldalán, ezért ugyanazt látja a vendég. Ha a beágyazás nem működik
+     (nincs <dialog>, az iframe tiltott vagy nem jelentkezik be), a régi út marad: átnavigálunk a szállás oldalára. */
+  var dlg = $("#bk-dlg"), frame = $("#bk-frame"), BK = {open:false};
+  var canDialog = !!(dlg && typeof dlg.showModal === "function" && frame);
+  function navigateTo(o){ S.saveHandoff({id:o.p.id, from:o.from, to:o.to, adults:o.adults, children:o.children, units:o.units}); location.href = S.bookingUrl(o.p, o.from, o.to, o.adults, o.children, o.units, o.x); }
+  function openBooking(pr, from, to, units, xx, opener){
+    var o = {p:pr, from:from, to:to, adults:st.adults, children:st.children, units:units, x:xx};
+    if(!canDialog) return navigateTo(o);
+    var th = document.documentElement.getAttribute("data-theme");
+    BK = {open:true, ready:false, o:o, booked:null, opener:opener ? opener.getAttribute("data-book") : "", propId:pr.id, timer:null};
+    $("#bk-title").textContent = pr.name; frame.title = pr.name + ": foglalás a szállás saját foglalójával"; $("#bk-load").hidden = false;
+    frame.src = S.embedUrl(pr, from, to, st.adults, st.children, units, Object.assign({theme:th === "dark" || th === "light" ? th : ""}, xx));
+    document.documentElement.classList.add("dlg-open");
+    try { dlg.showModal(); } catch(er){ document.documentElement.classList.remove("dlg-open"); BK.open = false; return navigateTo(o); }
+    $("#bk-close").focus();
+    BK.timer = setTimeout(function(){ if(BK.open && !BK.ready) fallback(); }, 6000);
+  }
+  function fallback(){ var o = BK.o; BK.noFocus = true; if(dlg.open) dlg.close(); if(o) navigateTo(o); }
+  frame.addEventListener("load", function(){
+    if(!BK.open || BK.ready) return;
+    /* tiltott beágyazásnál a böngésző hibaoldala idegen eredetű: azonnal visszaesünk a navigációra */
+    var same = false; try { same = !!frame.contentWindow.document && frame.contentWindow.location.href !== "about:blank"; } catch(er){ same = false; }
+    if(!same) fallback();
+  });
+  window.addEventListener("message", function(e){
+    if(!BK.open || !frame.contentWindow || e.source !== frame.contentWindow) return;
+    if(location.origin !== "null" && e.origin !== location.origin) return;
+    var m = e.data || {};
+    if(m.sh === "kesz"){ BK.ready = true; clearTimeout(BK.timer); $("#bk-load").hidden = true; }
+    else if(m.sh === "foglalas" && m.propId === BK.propId){ BK.booked = m; countTest(); render(); }
+    else if(m.sh === "bezar"){ dlg.close(); }
+  });
+  $("#bk-close").addEventListener("click", function(){ dlg.close(); });
+  if(dlg) dlg.addEventListener("close", function(){
+    var was = BK; clearTimeout(was.timer); BK = {open:false};
+    document.documentElement.classList.remove("dlg-open");
+    frame.src = "about:blank"; $("#bk-load").hidden = false;
+    if(was.noFocus) return;
+    countTest(); render();
+    var note = $("#bk-note");
+    if(was.booked){
+      var pr = S.getProp(was.booked.propId);
+      note.hidden = false;
+      note.textContent = "Foglalás elküldve (" + was.booked.no + "): " + (pr ? pr.name : "") + ", " + S.hrange(was.booked.from, was.booked.to) +
+        ". A visszaigazolást a szállásadó küldi. A lista frissült, ez az időszak most már foglaltként látszik.";
+    }
+    /* foglalás után a visszajelzésre visszük a fókuszt (a gomb ilyenkor jellemzően már tiltott, mert az időszak foglalt) */
+    if(was.booked){ note.setAttribute("tabindex", "-1"); note.focus(); return; }
+    var back = (was.opener && document.querySelector('[data-book="' + was.opener + '"]')) || document.querySelector('#list .card[data-prop="' + was.propId + '"] .btn:not([disabled])') || $("#res-title");
+    if(back === $("#res-title")) back.setAttribute("tabindex", "-1");
+    back.focus();
+  });
+
+  /* tesztadatok */
+  function countTest(){ var n = S.userBookings().length; $("#test-count").textContent = n ? n + " tesztfoglalás van ebben a böngészőben, ezek foglaltnak látszanak." : ""; }
+  $("#reset-box").addEventListener("click", function(e){
+    if(e.target.id==="reset"){ $("#reset-box").innerHTML = 'Törlöd a tesztfoglalásokat? <button type="button" class="linkbtn danger" id="reset-yes">Igen, visszaállítom</button> <button type="button" class="linkbtn" id="reset-no">Mégse</button>'; $("#reset-yes").focus(); }
+    else if(e.target.id==="reset-yes"){ S.resetAll(); countTest(); render(); $("#reset-box").innerHTML = 'Visszaállítva. <button type="button" class="linkbtn" id="reset">Tesztadatok visszaállítása</button>'; }
+    else if(e.target.id==="reset-no"){ $("#reset-box").innerHTML = '<button type="button" class="linkbtn" id="reset">Tesztadatok visszaállítása</button>'; $("#reset").focus(); }
+  });
+  $("#logo-link").addEventListener("click", function(e){ if(location.protocol==="file:"){ e.preventDefault(); location.href="index.html"; } });
+  /* visszalépéskor (bfcache) frissüljön a foglaltság; az első betöltéskor a lenti indítás már kirajzolt */
+  window.addEventListener("pageshow", function(e){ if(e.persisted){ countTest(); render(); } });
+
+  var restoredY = restoreState();
+  agesRow(); readForm(); countTest(); render();
+  if(restoredY){ animNext = false; window.scrollTo(0, restoredY); requestAnimationFrame(function(){ window.scrollTo(0, restoredY); }); }
+})();
+</script>

@@ -1,0 +1,1271 @@
+/* Szabad Hétvége, teszt-weboldal: közös adat és logika (kereső + szálláslap).
+   Minden szállás, név, cím, számlaszám KITALÁLT. A fizetés szimulált, pénz nem mozdul.
+   Böngészőben: window.SH. Node-ban: module.exports (a logikai próbához). */
+(function (root) {
+  "use strict";
+
+  /* ---------- dátum ---------- */
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function iso(d) { return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate()); }
+  function parse(s) { return new Date(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10))); }
+  function localToday() { var n = new Date(); return n.getFullYear() + "-" + pad(n.getMonth() + 1) + "-" + pad(n.getDate()); }
+  var TODAY = localToday();
+  function addDays(s, n) { var d = parse(s); d.setUTCDate(d.getUTCDate() + n); return iso(d); }
+  function diffDays(a, b) { return Math.round((parse(b) - parse(a)) / 86400000); }
+  function dow(s) { return parse(s).getUTCDay(); } /* 0 = vasárnap */
+  function isDate(s) { return typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && iso(parse(s)) === s; }
+  function isWeekendNight(d) { var w = dow(d); return w === 5 || w === 6; } /* péntek és szombat éjszaka */
+
+  var MON = ["jan.", "febr.", "márc.", "ápr.", "máj.", "jún.", "júl.", "aug.", "szept.", "okt.", "nov.", "dec."];
+  var MONFULL = ["január", "február", "március", "április", "május", "június", "július", "augusztus", "szeptember", "október", "november", "december"];
+  var DOW = ["v", "h", "k", "sze", "cs", "p", "szo"];
+  function hd(s, noDow) { var d = parse(s); return MON[d.getUTCMonth()] + " " + d.getUTCDate() + "." + (noDow ? "" : " (" + DOW[d.getUTCDay()] + ")"); }
+  function hrange(a, b) { return hd(a) + " – " + hd(b); }
+  function monthAdd(ym, n) { var y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1 + n; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + "-" + pad(m + 1); }
+  function monthLabel(ym) { return ym.slice(0, 4) + ". " + MONFULL[+ym.slice(5, 7) - 1]; }
+  function nextFriday(from) { var d = from || TODAY; var k = (5 - dow(d) + 7) % 7; return addDays(d, k === 0 ? 0 : k); }
+
+  /* ---------- pénz ---------- */
+  var NB = " ";
+  function ft(n) { n = Math.round(n || 0); var s = String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, NB); return (n < 0 ? "-" : "") + s + NB + "Ft"; }
+  function round100(n) { return Math.round(n / 100) * 100; }
+
+  /* ---------- seedelt véletlen ---------- */
+  function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+
+  /* ---------- felszereltség ---------- */
+  /* a "kutya" kulcs belső név maradt (a régi mentések miatt), a felületen mindenhol "kisállat" */
+  var AMEN = {
+    kutya: "Kisállatbarát", medence: "Medence", merulomedence: "Merülőmedence", jakuzzi: "Jakuzzi", dezsa: "Dézsa",
+    finnszauna: "Finn szauna", infraszauna: "Infraszauna",
+    kandallo: "Kandalló", legkondi: "Légkondicionáló", gyerek: "Gyerekbarát", wifi: "Wifi", parkolas: "Parkolás", evtolto: "Elektromosautó-töltő",
+    kert: "Kert, grill", akadaly: "Kerekesszékkel akadálymentes",
+    /* egység-szintű felszereltség */
+    kulonallo: "Különálló ház", konyha: "Felszerelt konyha", teakonyha: "Teakonyha", mosogep: "Mosógép", mosogatogep: "Mosogatógép", nappali: "Külön nappali",
+    furdo: "Saját fürdőszoba", kozosfurdo: "Közös fürdőszoba", egyagy: "Egyszemélyes ágy", franciaagy: "Kétszemélyes ágy",
+    potagy: "Pótágy", gyerekagy: "Babaágy", gyermekagy: "Gyerekágy", tornac: "Saját tornác",
+    /* v9: babás felszereltség (egységenként pipálható, a keresőben szűrhető, az adatlapon külön blokk) */
+    pelenkazo: "Pelenkázó", pelenkaskuka: "Külön pelenkás kuka", csuszasgatlo: "Csúszásgátló a kádhoz", etetoszek: "Etetőszék",
+    konnektorvedo: "Konnektorvédő", lepcsoracs: "Lépcsőrács", bili: "Bili", gyerekevoeszkoz: "Gyerek evőeszköz"
+  };
+  var BABY_AMEN = ["pelenkazo", "pelenkaskuka", "csuszasgatlo", "etetoszek", "konnektorvedo", "lepcsoracs", "bili", "gyerekevoeszkoz"];
+  /* a pótágy nem kézzel jelölt felszereltség: az egység pótágy-számából (extraBeds > 0) adódik */
+  /* v9: a babaágy sem: az egység babaágy-számából (cribs > 0) adódik */
+  /* v10: a gyerekágy is (kidBeds > 0). A kulcs "gyermekagy", mert a régi "gyerekagy" kulcs a BABAÁGYÉ (v9 előtti adat) */
+  var DERIVED_AMEN = ["potagy", "gyerekagy", "gyermekagy"];
+  /* v10: gyerekágy a babakor (cfg.babyAge) és e kor KÖZÖTT jelölhető, a határt is beleértve (alapból 3-10 évesek) */
+  var KID_BED_MAX_AGE = 10;
+  var AMEN_GROUPS = [
+    ["Wellness", ["jakuzzi", "dezsa", "finnszauna", "infraszauna", "medence", "merulomedence"]],
+    ["Kényelem", ["kandallo", "legkondi", "wifi", "parkolas", "evtolto", "akadaly", "kert", "tornac", "kulonallo", "nappali", "gyerek"]],
+    ["Konyha", ["konyha", "teakonyha", "mosogatogep", "mosogep"]],
+    ["Fürdő és alvás", ["furdo", "kozosfurdo", "egyagy", "franciaagy", "potagy"]],
+    ["Babás felszereltség", ["gyerekagy", "gyermekagy"].concat(BABY_AMEN)],
+    ["Kisállat", ["kutya"]]
+  ];
+  var FILTER_AMEN = ["kutya", "jakuzzi", "dezsa", "finnszauna", "infraszauna", "medence", "merulomedence", "kandallo", "legkondi", "wifi", "parkolas", "evtolto", "akadaly",
+    "mosogep", "mosogatogep", "egyagy", "franciaagy", "potagy", "gyerekagy", "gyermekagy"].concat(BABY_AMEN);
+  /* ellátás: árát fő / éj alapon a szállásadó adja meg; a "reggeli az árban" és az önellátó felár nélküli */
+  var MEALS = { onellato: "Önellátó", reggeli: "Reggeli felár ellenében", reggeliar: "Reggeli az árban", felpanzio: "Félpanzió", allinclusive: "Teljes ellátás (all inclusive)" };
+  var MEAL_KEYS = ["onellato", "reggeli", "reggeliar", "felpanzio", "allinclusive"];
+  var MEAL_PRICED = { reggeli: 1, felpanzio: 1, allinclusive: 1 };
+  var AREA = { erdei: "Erdei környezet", vizparti: "Vízparti, tóparti", kilatas: "Kilátás", csaladbarat: "Családbarát" };
+  var LANGS = { hu: "magyar", en: "angol", de: "német", sk: "szlovák", ro: "román", hr: "horvát", pl: "lengyel", fr: "francia", it: "olasz" };
+  /* a szálláson elfogadott fizetési módok (tájékoztató); az online kártya és az átutalás a Fizetés beállításból jön */
+  var PAYM = { keszpenz: "Készpénz", kartya: "Bankkártya a helyszínen", szep: "SZÉP-kártya", atutalas: "Banki átutalás", online: "Online bankkártya" };
+  var PAYM_MANUAL = ["keszpenz", "kartya", "szep"];
+  var REGIONS = ["Bükk", "Balaton-felvidék", "Őrség", "Zemplén", "Mátra"];
+
+  /* ---------- szezonok (évről évre ugyanazok, a mai évtől számolva) ---------- */
+  /* alapértelmezett szezonok, évente ismétlődő HH-NN határokkal; a szállásadói beállítás szállásonként felülírja */
+  var DEF_SEASONS = [
+    { name: "Ünnepi időszak", from: "12-22", to: "01-02", pct: 30, min: 3 },
+    { name: "Téli csend", from: "01-07", to: "02-28", pct: -10, min: 0 },
+    { name: "Nyári főszezon", from: "06-20", to: "08-31", pct: 20, min: 3 }
+  ];
+  function mmddOk(s) { return typeof s === "string" && /^\d{2}-\d{2}$/.test(s) && isDate("2024-" + s); } /* 2024: szökőév, a 02-29 is létezik */
+  function expandSeasons(list) {
+    /* a tavalyitól három évre előre: az előfoglalási ablak legfeljebb 36 hónap, és a szezonnak azon belül mindenhol élnie kell */
+    var y0 = +TODAY.slice(0, 4), out = [];
+    [y0 - 1, y0, y0 + 1, y0 + 2, y0 + 3].forEach(function (y) {
+      list.forEach(function (x) {
+        if (!mmddOk(x.from) || !mmddOk(x.to)) return;
+        out.push({ name: x.name, from: y + "-" + x.from, to: (x.to < x.from ? y + 1 : y) + "-" + x.to, pct: +x.pct || 0, min: +x.min || 0 });
+      });
+    });
+    return out;
+  }
+  var SEASONS = expandSeasons(DEF_SEASONS);
+  function seasonFor(d, p) { var L = p && p.seasonList ? p.seasonList : SEASONS; for (var i = 0; i < L.length; i++) { var x = L[i]; if (x.from <= d && d <= x.to) return x; } return null; }
+  function addMonths(s, n) { var d = parse(s); var day = d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n); var last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(); d.setUTCDate(Math.min(day, last)); return iso(d); }
+
+  /* ---------- extrák ---------- */
+  var EXTRAS = {
+    dezsa: { id: "dezsa", name: "Fűtött dézsa egy estére", price: 12000, unit: "alkalom" },
+    tuzifa: { id: "tuzifa", name: "Bekészített tűzifa a kandallóhoz", price: 4000, unit: "alkalom" },
+    kesoi: { id: "kesoi", name: "Késői távozás 14 óráig", price: 6000, unit: "alkalom" },
+    bicikli: { id: "bicikli", name: "Kerékpár bérlés", price: 3000, unit: "fo-nap" },
+    agynemu: { id: "agynemu", name: "Babaágy és etetőszék", price: 0, unit: "alkalom", note: "ingyenes, de jelezd előre" }
+  };
+  var UNIT_TXT = { "fo-ej": "fő / éj", "alkalom": "alkalom", "fo-nap": "fő / nap", "ej": "éj" };
+  function extraMult(e, persons, nights) { if (e.unit === "fo-ej" || e.unit === "fo-nap") return persons * nights; if (e.unit === "ej") return nights; return 1; }
+
+  /* ---------- kitalált szállások ---------- */
+  /* Az új mezők (v5): meals (ellátás, fő/éj ár), area (környék), langs (beszélt nyelvek), paym (helyszíni fizetési módok),
+     cancel (díjmentes lemondás: napok, utána díj), geo (térkép, kitalált pont a falu mellett), pics (képek az ellátáshoz
+     és a szolgáltatásokhoz), pay (előleg-ütemterv). A koordináták a település környékére mutatnak, a cím kitalált. */
+  /* sajatFoglalo: a szállás a Szabad Hétvége foglalóját használja-e (alapból igen). Ha igen, a keresőben is foglalható,
+     a szállás saját foglaló-felületével; ha nem, a "Foglalás" gomb a kulsoUrl címre visz, új lapon. A demóban két szállás ilyen. */
+  var PROPS = [
+    {
+      id: "bukki-kucko", name: "Bükki Kuckó Vendégház", village: "Szilvásvárad környéke", region: "Bükk", hue: [152, 30],
+      rating: 4.9, reviews: 48, maxGuests: 6, rooms: 3, baths: 2, basePrice: 38000, weekendPct: 20, minNights: 2, minWeekend: 2,
+      inclGuests: 4, extraGuestFee: 4000, cleaning: 12000, ifa: 450, dogFee: 3000, depositPct: 30,
+      amen: ["kutya", "dezsa", "jakuzzi", "kandallo", "gyerek", "wifi", "parkolas", "kert", "evtolto"],
+      extras: ["dezsa", "tuzifa", "kesoi", "agynemu"],
+      short: "Erdőszéli porta három lakóegységgel: kis ház dézsával, jakuzzis apartman és tornácos szoba, a Szalajka-völgy közelében.",
+      host: "Kertész Ilona és Bence", ownSite: true,
+      address: "3348 Szilvásvárad, Erdőalja utca 7. (kitalált cím)", geo: [48.0975, 20.3905],
+      meals: { onellato: { on: true }, reggeli: { on: true, price: 3500, note: "falusi tojás, helyi sajt, lekvár" } },
+      area: ["erdei", "kilatas", "csaladbarat"], langs: ["hu", "en", "de"], paym: ["keszpenz", "kartya", "szep"],
+      cancel: { free: true, days: 14, fee: "eloleg", feePct: 50 },
+      pay: { depositDays: 0, second: { mode: "teljes", pct: 30, days: 7 } },
+      pics: { meals: { reggeli: "img/kucko-konyha.jpg" }, amen: { dezsa: "img/kucko-dezsa.jpg", kandallo: "img/kucko-nappali.jpg", kert: "img/kucko-kilatas.jpg" } },
+      /* három külön lakóegység, különböző felszereltséggel; mindegyiknek saját ára, minimuma és naptára van */
+      units: [
+        {
+          id: "erdei-haz", name: "Erdei ház", kind: "Különálló kis ház a kert végében",
+          short: "Különálló kis ház két hálószobával, kandallóval és saját fűtött dézsával a kert végében. Kisállattal is jöhettek.",
+          sleep: "franciaágy + 2 különálló ágy, pótágy a nappaliban",
+          beds: 4, extraBeds: 1, rooms: 2, baths: 1, basePrice: 34000, weekendPct: 20, minNights: 2, minWeekend: 2,
+          extraGuestFee: 4000, cleaning: 10000, dogFee: 3000,
+          amen: ["kulonallo", "kutya", "dezsa", "kandallo", "konyha", "mosogep", "mosogatogep", "gyerek", "wifi", "parkolas", "kert", "evtolto", "furdo", "franciaagy", "egyagy",
+            "pelenkazo", "pelenkaskuka", "csuszasgatlo", "etetoszek", "konnektorvedo"],
+          cribs: 2,
+          extras: ["dezsa", "tuzifa", "kesoi", "agynemu"],
+          img: "img/kucko-hero.jpg", img2: "img/kucko-dezsa.jpg", illus: "kert"
+        },
+        {
+          id: "patak-apartman", name: "Patak-apartman", kind: "Apartman a főépület patak felőli oldalán",
+          short: "Hálószoba és külön nappali kanapéággyal, felszerelt konyha és jakuzzi a fürdőben. Kisállatot ide nem fogadunk.",
+          sleep: "franciaágy + kanapéágy a nappaliban",
+          beds: 2, extraBeds: 1, rooms: 1, baths: 1, basePrice: 27000, weekendPct: 20, minNights: 2, minWeekend: 2,
+          extraGuestFee: 3500, cleaning: 7000, dogFee: 0,
+          amen: ["jakuzzi", "nappali", "konyha", "mosogatogep", "legkondi", "wifi", "parkolas", "kert", "evtolto", "furdo", "franciaagy"],
+          extras: ["kesoi"],
+          img: "img/kucko-nappali.jpg", illus: "belso"
+        },
+        {
+          id: "tornacos-szoba", name: "Tornácos szoba", kind: "Stúdió a tornác felől",
+          short: "Kétszemélyes stúdió saját fürdővel és teakonyhával, ajtaja küszöb nélkül a tornácra nyílik. A legolcsóbb egységünk, babaágy kérhető.",
+          sleep: "franciaágy, babaágy kérésre",
+          beds: 2, extraBeds: 0, rooms: 0, baths: 1, basePrice: 19000, weekendPct: 15, minNights: 1, minWeekend: 2,
+          extraGuestFee: 0, cleaning: 4000, dogFee: 0,
+          amen: ["furdo", "teakonyha", "tornac", "gyerekagy", "gyerek", "wifi", "parkolas", "kert", "akadaly", "franciaagy"],
+          extras: ["kesoi", "agynemu"],
+          img: "img/kucko-haloszoba.jpg", illus: "halo"
+        }
+      ]
+    },
+    {
+      id: "somfa-lak", name: "Somfa Lak", village: "Bükkszentkereszt", region: "Bükk", hue: [128, 26],
+      rating: 4.7, reviews: 31, maxGuests: 3, rooms: 1, baths: 1, basePrice: 27000, weekendPct: 15, minNights: 1, minWeekend: 2,
+      inclGuests: 2, extraGuestFee: 3000, cleaning: 6000, ifa: 400, dogFee: 0, depositPct: 30,
+      amen: ["dezsa", "finnszauna", "merulomedence", "kandallo", "wifi", "konyha", "furdo", "franciaagy"], extras: ["dezsa", "tuzifa", "kesoi"],
+      adultsOnly: true,
+      short: "Kis faház közvetlenül az erdő mellett, finn szaunával, merülőmedencével és fatüzelésű dézsával. Pároknak ideális, csak felnőtteket fogadunk. Saját parkoló nincs, az autó a falu parkolójában marad.", host: "Somogyi Kata",
+      address: "3557 Bükkszentkereszt, Somfa köz 2. (kitalált cím)", geo: [48.0689, 20.6312],
+      meals: { reggeliar: { on: true } },
+      area: ["erdei"], langs: ["hu", "en"], paym: ["keszpenz", "szep"],
+      cancel: { free: true, days: 7, fee: "eloleg", feePct: 50 },
+      pay: { depositDays: 3, second: { mode: "nincs", pct: 0, days: 2 } },
+      pics: { meals: { reggeliar: "img/kucko-konyha.jpg" }, amen: { dezsa: "img/kucko-dezsa.jpg" } }
+    },
+    {
+      id: "patakparti-pajta", name: "Patakparti Pajta", village: "Mónosbél", region: "Bükk", hue: [168, 30],
+      rating: 4.8, reviews: 62, maxGuests: 10, rooms: 4, baths: 3, basePrice: 62000, weekendPct: 20, minNights: 2, minWeekend: 2,
+      inclGuests: 6, extraGuestFee: 4500, cleaning: 18000, ifa: 400, dogFee: 3000, depositPct: 30,
+      amen: ["kutya", "medence", "gyerek", "wifi", "parkolas", "kert", "akadaly", "legkondi", "konyha", "mosogep", "mosogatogep", "furdo", "franciaagy", "egyagy", "gyerekagy",
+        "pelenkazo", "etetoszek", "lepcsoracs", "bili"], kidBeds: 1,
+      extras: ["bicikli", "agynemu", "kesoi"],
+      short: "Átalakított pajta a patak partján, négy hálószobával, kültéri medencével és hosszú közös asztallal. Nagy társaságnak.", host: "Gál Márton",
+      address: "3345 Mónosbél, Patak sor 11. (kitalált cím)", geo: [48.0372, 20.3418],
+      meals: { onellato: { on: true }, reggeli: { on: true, price: 3000 }, felpanzio: { on: true, price: 7500, note: "reggeli és háromfogásos vacsora" } },
+      area: ["vizparti", "erdei", "csaladbarat"], langs: ["hu", "en", "sk"], paym: ["keszpenz", "kartya", "szep"],
+      cancel: { free: true, days: 30, fee: "pct", feePct: 50 },
+      pay: { depositDays: 5, second: { mode: "pct", pct: 40, days: 14 } },
+      pics: { meals: { felpanzio: "img/patakparti-pajta.jpg" }, amen: { medence: "img/bazaltkert.jpg" } }
+    },
+    {
+      id: "preshaz-a-hegyen", name: "Présház a Hegyen", village: "Köveskál", region: "Balaton-felvidék", hue: [340, 26],
+      sajatFoglalo: false, kulsoUrl: "https://www.preshazahegyen.example/foglalas",
+      rating: 4.9, reviews: 27, maxGuests: 2, rooms: 1, baths: 1, basePrice: 36000, weekendPct: 25, minNights: 2, minWeekend: 2,
+      inclGuests: 2, extraGuestFee: 0, cleaning: 7000, ifa: 600, dogFee: 0, depositPct: 50,
+      amen: ["jakuzzi", "kandallo", "parkolas", "legkondi", "evtolto", "teakonyha", "furdo", "franciaagy"], extras: ["dezsa", "kesoi"],
+      short: "Régi présház a szőlő közepén, kilátással a Káli-medencére. Kétszemélyes, csendes pihenésre: szándékosan nincs wifi.", host: "Vincze Dóra",
+      address: "8274 Köveskál, Hegyi út 3. (kitalált cím)", geo: [46.8826, 17.6085],
+      meals: { reggeliar: { on: true }, felpanzio: { on: true, price: 8900, note: "vacsora a présház teraszán" } },
+      area: ["kilatas"], langs: ["hu", "de"], paym: ["keszpenz", "kartya"],
+      cancel: { free: false, days: 0, fee: "eloleg", feePct: 50 },
+      pay: { depositDays: 0, second: { mode: "teljes", pct: 0, days: 2 } },
+      pics: { meals: { felpanzio: "img/preshaz-a-hegyen.jpg" }, amen: { jakuzzi: "img/kucko-nappali.jpg" } }
+    },
+    {
+      id: "bazaltkert", name: "Bazaltkert Vendégház", village: "Kapolcs", region: "Balaton-felvidék", hue: [95, 26],
+      rating: 4.6, reviews: 40, maxGuests: 7, rooms: 3, baths: 2, basePrice: 46000, weekendPct: 20, minNights: 2, minWeekend: 2,
+      inclGuests: 4, extraGuestFee: 3500, cleaning: 12000, ifa: 500, dogFee: 2500, depositPct: 30,
+      amen: ["kutya", "finnszauna", "medence", "gyerek", "wifi", "parkolas", "kert", "konyha", "mosogep", "mosogatogep", "furdo", "franciaagy", "egyagy",
+        "pelenkazo", "pelenkaskuka", "csuszasgatlo", "etetoszek", "gyerekevoeszkoz", "bili"], cribs: 2, kidBeds: 2, extras: ["bicikli", "agynemu"],
+      short: "Bazaltkőből rakott ház finn szaunával, sós vizes medencével és homokozóval a diófa alatt.", host: "Fodor Áron",
+      address: "8294 Kapolcs, Diófa utca 5. (kitalált cím)", geo: [46.9581, 17.6052],
+      meals: { onellato: { on: true }, reggeli: { on: true, price: 3200 } },
+      area: ["csaladbarat"], langs: ["hu", "en", "de"], paym: ["keszpenz", "szep"],
+      cancel: { free: true, days: 14, fee: "eloleg", feePct: 50 },
+      pay: { depositDays: 0, second: { mode: "nincs", pct: 0, days: 2 } },
+      pics: { amen: { medence: "img/bazaltkert.jpg" } }
+    },
+    {
+      id: "orsegi-porta", name: "Őrségi Porta", village: "Szalafő", region: "Őrség", hue: [36, 34],
+      sajatFoglalo: false, kulsoUrl: "https://www.orsegiporta.example/szabad-idopontok",
+      rating: 4.8, reviews: 23, maxGuests: 5, rooms: 2, baths: 1, basePrice: 33000, weekendPct: 15, minNights: 2, minWeekend: 2,
+      inclGuests: 4, extraGuestFee: 3000, cleaning: 9000, ifa: 300, dogFee: 2000, depositPct: 30,
+      weekendMode: "ft", weekendFt: 6000,
+      amen: ["kutya", "kandallo", "gyerek", "wifi", "parkolas", "kert", "konyha", "mosogep", "kozosfurdo", "franciaagy", "egyagy", "gyerekagy"], extras: ["tuzifa", "bicikli"],
+      short: "Kerített porta zsúpfedeles csűrrel, kemencével és tágas réttel, a falu szélső szerén.", host: "Pintér Zsófia",
+      address: "9942 Szalafő, Felsőszer 14. (kitalált cím)", geo: [46.8668, 16.3601],
+      meals: { onellato: { on: true }, reggeli: { on: true, price: 3000 }, felpanzio: { on: true, price: 7000, note: "kemencés vacsora" } },
+      area: ["erdei", "csaladbarat"], langs: ["hu", "de", "hr"], paym: ["keszpenz", "szep"],
+      cancel: { free: true, days: 14, fee: "eloleg", feePct: 50 },
+      pay: { depositDays: 3, second: { mode: "teljes", pct: 0, days: 7 } },
+      pics: { meals: { felpanzio: "img/orsegi-porta.jpg" }, amen: { kandallo: "img/kucko-nappali.jpg" } }
+    },
+    {
+      id: "tokaji-kuria", name: "Szőlőhegyi Kúria", village: "Erdőbénye", region: "Zemplén", hue: [12, 30],
+      rating: 4.7, reviews: 35, maxGuests: 8, rooms: 4, baths: 3, basePrice: 54000, weekendPct: 20, minNights: 2, minWeekend: 3,
+      inclGuests: 6, extraGuestFee: 4000, cleaning: 15000, ifa: 500, dogFee: 0, depositPct: 30,
+      amen: ["medence", "jakuzzi", "finnszauna", "infraszauna", "gyerek", "wifi", "parkolas", "kert", "legkondi", "evtolto", "akadaly", "konyha", "mosogatogep", "furdo", "franciaagy", "egyagy", "gyerekagy",
+        "etetoszek", "lepcsoracs"],
+      extras: ["dezsa", "kesoi", "agynemu"],
+      short: "Felújított kúria pincével, wellness-szárnnyal és teraszos kerttel, a dűlők alatt, kilátással a hegyekre.", host: "Balla Gergely",
+      address: "3932 Erdőbénye, Kúria utca 1. (kitalált cím)", geo: [48.2668, 21.3563],
+      meals: { reggeliar: { on: true }, felpanzio: { on: true, price: 9500 }, allinclusive: { on: true, price: 18000, note: "minden étkezés, házi szörp és helyi bor" } },
+      area: ["kilatas", "csaladbarat"], langs: ["hu", "en", "de", "pl"], paym: ["keszpenz", "kartya", "szep"],
+      cancel: { free: true, days: 21, fee: "pct", feePct: 70 },
+      pay: { depositDays: 3, second: { mode: "teljes", pct: 0, days: 14 } },
+      pics: { meals: { allinclusive: "img/tokaji-kuria.jpg", reggeliar: "img/kucko-konyha.jpg" }, amen: { medence: "img/bazaltkert.jpg", jakuzzi: "img/kucko-nappali.jpg" } }
+    },
+    {
+      id: "matrai-menedek", name: "Mátrai Menedék", village: "Mátraszentimre", region: "Mátra", hue: [205, 26],
+      rating: 4.4, reviews: 19, maxGuests: 4, rooms: 2, baths: 1, basePrice: 29000, weekendPct: 20, minNights: 2, minWeekend: 2,
+      inclGuests: 4, extraGuestFee: 0, cleaning: 8000, ifa: 400, dogFee: 2500, depositPct: 0,
+      amen: ["kutya", "kandallo", "infraszauna", "merulomedence", "wifi", "parkolas", "konyha", "furdo", "egyagy"], extras: ["tuzifa", "kesoi", "bicikli"],
+      short: "Hegyi faház 900 méteren, infraszaunával, merülőmedencével és kilátással a gerincre. Télen sípálya 10 perc. Előleg nincs, mindent a helyszínen fizettek.", host: "Csonka Lili",
+      address: "3235 Mátraszentimre, Fenyves út 22. (kitalált cím)", geo: [47.9165, 19.8737],
+      meals: { onellato: { on: true } },
+      area: ["erdei", "kilatas"], langs: ["hu", "en"], paym: ["keszpenz", "kartya", "szep"],
+      cancel: { free: true, days: 3, fee: "pct", feePct: 100 },
+      pay: { depositDays: 0, second: { mode: "nincs", pct: 0, days: 2 } },
+      pics: { amen: { kandallo: "img/matrai-menedek.jpg" } }
+    }
+  ];
+  function getProp(id) { for (var i = 0; i < PROPS.length; i++) if (PROPS[i].id === id) return PROPS[i]; return null; }
+
+  /* ---------- lakóegységek ----------
+     Minden szállás egységekből áll. Az egy-egységes szállás egyetlen alapértelmezett egységet kap a saját adataiból,
+     így az ár, a minimum éj, a foglaltság és a kereső kódja mindenhol ugyanaz. A szállás-szintű mezők (maxGuests,
+     basePrice, amen ...) ezután az egységekből számolt összesítések: férőhely = összeg, ár = legolcsóbb, felszereltség = unió. */
+  function uniq(a) { var o = []; a.forEach(function (x) { if (o.indexOf(x) < 0) o.push(x); }); return o; }
+  function sum(a, f) { var s = 0; a.forEach(function (x) { s += f(x); }); return s; }
+  function minOf(a, f) { return Math.min.apply(null, a.map(f)); }
+  function maxOf(a, f) { return Math.max.apply(null, a.map(f)); }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  /* v9: a babaágyak száma egységenként; régi adatban (cribs nélkül) a "gyerekagy" jelölés 1 babaágyat jelent */
+  function cribsOf(u) {
+    var v = u && u.cribs;
+    if (typeof v === "string" && v.trim() !== "") v = +v;
+    if (typeof v === "number" && isFinite(v)) return Math.max(0, Math.min(10, Math.round(v)));
+    return u && Array.isArray(u.amen) && u.amen.indexOf("gyerekagy") >= 0 ? 1 : 0;
+  }
+  /* v10: a gyerekágyak száma egységenként (0-10); régi adatban nincs ilyen mező, az 0 (nincs gyerekágy) */
+  function kidBedsOf(u) {
+    var v = u && u.kidBeds;
+    if (typeof v === "string" && v.trim() !== "") v = +v;
+    if (typeof v === "number" && isFinite(v)) return Math.max(0, Math.min(10, Math.round(v)));
+    return u && Array.isArray(u.amen) && u.amen.indexOf("gyermekagy") >= 0 ? 1 : 0;
+  }
+  function defaultUnit(p) {
+    return {
+      id: "egesz-haz", name: "A teljes ház", kind: "A házat egyben adjuk ki", isDefault: true, short: p.short, sleep: "",
+      beds: p.inclGuests, extraBeds: Math.max(0, p.maxGuests - p.inclGuests), rooms: p.rooms, baths: p.baths,
+      basePrice: p.basePrice, weekendPct: p.weekendPct, weekendMode: p.weekendMode === "ft" ? "ft" : "pct", weekendFt: p.weekendFt || 0,
+      minNights: p.minNights, minWeekend: p.minWeekend, extraGuestFee: p.extraGuestFee, cleaning: p.cleaning, dogFee: p.dogFee, amen: p.amen.slice(), extras: p.extras.slice(), cribs: cribsOf(p), kidBeds: kidBedsOf(p),
+      img: "img/" + p.id + ".jpg", illus: null
+    };
+  }
+
+  /* ---------- szállásadói beállítások ----------
+     A data.js-ben álló adat az ALAPÉRTÉK. A beallitasok.html egy közös localStorage-kulcsba (CFG_KEY) szállásonként egy
+     beállítás-objektumot ment; ha van, abból épül a szállás. Ami hiányzik vagy rossz típusú, az az alapérték marad,
+     így sérült vagy régi mentés nem töri el az oldalt. Előnézetben (elonezet=1 paraméter) a mentetlen vázlat él. */
+  var ALLDAYS = [0, 1, 2, 3, 4, 5, 6];
+  var DEF_CANCEL = "Érkezés előtt 14 nappal díjmentesen lemondható, az előleget visszautaljuk. Utána az előleg nálunk marad.";
+  /* lemondási feltétel szövegként, a szerkezett beállításból (a kereső szűrője a szerkezetet nézi, a vendég ezt olvassa) */
+  function cancelSummary(c) {
+    if (!c || !c.free) return "Díjmentes lemondásra nincs lehetőség: lemondáskor " + (c && c.fee === "pct" ? "a végösszeg " + c.feePct + "%-át" : "az előleget") + " nem tudjuk visszaadni.";
+    var fee = c.fee === "pct" ? "a végösszeg " + c.feePct + "%-a a lemondási díj" : "az előleg nálunk marad";
+    return "Érkezés előtt " + c.days + " nappal díjmentesen lemondható, a befizetett összeget visszautaljuk. Utána " + fee + ".";
+  }
+  function defMeals(d) {
+    var m = {}; MEAL_KEYS.forEach(function (k) { var x = d.meals && d.meals[k]; m[k] = { on: !!(x && x.on), price: x && x.price ? x.price : 0, note: x && x.note ? x.note : "" }; });
+    if (!MEAL_KEYS.some(function (k) { return m[k].on; })) m.onellato.on = true;
+    return m;
+  }
+  function defaultCfg(d) {
+    var units = (d.units && d.units.length ? d.units : [defaultUnit(d)]).map(function (u) { var c = clone(u); c.active = true; if (!c.weekendMode) { c.weekendMode = "pct"; c.weekendFt = 0; } c.cribs = cribsOf(u); c.kidBeds = kidBedsOf(u); c.amen = c.amen.filter(function (k) { return DERIVED_AMEN.indexOf(k) < 0; }); return c; });
+    var cancel = clone(d.cancel || { free: true, days: 14, fee: "eloleg", feePct: 50 }), pay = d.pay || {};
+    return {
+      meals: defMeals(d), area: (d.area || []).slice(), langs: (d.langs || ["hu"]).slice(), paym: (d.paym || ["keszpenz"]).slice(), cancel: cancel,
+      pics: { meals: clone((d.pics && d.pics.meals) || {}), amen: clone((d.pics && d.pics.amen) || {}) }, babyAge: 3, adultsOnly: !!d.adultsOnly, cribFee: "foglalas", kidBedPrice: 0, kidBedFee: "foglalas",
+      v: 1, units: units, weekendDays: [5, 6], longStay: { nights: 5, pct: 10 }, seasons: clone(DEF_SEASONS), ifa: d.ifa, ifaMinorExempt: true,
+      maxNights: 21, arrivalDays: ALLDAYS.slice(), departureDays: ALLDAYS.slice(), checkIn: "15:00", checkOut: "10:00", leadMin: 0, leadMaxMonths: 12, closed: {},
+      extras: Object.keys(EXTRAS).map(function (k) { return clone(EXTRAS[k]); }),
+      payment: { depositMode: "pct", depositPct: d.depositPct, depositFix: 20000, allowFull: true,
+        depositDays: pay.depositDays || 0, second: clone(pay.second || { mode: "nincs", pct: 0, days: 2 }),
+        card: { on: true, provider: "Barion", account: "" },
+        transfer: { on: true, holder: d.host, account: "00000000-00000000-00000000", days: 3 }, cancelText: d.cancel ? cancelSummary(cancel) : DEF_CANCEL },
+      look: { accent: "", welcome: "", billingRequired: true, phoneRequired: true, showNote: true },
+      portal: { own: d.sajatFoglalo !== false, url: urlOk(d.kulsoUrl) ? d.kulsoUrl : "" }
+    };
+  }
+  function num(v, def, lo, hi) {
+    if (typeof v === "string" && v.trim() !== "") v = +v.replace(",", ".");
+    if (typeof v !== "number" || !isFinite(v)) return def;
+    if (lo != null && v < lo) v = lo; if (hi != null && v > hi) v = hi; return v;
+  }
+  function int(v, def, lo, hi) { return Math.round(num(v, def, lo, hi)); }
+  function str(v, def, max) { return typeof v === "string" ? v.slice(0, max || 400) : def; }
+  function bool(v, def) { return typeof v === "boolean" ? v : def; }
+  function dayList(v, def) { if (!Array.isArray(v)) return def; var a = uniq(v.filter(function (x) { return x === (x | 0) && x >= 0 && x <= 6; })).sort(); return a.length ? a : def; }
+  function hhmm(v, def) { return typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : def; }
+  /* külső foglalóoldal címe: csak http(s), szóköz nélkül */
+  function urlOk(v) { return typeof v === "string" && v.length <= 300 && /^https?:\/\/[^\s"'<>]+\.[^\s"'<>]+$/.test(v); }
+  var ID_RE = /^[a-z0-9-]{1,40}$/, IMG_RE = /^img\/[a-z0-9-]+\.jpg$/;
+  /* feltöltött kép: a böngészőben lekicsinyített JPEG, data-URL-ként a beállításban (teszt: nincs szerver) */
+  var DATA_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/, MAX_DATA = 700000;
+  function imgOk(v) { return typeof v === "string" && (IMG_RE.test(v) || (v.length <= MAX_DATA && DATA_RE.test(v))); }
+  function picMap(v, keys) { var o = {}; if (v && typeof v === "object" && !Array.isArray(v)) Object.keys(v).forEach(function (k) { if (keys.hasOwnProperty(k) && imgOk(v[k])) o[k] = v[k]; }); return o; }
+  /* régi kulcsok: a "szauna" a finn szauna lett */
+  var AMEN_OLD = { szauna: "finnszauna" };
+  function cleanUnit(u, i) {
+    if (!u || typeof u !== "object") return null;
+    var nm = str(u.name, "", 60).trim() || "Egység " + (i + 1);
+    return {
+      id: typeof u.id === "string" && ID_RE.test(u.id) ? u.id : "egyseg-" + (i + 1), name: nm, kind: str(u.kind, "", 80), short: str(u.short, "", 400), sleep: str(u.sleep, "", 120),
+      isDefault: u.isDefault === true, active: u.active !== false,
+      beds: int(u.beds, 2, 1, 30), extraBeds: int(u.extraBeds, 0, 0, 10), cribs: cribsOf(u), kidBeds: kidBedsOf(u), rooms: int(u.rooms, 1, 0, 20), baths: int(u.baths, 1, 0, 20),
+      basePrice: num(u.basePrice, 20000, 0, 1e7), weekendPct: num(u.weekendPct, 0, -90, 500),
+      weekendMode: u.weekendMode === "ft" ? "ft" : "pct", weekendFt: num(u.weekendFt, 0, -1e6, 1e6), minNights: int(u.minNights, 1, 1, 60), minWeekend: int(u.minWeekend, 1, 1, 60),
+      extraGuestFee: num(u.extraGuestFee, 0, 0, 1e6), cleaning: num(u.cleaning, 0, 0, 1e6), dogFee: num(u.dogFee, 0, 0, 1e6),
+      amen: Array.isArray(u.amen) ? uniq(u.amen.map(function (k) { return AMEN_OLD[k] || k; }).filter(function (k) { return AMEN.hasOwnProperty(k) && DERIVED_AMEN.indexOf(k) < 0; })) : [],
+      extras: Array.isArray(u.extras) ? uniq(u.extras.filter(function (x) { return typeof x === "string"; })) : [],
+      img: imgOk(u.img) ? u.img : "", img2: imgOk(u.img2) ? u.img2 : "",
+      illus: { kulso: 1, belso: 1, halo: 1, kert: 1 }[u.illus] ? u.illus : null
+    };
+  }
+  function mergeCfg(d, sv) {
+    var c = defaultCfg(d);
+    if (!sv || typeof sv !== "object" || Array.isArray(sv)) return c;
+    if (Array.isArray(sv.units)) {
+      var seen = {}, us = sv.units.map(cleanUnit).filter(function (u) { if (!u) return false; while (seen[u.id]) u.id += "-2"; seen[u.id] = 1; return true; });
+      if (us.length) c.units = us;
+    }
+    c.weekendDays = Array.isArray(sv.weekendDays) ? uniq(sv.weekendDays.filter(function (x) { return x === (x | 0) && x >= 0 && x <= 6; })).sort() : c.weekendDays;
+    if (sv.longStay && typeof sv.longStay === "object") c.longStay = { nights: int(sv.longStay.nights, 5, 1, 60), pct: num(sv.longStay.pct, 10, 0, 90) };
+    if (Array.isArray(sv.seasons)) c.seasons = sv.seasons.filter(function (x) { return x && mmddOk(x.from) && mmddOk(x.to); })
+      .map(function (x) { return { name: str(x.name, "", 60).trim() || "Szezon", from: x.from, to: x.to, pct: num(x.pct, 0, -90, 500), min: int(x.min, 0, 0, 60) }; });
+    c.ifa = num(sv.ifa, c.ifa, 0, 1e5); c.ifaMinorExempt = bool(sv.ifaMinorExempt, true);
+    c.maxNights = int(sv.maxNights, 21, 1, 365);
+    c.arrivalDays = dayList(sv.arrivalDays, c.arrivalDays); c.departureDays = dayList(sv.departureDays, c.departureDays);
+    c.checkIn = hhmm(sv.checkIn, c.checkIn); c.checkOut = hhmm(sv.checkOut, c.checkOut);
+    c.leadMin = int(sv.leadMin, 0, 0, 365); c.leadMaxMonths = int(sv.leadMaxMonths, 12, 1, 36);
+    if (sv.closed && typeof sv.closed === "object" && !Array.isArray(sv.closed)) {
+      c.closed = {};
+      Object.keys(sv.closed).forEach(function (k) { if (ID_RE.test(k) && Array.isArray(sv.closed[k])) c.closed[k] = uniq(sv.closed[k].filter(isDate)).sort(); });
+    }
+    if (Array.isArray(sv.extras)) {
+      var se = {};
+      c.extras = sv.extras.filter(function (e) { if (!e || typeof e.id !== "string" || !ID_RE.test(e.id) || se[e.id]) return false; se[e.id] = 1; return true; })
+        .map(function (e) { return { id: e.id, name: str(e.name, "", 80).trim() || "Extra", price: num(e.price, 0, 0, 1e6), unit: { "alkalom": 1, "fo-ej": 1, "fo-nap": 1 }[e.unit] ? e.unit : "alkalom", note: str(e.note, "", 120) }; });
+    }
+    if (sv.meals && typeof sv.meals === "object") {
+      MEAL_KEYS.forEach(function (k) { var x = sv.meals[k]; if (x && typeof x === "object") c.meals[k] = { on: bool(x.on, false), price: num(x.price, 0, 0, 1e6), note: str(x.note, "", 120) }; });
+      if (!MEAL_KEYS.some(function (k) { return c.meals[k].on; })) c.meals.onellato.on = true;
+    }
+    function keyList(v, dict, def) { return Array.isArray(v) ? uniq(v.filter(function (k) { return dict.hasOwnProperty(k); })) : def; }
+    c.area = keyList(sv.area, AREA, c.area); c.langs = keyList(sv.langs, LANGS, c.langs); c.paym = keyList(sv.paym, PAYM, c.paym).filter(function (k) { return PAYM_MANUAL.indexOf(k) >= 0; });
+    if (!c.langs.length) c.langs = ["hu"];
+    if (sv.cancel && typeof sv.cancel === "object") c.cancel = { free: bool(sv.cancel.free, true), days: int(sv.cancel.days, 14, 0, 365), fee: sv.cancel.fee === "pct" ? "pct" : "eloleg", feePct: num(sv.cancel.feePct, 50, 0, 100) };
+    if (sv.pics && typeof sv.pics === "object") c.pics = { meals: picMap(sv.pics.meals, MEALS), amen: picMap(sv.pics.amen, AMEN) };
+    c.babyAge = int(sv.babyAge, 3, 0, 17); c.adultsOnly = bool(sv.adultsOnly, c.adultsOnly);
+    /* v9b: a babaágy díjának elszámolása; a régi mentésben nincs ilyen mező, az foglalásonként egyszeri (a v9 viselkedése) */
+    c.cribFee = sv.cribFee === "ej" ? "ej" : "foglalas";
+    /* v10: a gyerekágy díja darabonként (0 = a szoba árában, ez az alapértelmezés) és elszámolása; régi mentésben nincs, ott 0 Ft */
+    c.kidBedPrice = num(sv.kidBedPrice, 0, 0, 1e5); c.kidBedFee = sv.kidBedFee === "ej" ? "ej" : "foglalas";
+    var sp = sv.payment, pp = c.payment;
+    if (sp && typeof sp === "object") {
+      pp.depositMode = sp.depositMode === "fix" ? "fix" : "pct"; pp.depositPct = num(sp.depositPct, pp.depositPct, 0, 100); pp.depositFix = num(sp.depositFix, pp.depositFix, 0, 1e7);
+      pp.allowFull = bool(sp.allowFull, true);
+      pp.depositDays = int(sp.depositDays, 0, 0, 60);
+      var s2 = sp.second && typeof sp.second === "object" ? sp.second : {};
+      pp.second = { mode: { pct: 1, teljes: 1 }[s2.mode] ? s2.mode : "nincs", pct: num(s2.pct, 0, 0, 100), days: int(s2.days, 2, 0, 120) };
+      if (sp.card && typeof sp.card === "object") pp.card = { on: bool(sp.card.on, true), provider: sp.card.provider === "SimplePay" ? "SimplePay" : "Barion", account: str(sp.card.account, "", 80) };
+      if (sp.transfer && typeof sp.transfer === "object") pp.transfer = { on: bool(sp.transfer.on, true), holder: str(sp.transfer.holder, pp.transfer.holder, 80), account: str(sp.transfer.account, pp.transfer.account, 40), days: int(sp.transfer.days, 3, 1, 30) };
+      if (!pp.card.on && !pp.transfer.on) pp.transfer.on = true;
+      pp.cancelText = str(sp.cancelText, "", 1000).trim() || pp.cancelText;
+    }
+    var sl = sv.look;
+    if (sl && typeof sl === "object") c.look = {
+      accent: typeof sl.accent === "string" && /^#[0-9a-fA-F]{6}$/.test(sl.accent) ? sl.accent : "", welcome: str(sl.welcome, "", 400),
+      billingRequired: bool(sl.billingRequired, true), phoneRequired: bool(sl.phoneRequired, true), showNote: bool(sl.showNote, true)
+    };
+    var so = sv.portal;
+    if (so && typeof so === "object") c.portal = { own: bool(so.own, c.portal.own), url: urlOk(so.url) ? so.url : (so.url === "" ? "" : c.portal.url) };
+    /* külső cím nélkül a keresőnek nincs hova vinnie: ilyenkor a saját foglaló marad */
+    if (!c.portal.own && !c.portal.url) c.portal.own = true;
+    return c;
+  }
+  /* a futó szállás-objektum: az alapadat + a beállítás; a szállás-szintű mezők az AKTÍV egységekből összesítve */
+  function buildProp(d, cfg) {
+    var p = {}; for (var k in d) if (k !== "units") p[k] = d[k];
+    p.cfg = cfg;
+    p.allUnits = cfg.units.map(function (u) {
+      var c = clone(u); c.extraBeds = c.extraBeds || 0; c.inclGuests = c.beds; c.maxGuests = c.beds + c.extraBeds;
+      c.cribs = cribsOf(u); c.amen = c.amen.filter(function (k) { return DERIVED_AMEN.indexOf(k) < 0; }); if (c.extraBeds > 0) c.amen.push("potagy"); if (c.cribs > 0) c.amen.push("gyerekagy");
+      c.kidBeds = kidBedsOf(u); if (c.kidBeds > 0) c.amen.push("gyermekagy");
+      if (c.amen.indexOf("kutya") < 0) c.dogFee = 0; return c;
+    });
+    var act = p.allUnits.filter(function (u) { return u.active !== false; });
+    p.units = act.length ? act : p.allUnits;
+    p.EX = {}; cfg.extras.forEach(function (e) { p.EX[e.id] = e; });
+    p.units.forEach(function (u) { u.extras = u.extras.filter(function (id) { return p.EX[id]; }); });
+    var us = p.units;
+    p.multi = us.length > 1;
+    p.maxGuests = sum(us, function (u) { return u.maxGuests; });
+    p.maxSingle = maxOf(us, function (u) { return u.maxGuests; });
+    p.inclGuests = sum(us, function (u) { return u.inclGuests; });
+    p.rooms = sum(us, function (u) { return u.rooms; });
+    p.baths = sum(us, function (u) { return u.baths; });
+    p.basePrice = minOf(us, function (u) { return u.basePrice; });
+    p.minNights = minOf(us, function (u) { return u.minNights; });
+    p.minWeekend = minOf(us, function (u) { return u.minWeekend; });
+    p.weekendPct = minOf(us, function (u) { return u.weekendPct; });
+    p.amen = uniq([].concat.apply([], us.map(function (u) { return u.amen; })));
+    p.extras = uniq([].concat.apply([], us.map(function (u) { return u.extras; })));
+    var dogs = us.filter(function (u) { return u.amen.indexOf("kutya") >= 0; });
+    p.dogFee = dogs.length ? minOf(dogs, function (u) { return u.dogFee; }) : 0;
+    /* v9: babaágy összesen és egy egységben legfeljebb; csak felnőtteket fogadó szállás */
+    p.cribs = sum(us, function (u) { return u.cribs; }); p.cribMax = maxOf(us, function (u) { return u.cribs; });
+    p.kidBeds = sum(us, function (u) { return u.kidBeds; }); p.kidBedMax = maxOf(us, function (u) { return u.kidBeds; });
+    p.adultsOnly = !!cfg.adultsOnly;
+    p.ifa = cfg.ifa; p.depositPct = cfg.payment.depositPct;
+    p.meals = MEAL_KEYS.filter(function (k) { return cfg.meals[k].on; });
+    p.area = cfg.area; p.langs = cfg.langs; p.cancel = cfg.cancel;
+    p.onsiteOnly = onsiteOnly(cfg);
+    /* előre fizetés nélkül az online kártya és az átutalás nem szerepel: a vendég mindent a helyszínen fizet */
+    p.paym = cfg.paym.concat(!p.onsiteOnly && cfg.payment.transfer.on ? ["atutalas"] : [], !p.onsiteOnly && cfg.payment.card.on ? ["online"] : []);
+    p.reviewData = reviewsFor(p);
+    p.seasonList = expandSeasons(cfg.seasons);
+    p.sajatFoglalo = cfg.portal.own; p.kulsoUrl = cfg.portal.own ? "" : cfg.portal.url;
+    /* v7: az átlag és a darabszám az ellenőrzött értékelésekből (alap + új értékelések − eltávolítottak); nem saját foglalós szállásnál nincs ellenőrzött értékelés */
+    p.baseRating = p.rating; p.baseReviews = p.reviews;
+    var rs = reviewStats(p); p.rating = Math.round(rs.avg * 100) / 100; p.reviews = rs.count; p.ratingOk = !!p.sajatFoglalo;
+    return p;
+  }
+  function wkNight(p, d) { return (p && p.cfg ? p.cfg.weekendDays : [5, 6]).indexOf(dow(d)) >= 0; }
+  function wkNames(p) { return p.cfg.weekendDays.map(function (x) { return DOW[x]; }).join(", ") || "nincs"; }
+  function firstBookable(p) { return addDays(TODAY, p.cfg.leadMin); }
+  function lastBookable(p) { return addMonths(TODAY, p.cfg.leadMaxMonths); }
+  function arrivalOk(p, d) { return p.cfg.arrivalDays.indexOf(dow(d)) >= 0; }
+  function departureOk(p, d) { return p.cfg.departureDays.indexOf(dow(d)) >= 0; }
+  function getUnit(p, id) { for (var i = 0; i < p.units.length; i++) if (p.units[i].id === id) return p.units[i]; return null; }
+  /* kijelölés normalizálása: tömb vagy vesszős szöveg -> érvényes egység-id-k a szállás sorrendjében; üres bemenet -> null */
+  function normUnits(p, sel) {
+    if (sel == null || sel === "") return null;
+    var a = Array.isArray(sel) ? sel : String(sel).split(",");
+    return p.units.filter(function (u) { return a.indexOf(u.id) >= 0; }).map(function (u) { return u.id; });
+  }
+  function unitsOf(p, sel) { var ids = normUnits(p, sel); return ids && ids.length ? ids.map(function (id) { return getUnit(p, id); }) : null; }
+  function withArt(name, upper) { var a = /^[aáeéiíoóöőuúüű]/i.test(name) ? "az " : "a "; if (upper) a = a.charAt(0).toUpperCase() + a.slice(1); return a + name; }
+  function unitNames(p, sel) { var us = unitsOf(p, sel) || []; return us.map(function (u) { return u.name; }).join(" + "); }
+  function namesWithArt(us) { return us.map(function (u, i) { return withArt(u.name, i === 0); }).join(" és "); }
+
+  /* ---------- foglaltság: seedelt + a böngészőben tett tesztfoglalások, egységenként ---------- */
+  var KEY = "szabad-hetvege-weboldal-v1";   /* régi tár: egész szállásra szóló foglalások */
+  var KEY2 = "szabad-hetvege-weboldal-v2";  /* új tár: egységszintű foglalások (units: [...]) */
+  function store() { try { return root.localStorage || null; } catch (e) { return null; } }
+  function readRaw(k) { try { var s = store(); return s ? s.getItem(k) : null; } catch (e) { return null; } }
+  function readJSON(k, def) { try { var v = readRaw(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
+  function writeJSON(k, v) { try { var s = store(); if (!s) return false; s.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+  function removeKey(k) { try { var s = store(); if (s) s.removeItem(k); } catch (e) { /* nincs tár */ } }
+
+  var CFG_KEY = KEY2 + ":beallitasok", CFG_DRAFT = KEY2 + ":beallitasok-elonezet";
+  function isPreview() { try { var l = root.location; return !!l && /(^|&)elonezet=1(&|$)/.test(String(l.search).replace(/^\?/, "") + "&" + String(l.hash).replace(/^#/, "")); } catch (e) { return false; } }
+  function readCfgMap(k) { var o = readJSON(k, null); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; }
+  var DEFS = PROPS;
+  function getDef(id) { for (var i = 0; i < DEFS.length; i++) if (DEFS[i].id === id) return DEFS[i]; return null; }
+  function savedCfgRaw(id) { var sv = readCfgMap(CFG_KEY)[id]; if (isPreview()) { var dv = readCfgMap(CFG_DRAFT)[id]; if (dv) sv = dv; } return sv; }
+  function effectiveCfg(id) { var d = getDef(id); return d ? mergeCfg(d, savedCfgRaw(id)) : null; }
+  function storedCfg(id) { var d = getDef(id), sv = readCfgMap(CFG_KEY)[id]; return d ? mergeCfg(d, sv) : null; }
+  function hasSavedCfg(id) { return !!readCfgMap(CFG_KEY)[id]; }
+  function defaultCfgFor(id) { var d = getDef(id); return d ? defaultCfg(d) : null; }
+  function saveCfg(id, cfg) { var m = readCfgMap(CFG_KEY); m[id] = cfg; return writeJSON(CFG_KEY, m); }
+  function clearCfg(id) { var m = readCfgMap(CFG_KEY); delete m[id]; return writeJSON(CFG_KEY, m); }
+  function saveDraft(id, cfg) { var m = {}; m[id] = cfg; return writeJSON(CFG_DRAFT, m); }
+  function previewProp(id, cfg) { var d = getDef(id); return d ? buildProp(d, mergeCfg(d, cfg)) : null; }
+
+  var SEEDED = {};
+  function seededBookings(p, u) {
+    var key = p.id + "/" + u.id;
+    if (SEEDED[key]) return SEEDED[key];
+    /* az alapértelmezett egység a régi seedet kapja, így az egy-egységes szállások foglaltsága nem változott */
+    var r = rng(hash((u.isDefault ? p.id : p.id + ":" + u.id) + TODAY.slice(0, 7))), out = [];
+    var d = addDays(TODAY, -10 + Math.floor(r() * 4)), end = addDays(TODAY, 125);
+    while (d < end) {
+      d = addDays(d, Math.floor(r() * 9));
+      if (r() < 0.45) { var shift = (5 - dow(d) + 7) % 7; if (shift < 4) d = addDays(d, shift); }
+      var n = Math.max(u.minWeekend, 2 + Math.floor(r() * 3));
+      var to = addDays(d, n);
+      if (to > end) break;
+      out.push({ from: d, to: to, seeded: true });
+      d = addDays(to, r() < 0.35 ? 0 : 1);
+    }
+    /* a bemutatott szálláson a következő hétvégén az ELSŐ egység biztosan foglalt, a többi biztosan szabad
+       (így a "foglalt" állapot és a "másik egység szabad" ajánlat is mindig látszik) */
+    if (p.ownSite) {
+      var f = nextFriday(addDays(TODAY, 1));
+      out = out.filter(function (b) { return !(b.from < addDays(f, 2) && b.to > f); });
+      if (u === p.units[0]) out.push({ from: f, to: addDays(f, 2), seeded: true });
+    }
+    SEEDED[key] = out;
+    return out;
+  }
+  /* tárolt foglalás ellenőrzése: ami nem ilyen alakú, azt figyelmen kívül hagyjuk (régi vagy sérült adat nem töri el az oldalt) */
+  function validRec(b) {
+    return !!b && typeof b === "object" && typeof b.propId === "string" && isDate(b.from) && isDate(b.to) && b.from < b.to &&
+      (b.units == null || (Array.isArray(b.units) && b.units.length > 0 && b.units.every(function (x) { return typeof x === "string"; })));
+  }
+  function parseList(raw) { if (!raw) return []; try { var a = JSON.parse(raw); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  var UB = { raw: undefined, list: [] };
+  function userBookings() {
+    var r2 = readRaw(KEY2 + ":foglalasok"), r1 = readRaw(KEY + ":foglalasok"), raw = String(r2) + "\u0000" + String(r1);
+    if (UB.raw === raw) return UB.list;
+    var v2 = parseList(r2).filter(function (b) { return validRec(b) && Array.isArray(b.units); });
+    /* a régi (v1) foglalás egész szállásra szólt: minden egységét foglaltnak vesszük */
+    var v1 = parseList(r1).filter(function (b) { return validRec(b) && b.units == null; })
+      .map(function (b) { return { no: b.no, propId: b.propId, from: b.from, to: b.to, status: b.status, units: null, legacy: true }; });
+    UB = { raw: raw, list: v2.concat(v1) };
+    return UB.list;
+  }
+  function unitBookings(p, u) {
+    return seededBookings(p, u).concat(userBookings().filter(function (b) {
+      return b.propId === p.id && b.status !== "lemondva" && (b.units == null || b.units.indexOf(u.id) >= 0);
+    }));
+  }
+  /* egységgel: annak a foglalásai; nélküle: minden egység foglalásai, egység-jelöléssel */
+  function bookingsFor(p, unitId) {
+    var us = unitId ? (unitsOf(p, unitId) || []) : p.units;
+    return [].concat.apply([], us.map(function (u) { return unitBookings(p, u).map(function (b) { var c = { unit: u.id }; for (var k in b) c[k] = b[k]; return c; }); }));
+  }
+  function unitNightBooked(p, u, d) {
+    var cl = p.cfg && p.cfg.closed[u.id]; if (cl && cl.indexOf(d) >= 0) return true;
+    var bs = unitBookings(p, u); for (var i = 0; i < bs.length; i++) if (bs[i].from <= d && d < bs[i].to) return true; return false; }
+  function unitRangeFree(p, u, from, to) { for (var d = from; d < to; d = addDays(d, 1)) if (unitNightBooked(p, u, d)) return false; return true; }
+  /* units megadva: foglalt, ha BÁRMELYIK kijelölt egység foglalt; nélküle: foglalt, ha MINDEN egység foglalt */
+  function nightBooked(p, d, units) {
+    var us = unitsOf(p, units);
+    if (us) return us.some(function (u) { return unitNightBooked(p, u, d); });
+    return p.units.every(function (u) { return unitNightBooked(p, u, d); });
+  }
+  /* units megadva: mindegyik szabad a teljes időszakra; nélküle: legalább EGY egység szabad a teljes időszakra */
+  function rangeFree(p, from, to, units) {
+    var us = unitsOf(p, units);
+    if (us) return us.every(function (u) { return unitRangeFree(p, u, from, to); });
+    return p.units.some(function (u) { return unitRangeFree(p, u, from, to); });
+  }
+  function unitMin(p, u, from) { var s = seasonFor(from, p); var base = wkNight(p, from) ? u.minWeekend : u.minNights; return s && s.min ? Math.max(s.min, base) : base; }
+  /* units megadva: a kijelöltek közül a legszigorúbb; nélküle: a legengedékenyebb egységé */
+  function minNightsFor(p, from, units) {
+    var us = unitsOf(p, units);
+    return us ? maxOf(us, function (u) { return unitMin(p, u, from); }) : minOf(p.units, function (u) { return unitMin(p, u, from); });
+  }
+  function unitNightPrice(p, u, d) {
+    var v = u.basePrice, s = seasonFor(d, p);
+    if (s) v = v * (1 + s.pct / 100);
+    if (wkNight(p, d)) v = u.weekendMode === "ft" ? v + (u.weekendFt || 0) : v * (1 + u.weekendPct / 100);
+    return Math.max(0, round100(v));
+  }
+  /* hétvégi felár szövegként: "+20%" vagy "+6 000 Ft" */
+  function wkLabel(u) { return u.weekendMode === "ft" ? (u.weekendFt >= 0 ? "+" : "-") + ft(Math.abs(u.weekendFt || 0)) : (u.weekendPct >= 0 ? "+" : "") + u.weekendPct + "%"; }
+  /* units megadva: a kijelöltek éjszakai árának összege; nélküle: a legolcsóbb egységé ("-tól") */
+  function nightPrice(p, d, units) {
+    var us = unitsOf(p, units);
+    return us ? sum(us, function (u) { return unitNightPrice(p, u, d); }) : minOf(p.units, function (u) { return unitNightPrice(p, u, d); });
+  }
+
+  function saveBooking(b) {
+    var a = parseList(readRaw(KEY2 + ":foglalasok")).filter(validRec);
+    a.push(b); var ok = writeJSON(KEY2 + ":foglalasok", a); UB.raw = undefined; return ok;
+  }
+  function storageWorks() { var ok = writeJSON(KEY2 + ":proba", 1); removeKey(KEY2 + ":proba"); return ok; }
+  function resetAll() { [KEY, KEY2].forEach(function (k) { removeKey(k + ":foglalasok"); removeKey(k + ":atadas"); }); removeKey(KEY2 + ":ertekelesek"); SEEDED = {}; UB.raw = undefined; }
+  function bookingNo(p) {
+    var code = p.name.split(/\s+/).map(function (w) { return w.charAt(0); }).join("").toUpperCase().replace(/[^A-ZÁÉÍÓÖŐÚÜŰ]/g, "").slice(0, 3);
+    code = code.replace(/[ÁÉÍÓÖŐÚÜŰ]/g, function (c) { return "AEIOOOUUU".charAt("ÁÉÍÓÖŐÚÜŰ".indexOf(c)); });
+    return code + "-" + TODAY.slice(2, 4) + TODAY.slice(5, 7) + "-" + String(1000 + Math.floor(Math.random() * 9000));
+  }
+
+  /* ---------- vendégek elosztása több egység között ----------
+     előbb minden egységbe 1 fő, aztán az alapárban foglalt ágyak, végül a pótágyak; felnőttből minden egységbe jut egy, ha lehet */
+  function allocate(us, adults, children) {
+    var left = adults + children, cnt = us.map(function () { return 0; });
+    us.forEach(function (u, i) { if (left > 0) { cnt[i]++; left--; } });
+    us.forEach(function (u, i) { var k = Math.min(left, Math.max(0, u.inclGuests - cnt[i])); cnt[i] += k; left -= k; });
+    us.forEach(function (u, i) { var k = Math.min(left, Math.max(0, u.maxGuests - cnt[i])); cnt[i] += k; left -= k; });
+    var ad = cnt.map(function () { return 0; }), a = adults;
+    cnt.forEach(function (c, i) { if (a > 0 && c > 0) { ad[i]++; a--; } });
+    cnt.forEach(function (c, i) { var k = Math.min(a, c - ad[i]); ad[i] += k; a -= k; });
+    return { overflow: left, parts: us.map(function (u, i) { return { adults: ad[i], children: cnt[i] - ad[i], persons: cnt[i] }; }) };
+  }
+
+  /* ---------- árkalkuláció, egységenként ----------
+     o: {units:[id...] | unit:id, adults, children, dog, extras:{id:true}}
+     Egy-egységes szállásnál az egység elhagyható. Több egységnél a vendégeket az allocate osztja szét, és minden egység
+     saját tételeket kap (éjszakák, pótágy, kedvezmény, takarítás, extrák, IFA); a végösszeg a tételek összege.
+     Az egyszeri extra (pl. dézsa) egyszer számít, az első olyan egységnél, ahol elérhető; a fejenkénti extra minden
+     olyan egység vendégeire, ahol elérhető. A kutya a kutyabarát egységbe kerül, díja egyszer számít. */
+  function quote(p, from, to, o) {
+    o = o || {};
+    var q = { ok: true, errors: [], codes: [], lines: [], parts: [], units: [], nights: 0, accom: 0, discount: 0, total: 0, deposit: 0,
+      extrasTotal: 0, ifaTotal: 0, dogTotal: 0, cleaningTotal: 0, mealTotal: 0, capacity: 0 };
+    function err(c, m) { q.ok = false; if (q.codes.indexOf(c) < 0) q.codes.push(c); q.errors.push(m); }
+    var adults = Math.max(1, parseInt(o.adults, 10) || 1), children = Math.max(0, parseInt(o.children, 10) || 0), persons = adults + children;
+    q.adults = adults; q.children = children; q.persons = persons;
+    var ids = normUnits(p, o.units != null ? o.units : o.unit);
+    if (!ids || !ids.length) ids = p.multi ? [] : [p.units[0].id];
+    q.units = ids; q.unitNames = unitNames(p, ids);
+    if (!isDate(from) || !isDate(to) || to <= from) { err("datum", "Válaszd ki az érkezés és a távozás napját."); return q; }
+    var nights = diffDays(from, to); q.nights = nights;
+    if (!ids.length) { err("egyseg", "Válaszd ki, melyik lakóegységben szállnátok meg."); return q; }
+    var us = ids.map(function (id) { return getUnit(p, id); });
+    var cap = sum(us, function (u) { return u.maxGuests; }); q.capacity = cap;
+    var C = p.cfg, meal = o.meal || defaultMeal(p); q.meal = meal; q.mealName = MEALS[meal] || "";
+    if (!C.meals[meal] || !C.meals[meal].on) err("ellatas", "Ez az ellátás itt nem választható. Választható: " + p.meals.map(function (k) { return MEALS[k].toLowerCase(); }).join(", ") + ".");
+    if (from < TODAY) err("mult", "Múltbeli napra nem lehet foglalni.");
+    else if (from < firstBookable(p)) err("elore", "Legalább " + C.leadMin + " nappal előre lehet foglalni.");
+    if (from > lastBookable(p)) err("elore", "Legfeljebb " + C.leadMaxMonths + " hónapra előre lehet foglalni.");
+    if (!arrivalOk(p, from)) err("erkezes", "Erre a napra nem lehet érkezni. Érkezési napok: " + C.arrivalDays.map(function (x) { return DOW[x]; }).join(", ") + ".");
+    if (!departureOk(p, to)) err("tavozas", "Erre a napra nem lehet távozni. Távozási napok: " + C.departureDays.map(function (x) { return DOW[x]; }).join(", ") + ".");
+    var min = minNightsFor(p, from, ids); q.minNights = min;
+    if (nights < min) err("min", "Erre az érkezési napra legalább " + min + " éjszakát lehet foglalni" + (us.length > 1 ? " a kiválasztott egységekben" : "") + ".");
+    if (nights > C.maxNights) err("max", "Egyszerre legfeljebb " + C.maxNights + " éjszakát lehet foglalni.");
+    if (persons > cap) err("fo", !p.multi ? "Itt legfeljebb " + cap + " fő fér el." : us.length > 1 ? "A kiválasztott egységekben összesen legfeljebb " + cap + " fő fér el." : withArt(us[0].name, true) + " legfeljebb " + cap + " főt fogad.");
+    else if (us.length > 1 && adults < us.length) err("felnott", "Minden kiválasztott egységbe kell legalább egy felnőtt.");
+    if (children > 0 && C.adultsOnly) err("csakfelnott", "Ez a szállás csak felnőtteket fogad, gyerekkel nem foglalható.");
+    /* v9: babaágy darabszámra: a kiválasztott egységekben legyen legalább annyi, ahányat kértek */
+    var cribs = Math.min(children, Math.max(0, parseInt(o.cribs, 10) || 0)), cribCap = sum(us, function (u) { return u.cribs; }); q.cribs = cribs; q.cribCap = cribCap;
+    if (cribs > cribCap) err("babaagy", cribShortMsg(cribCap, cribs, us.length > 1 ? " a kiválasztott egységekben" : p.multi ? " " + withArt(us[0].name) + " egységben" : ""));
+    /* v10: gyerekágy ugyanígy, darabszámra; a díjat lent egységenként számoljuk, ahol a gyerekágy van */
+    var kidBeds = Math.min(children, Math.max(0, parseInt(o.kidBeds, 10) || 0)), kidCap = sum(us, function (u) { return u.kidBeds; }); q.kidBeds = kidBeds; q.kidBedCap = kidCap; q.kidBedTotal = 0;
+    if (kidBeds > kidCap) err("gyerekagy", kidBedShortMsg(kidCap, kidBeds, us.length > 1 ? " a kiválasztott egységekben" : p.multi ? " " + withArt(us[0].name) + " egységben" : ""));
+    var kidLeft = Math.min(kidBeds, kidCap);
+    var dogU = us.filter(function (u) { return u.amen.indexOf("kutya") >= 0; })[0] || null;
+    if (o.dog && !dogU) {
+      var dogAny = p.units.filter(function (u) { return u.amen.indexOf("kutya") >= 0; });
+      err("kutya", !p.multi ? "Ide sajnos nem jöhet kisállat." : "A kiválasztott egységbe nem jöhet kisállat" + (dogAny.length ? " (kisállattal " + namesWithArt(dogAny).replace(/^A/, "a") + " foglalható)" : "") + ".");
+    }
+    var busy = us.filter(function (u) { return !unitRangeFree(p, u, from, to); }); q.busyUnits = busy.map(function (u) { return u.id; });
+    if (busy.length) err("foglalt", p.multi ? namesWithArt(busy) + " a kiválasztott éjszakák között már foglalt." : "A kiválasztott éjszakák között van már foglalt.");
+
+    var al = allocate(us, adults, children), ex = o.extras || {}, seasonNames = {}, onceDone = {};
+    us.forEach(function (u, i) {
+      var pa = al.parts[i], P = { unit: u.id, name: u.name, adults: pa.adults, children: pa.children, persons: pa.persons, lines: [], subtotal: 0 };
+      function line(label, amount, neg) { var l = { label: label, amount: amount, unit: u.id }; if (neg) l.neg = true; P.lines.push(l); P.subtotal += amount; }
+      var wd = 0, wdSum = 0, wk = 0, wkSum = 0;
+      for (var d = from; d < to; d = addDays(d, 1)) {
+        var pr = unitNightPrice(p, u, d), s = seasonFor(d, p);
+        if (s) seasonNames[s.name + " (" + (s.pct > 0 ? "+" : "") + s.pct + "%)"] = 1;
+        if (wkNight(p, d)) { wk++; wkSum += pr; } else { wd++; wdSum += pr; }
+      }
+      if (wd) line("Hétköznapi éjszaka: " + wd + " × " + ft(wdSum / wd), wdSum);
+      if (wk) line("Hétvégi éjszaka (" + wkNames(p) + ", " + wkLabel(u) + "): " + wk + " × " + ft(wkSum / wk), wkSum);
+      var plus = Math.max(0, pa.persons - u.inclGuests), plusSum = plus * u.extraGuestFee * nights;
+      if (plusSum) line("Pótágy, " + u.inclGuests + " fő felett: " + plus + " fő × " + nights + " éj × " + ft(u.extraGuestFee), plusSum);
+      var accom = wdSum + wkSum + plusSum; q.accom += accom;
+      if (C.longStay.pct > 0 && nights >= C.longStay.nights) { var disc = round100(accom * C.longStay.pct / 100); q.discount += disc; line("Hosszabb ottlét, " + C.longStay.nights + "+ éj (-" + C.longStay.pct + "%)", -disc, true); }
+      if (o.dog && u === dogU && u.dogFee) { q.dogTotal += u.dogFee * nights; line("Kisállat: " + nights + " éj × " + ft(u.dogFee), u.dogFee * nights); }
+      var mc = C.meals[meal];
+      if (mc && MEAL_PRICED[meal] && mc.price > 0 && pa.persons) { var ms = pa.persons * nights * mc.price; q.mealTotal += ms; line(MEALS[meal] + ": " + pa.persons + " fő × " + nights + " éj × " + ft(mc.price), ms); }
+      if (u.cleaning > 0) { q.cleaningTotal += u.cleaning; line("Takarítási díj", u.cleaning); }
+      u.extras.forEach(function (id) {
+        var e = p.EX[id]; if (!e || !ex[id]) return;
+        var perPerson = e.unit === "fo-ej" || e.unit === "fo-nap";
+        if (perPerson && !pa.persons) return;
+        if (!perPerson) { if (onceDone[id]) return; onceDone[id] = 1; }
+        /* v9b: éjszakánkénti babaágy-díj: az extra ára darabonként és éjszakánként (darab × éj × ár), a felirat kiírja az egységet */
+        if (id === "agynemu" && C.cribFee === "ej") {
+          var cn = Math.max(1, cribs), s3 = e.price * cn * nights; q.extrasTotal += s3;
+          line(e.name + ": " + cn + " db × " + nights + " éj × " + ft(e.price), s3); return;
+        }
+        var m = extraMult(e, pa.persons, nights) * (id === "agynemu" && cribs > 1 ? cribs : 1), s2 = e.price * m; q.extrasTotal += s2;
+        line(e.name + (m > 1 ? " (" + m + " × " + ft(e.price) + ")" : ""), s2);
+      });
+      /* v10: gyerekágy: az egység gyerekágyaiból annyi, amennyi a kérésből még hátravan; 0 Ft-nál a felirat kimondja, hogy a szoba árában van */
+      var kb = Math.min(kidLeft, u.kidBeds);
+      if (kb > 0) {
+        kidLeft -= kb; var kp = C.kidBedPrice || 0;
+        if (!kp) line("Gyerekágy: " + kb + " db, a szoba árában", 0);
+        else if (C.kidBedFee === "ej") { var k2 = kp * kb * nights; q.kidBedTotal += k2; line("Gyerekágy: " + kb + " db × " + nights + " éj × " + ft(kp), k2); }
+        else { var k1 = kp * kb; q.kidBedTotal += k1; line("Gyerekágy: " + kb + " db × " + ft(kp), k1); }
+      }
+      var ifaN = C.ifaMinorExempt ? pa.adults : pa.persons, ifa = ifaN * nights * p.ifa; q.ifaTotal += ifa;
+      line("Idegenforgalmi adó: " + (C.ifaMinorExempt ? pa.adults + " felnőtt" : pa.persons + " fő") + " × " + nights + " éj × " + ft(p.ifa) + (C.ifaMinorExempt && pa.children ? " (18 év alatt mentes)" : ""), ifa);
+      q.parts.push(P); q.lines = q.lines.concat(P.lines); q.total += P.subtotal;
+    });
+    var sn = Object.keys(seasonNames); if (sn.length) q.seasonNote = "Szezonár az árban: " + sn.join(", ");
+    q.perNight = (q.accom - q.discount) / nights;
+    q.deposit = depositFor(p, q.total);
+    q.schedule = paySchedule(p, q.total, from);
+    return q;
+  }
+  function cribShortMsg(cap, need, where) { return (cap ? "Csak " + cap + " babaágy van" : "Nincs babaágy") + (where || "") + ", " + need + " kellene."; }
+  function kidBedShortMsg(cap, need, where) { return (cap ? "Csak " + cap + " gyerekágy van" : "Nincs gyerekágy") + (where || "") + ", " + need + " kellene."; }
+  /* v10: kinek kell gyerekágy: gyerekenkénti 0/1 jelölés (gyerekagyak=0,1,...), csak a babakor és KID_BED_MAX_AGE közötti gyerekeknél.
+     Kor nélkül nem jelölhető (ahogy a babaágy sem): a kor dönti el, babaágy vagy gyerekágy kell-e, és a foglaló úgyis kéri a kort.
+     A paraméter nélküli (régi) link senkinek nem kér gyerekágyat. */
+  function isKidBedAge(a, babyAge) { return a !== "" && a != null && a >= babyAge && a <= KID_BED_MAX_AGE; }
+  function parseKidBeds(q, ages, babyAge) {
+    q = q || {}; ages = ages || [];
+    if (typeof q.gyerekagyak === "string" && q.gyerekagyak !== "") { var f = q.gyerekagyak.split(","); return ages.map(function (a, i) { return isKidBedAge(a, babyAge) && f[i] === "1" ? 1 : 0; }); }
+    return ages.map(function () { return 0; });
+  }
+  function kidBedParam(x) { return x.kidBedFor && x.kidBedFor.some(function (v) { return v; }) ? "&gyerekagyak=" + x.kidBedFor.map(function (v) { return v ? 1 : 0; }).join(",") : ""; }
+  /* v9: kinek kell babaágy: gyerekenkénti 0/1 jelölés (babaagyak=1,0,...); a régi babaagy=1 minden babakorú gyereknek, a 0 senkinek */
+  function parseCribs(q, ages, babyAge) {
+    q = q || {}; ages = ages || [];
+    var isBaby = function (a) { return a !== "" && a != null && a < babyAge; };
+    if (typeof q.babaagyak === "string" && q.babaagyak !== "") { var f = q.babaagyak.split(","); return ages.map(function (a, i) { return isBaby(a) && f[i] === "1" ? 1 : 0; }); }
+    if (q.babaagy === "1") return ages.map(function (a) { return isBaby(a) ? 1 : 0; });
+    return ages.map(function () { return 0; });
+  }
+  function cribCount(flags) { return (flags || []).filter(function (x) { return x === 1 || x === true; }).length; }
+  function cribParam(x) {
+    if (x.cribFor && x.cribFor.length) return "&babaagyak=" + x.cribFor.map(function (v) { return v ? 1 : 0; }).join(",");
+    return x.crib != null ? "&babaagy=" + (x.crib ? 1 : 0) : "";
+  }
+  function defaultMeal(p) { var C = p.cfg; for (var i = 0; i < MEAL_KEYS.length; i++) if (C.meals[MEAL_KEYS[i]].on) return MEAL_KEYS[i]; return "onellato"; }
+  function mealPriceTxt(p, k) { var m = p.cfg.meals[k]; return !m || !m.on ? "" : MEAL_PRICED[k] ? (m.price > 0 ? "+" + ft(m.price) + " / fő / éj" : "felár nélkül") : k === "reggeliar" ? "az árban" : "felár nélkül"; }
+
+  /* ---------- fizetési ütemterv (Robi, TG 38290) ----------
+     1. részlet: az előleg (% vagy fix), foglaláskor (0 nap) vagy a foglalástól számított X napon belül;
+     2. részlet: nincs / további % / a teljes hátralék, az érkezés előtt Z nappal; a maradék a helyszínen.
+     A határidő mindig valós naptári nap; ha már elmúlt volna (vagy az érkezés közelebb van), azonnal esedékes.
+     0% előleg és nincs második részlet = a vendég mindent a helyszínen fizet. */
+  function onsiteOnly(cfg) { var P = cfg.payment; return (P.depositMode === "fix" ? P.depositFix <= 0 : P.depositPct <= 0) && P.second.mode === "nincs"; }
+  function paySchedule(p, total, from, today) {
+    today = today || TODAY; var P = p.cfg.payment, items = [], rest = total;
+    var lim = isDate(from) ? addDays(from, -1) : null;
+    function due(d) { if (lim && d > lim) d = lim; return d < today ? today : d; }
+    var first = Math.min(total, depositFor(p, total));
+    if (first > 0) {
+      var d1 = due(addDays(today, P.depositDays || 0));
+      items.push({ key: "eloleg", label: first >= total ? "Teljes összeg előre" : "Előleg" + (P.depositMode === "fix" ? "" : " (" + P.depositPct + "%)"), amount: first, due: d1, now: d1 <= today });
+      rest -= first;
+    }
+    if (rest > 0 && P.second && P.second.mode !== "nincs" && isDate(from)) {
+      var amt = P.second.mode === "teljes" ? rest : Math.min(rest, round100(total * P.second.pct / 100));
+      if (amt > 0) {
+        var d2 = addDays(from, -P.second.days); if (d2 < today) d2 = today; if (lim && d2 > lim) d2 = lim < today ? today : lim;
+        /* az első részlet nem eshet a második után: ha a második már esedékes, az első is */
+        if (items.length && items[0].due > d2) { items[0].due = d2; items[0].now = d2 <= today; }
+        items.push({ key: "reszlet", label: amt >= rest ? "Hátralék (a teljes maradék)" : "Második részlet (" + P.second.pct + "%)", amount: amt, due: d2, now: d2 <= today });
+        rest -= amt;
+      }
+    }
+    var nowAmt = sum(items.filter(function (x) { return x.now; }), function (x) { return x.amount; });
+    return { items: items, onsite: rest, prepaid: total - rest, nowAmount: nowAmt, onsiteOnly: total - rest <= 0 };
+  }
+  function dueTxt(it, today) { today = today || TODAY; return it.due <= today ? "most, foglaláskor (" + hd(it.due) + ")" : hd(it.due) + "-ig"; }
+
+  /* ---------- vendégértékelések (kitalált demó-adat, szállásonként seedelve) ---------- */
+  var REVIEW_CATS = [["tisztasag", "Tisztaság"], ["elhelyezkedes", "Elhelyezkedés"], ["arertek", "Ár-érték arány"], ["vendeglato", "Vendéglátó"], ["felszereltseg", "Felszereltség"], ["kenyelem", "Kényelem"]];
+  var REVIEW_POOL = [
+    { who: "Réka", type: "Pár", t: "Minden pont olyan volt, mint a képeken. Tiszta, illatos ágynemű, csend, és a házigazda tippjei alapján remek túrát tettünk." },
+    { who: "Gábor", type: "Család", t: "A gyerekek imádták a kertet, mi a nyugalmat. A konyhában minden megvolt a főzéshez, legközelebb is ide jövünk." },
+    { who: "Eszter", type: "Baráti társaság", t: "Hatan voltunk, kényelmesen elfértünk. Az érkezés gördülékeny volt, a kulcsátadásnál mindent megmutattak." },
+    { who: "Tamás", type: "Pár", t: "Szép hely, kedves fogadtatás. Egy kicsit hűvös volt reggelente, de a fűtést gyorsan elmagyarázták." },
+    { who: "Anna", type: "Család", t: "Babával érkeztünk, a babaágy előkészítve várt. Apró figyelmességek mindenhol, ezt nagyon köszönjük." },
+    { who: "Péter", type: "Egyedül", t: "Dolgozni és pihenni jöttem: a wifi stabil volt, a környék gyönyörű. Az ár-érték arány kiváló." },
+    { who: "Zsófi", type: "Pár", t: "Az esti wellness volt a hétvége csúcspontja. A szállásadó rugalmas volt a távozás idejével is." },
+    { who: "Bence", type: "Baráti társaság", t: "Jó hangulatú, rendezett hely. A parkolás kicsit szűkös volt két autóval, de megoldottuk." },
+    { who: "Katalin", type: "Család", t: "Tiszta, jól felszerelt, csendes. A közeli kirándulóhelyekről térképet is kaptunk, nagyon hasznos volt." },
+    { who: "Márk", type: "Pár", t: "Kétszer voltunk már itt, és mindkétszer ugyanolyan jó volt. A reggeli bőséges, a kávé finom." }
+  ];
+  /* v7: minden demó-értékelés egy (kitalált) foglaláshoz kötött, ellenőrzött értékelés. Az alap-átlag (p.rating, p.reviews)
+     a seedelt, FENT lévő értékeléseket már tartalmazza; a vendégek új értékelései és a moderációs döntések ehhez képest
+     módosítják (reviewStats). A seedelt eltávolított értékelés az alap-átlagban sincs benne. */
+  function seedBookingNo(p, from, r) {
+    var code = p.name.split(/\s+/).map(function (w) { return w.charAt(0); }).join("").toUpperCase().replace(/[^A-ZÁÉÍÓÖŐÚÜŰ]/g, "").slice(0, 3);
+    code = code.replace(/[ÁÉÍÓÖŐÚÜŰ]/g, function (c) { return "AEIOOOUUU".charAt("ÁÉÍÓÖŐÚÜŰ".indexOf(c)); });
+    return code + "-" + from.slice(2, 4) + from.slice(5, 7) + "-" + String(1000 + Math.floor(r() * 9000));
+  }
+  function catScores(stars, r) { var o = {}; REVIEW_CATS.forEach(function (c) { o[c[0]] = Math.max(1, r() < 0.3 ? stars - 1 : stars); }); return o; }
+  function meanCats(o) { return Math.round(sum(REVIEW_CATS, function (c) { return o[c[0]]; }) / REVIEW_CATS.length * 10) / 10; }
+  /* különleges demó-állapotok: egy bejelentett (elbírálásra váró) és egy már eltávolított értékelés a Bükki Kuckónál,
+     egy második bejelentett a Somfa Laknál, és egy szállásadói válasz; így a moderációs lap rögtön mutat valamit */
+  var REVIEW_SPECIAL = {
+    "bukki-kucko": [
+      { kind: "nyitott", who: "Ádám", type: "Pár", stars: 2, ago: 9, nights: 2,
+        t: "Az odaút borzalmas volt: a 25-ös úton egy órát álltunk a dugóban, a benzinkúton pedig még kávé sem volt. Nem így képzeltük a hétvége elejét.",
+        report: { reason: "nemszallas", note: "Az értékelés az odautazásról és egy benzinkútról szól, a szállásról egy szót sem ír, mégis két csillagot ad.", ago: 3 } },
+      { kind: "eltavolitva", who: "Vendég", type: "Család", stars: 2, ago: 40, nights: 3,
+        t: "A takarítást Erzsébet végezte, a telefonszáma +36 30 000 0000, hívják fel, és mondják meg neki, hogy a fürdőszoba nem volt alapos.",
+        report: { reason: "szemelyes", note: "A szöveg a takarító munkatársunk nevét és telefonszámát tartalmazza.", ago: 30 },
+        decision: { kind: "eltavolitva", reason: "szemelyes", note: "A telefonszám és a név személyes adat; az értékelést eltávolítottuk.", ago: 28 } }
+    ],
+    "somfa-lak": [
+      { kind: "nyitott", who: "Krisztián", type: "Pár", stars: 2, ago: 6, nights: 1,
+        t: "A szauna egész este hideg maradt, senki nem fűtötte be, hiába kértük. Ezért jöttünk, és pont ez nem működött.",
+        report: { reason: "valotlan", note: "A szauna vezérlőjének naplója szerint 17:10-kor bekapcsolt, és a vendég 18:40-kor maga küldött fényképet a szaunából. A naplót és a képet csatolni tudjuk.", ago: 1 } }
+    ]
+  };
+  function reviewsFor(p) {
+    var r = rng(hash("rev:" + p.id)), cats = REVIEW_CATS.map(function (c) {
+      var v = Math.min(5, Math.max(3, p.rating + (r() * 0.6 - 0.35))); return { key: c[0], name: c[1], score: Math.round(v * 10) / 10 };
+    });
+    var picks = [], pool = REVIEW_POOL.slice();
+    for (var i = 0; i < 4 && pool.length; i++) picks.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
+    function mk(id, x, stars, from, nights, at) {
+      var cs = catScores(stars, r);
+      return { id: id, seed: true, propId: p.id, bookingNo: seedBookingNo(p, from, r), from: from, to: addDays(from, nights), nights: nights,
+        who: x.who, type: x.type, text: x.t, cats: cs, score: meanCats(cs), at: at, verified: true, reply: null, report: null };
+    }
+    var list = picks.map(function (x, i) {
+      var stars = r() < (p.rating - 4) ? 5 : 4; if (i === 0) stars = 5;
+      var nights = 2 + Math.floor(r() * 2), to = addDays(TODAY, -(20 + i * 55 + Math.floor(r() * 20))), from = addDays(to, -nights);
+      return mk("s-" + p.id + "-" + i, x, stars, from, nights, addDays(to, 2 + Math.floor(r() * 6)));
+    });
+    (REVIEW_SPECIAL[p.id] || []).forEach(function (x, j) {
+      var to = addDays(TODAY, -x.ago), from = addDays(to, -x.nights), v = mk("s-" + p.id + "-x" + j, x, x.stars, from, x.nights, addDays(to, 1));
+      v.cats = {}; REVIEW_CATS.forEach(function (c, k) { v.cats[c[0]] = Math.max(1, x.stars - (k === 1 ? 0 : k % 2)); }); v.score = meanCats(v.cats);
+      v.report = { reason: x.report.reason, note: x.report.note, at: addDays(TODAY, -x.report.ago), status: "nyitott", decision: null };
+      if (x.decision) { v.report.status = x.decision.kind; v.report.decision = { kind: x.decision.kind, reason: x.decision.reason, note: x.decision.note, at: addDays(TODAY, -x.decision.ago) }; }
+      list.push(v);
+    });
+    if (REVIEW_SPECIAL[p.id] && list.length) list[0].reply = { text: "Köszönjük, hogy nálunk jártatok! Örülünk, hogy a túratipp bevált; legközelebb a Bükki-fennsík felé is mutatunk egy szép kört.", at: addDays(list[0].at, 1) };
+    /* csillag-eloszlás az összes értékelésre: az átlagot közelítő, kitalált bontás */
+    var n = p.reviews, five = Math.round(n * Math.max(0, Math.min(1, (p.rating - 4) * 0.95))), four = Math.round((n - five) * 0.8), three = n - five - four;
+    return { cats: cats, list: list, dist: [five, four, three, 0, 0] };
+  }
+
+  /* ---------- ellenőrzött értékelés, szállásadói válasz, bejelentés, moderáció (v7, demó: localStorage) ----------
+     Szabály (owner-döntés): csak a mi foglalónkon létrejött, visszaigazolt, LEZÁRT foglalás után lehet értékelni,
+     foglalásonként egyszer, a távozás utáni 14 napon belül; beküldés után nem szerkeszthető. A szállásadó nem törölhet,
+     értékelésenként egyszer válaszolhat és egyszer bejelenthet; a bejelentést a Szabad Hétvége bírálja el. */
+  var REV_KEY = KEY2 + ":ertekelesek", REV_DAYS = 14;
+  var REPORT_REASONS = [["serto", "Sértő vagy gyűlöletkeltő"], ["szemelyes", "Személyes adatot tartalmaz"], ["nemszallas", "Nem a szállásról szól"], ["valotlan", "Bizonyíthatóan valótlan"], ["egyeb", "Egyéb"]];
+  var REPORT_NOTE_REQ = { valotlan: 1, egyeb: 1 };
+  var REMOVE_REASONS = [["serto", "sértő vagy gyűlöletkeltő volt"], ["szemelyes", "személyes adatot tartalmazott"], ["nemszallas", "nem a szállásról szólt"], ["valotlan", "bizonyíthatóan nem volt igaz"]];
+  function pairLabel(list, k) { for (var i = 0; i < list.length; i++) if (list[i][0] === k) return list[i][1]; return ""; }
+  function revState() {
+    var o = readJSON(REV_KEY, null); if (!o || typeof o !== "object" || Array.isArray(o)) o = {};
+    return { user: Array.isArray(o.user) ? o.user.filter(function (x) { return x && typeof x.id === "string" && typeof x.propId === "string" && isDate(x.from) && isDate(x.to); }) : [],
+      replies: o.replies && typeof o.replies === "object" ? o.replies : {}, reports: o.reports && typeof o.reports === "object" ? o.reports : {},
+      sim: o.sim && typeof o.sim === "object" ? o.sim : {} };
+  }
+  function revSave(s) { return writeJSON(REV_KEY, s); }
+  function fullDate(s) { var d = parse(s); return d.getUTCFullYear() + ". " + MON[d.getUTCMonth()] + " " + d.getUTCDate() + "."; }
+  function stayLabel(v) { return "Ellenőrzött vendég · " + v.from.slice(0, 4) + ". " + MONFULL[+v.from.slice(5, 7) - 1] + " · " + v.nights + " éj"; }
+  /* a megjelenő név: csak keresztnév vagy rövidítés. "Kovács Anna" -> "Anna K.", "Anna K." marad, üres -> "Vendég" */
+  function displayName(raw) {
+    var w = String(raw == null ? "" : raw).replace(/[^A-Za-zÀ-ÖØ-öø-ſ .\-]/g, " ").split(/\s+/).filter(function (x) { return x.replace(/[.\-]/g, "").length; });
+    if (!w.length) return "Vendég";
+    function cap(s) { s = s.slice(0, 20); return s.charAt(0).toUpperCase() + s.slice(1); }
+    if (w.length === 1) return cap(w[0]);
+    var abbr = w.filter(function (x) { return /\.$/.test(x) || x.length <= 2; });
+    if (abbr.length) { var full = w.filter(function (x) { return abbr.indexOf(x) < 0; })[0] || w[0]; return cap(full) + " " + abbr[0].charAt(0).toUpperCase() + "."; }
+    return cap(w[w.length - 1]) + " " + w[0].charAt(0).toUpperCase() + ".";
+  }
+  function reviewToken(no) { return ("0000000" + hash("ertekeles:" + no + ":szabad-hetvege-demo").toString(36)).slice(-7); }
+  function reviewUrl(no) { return "ertekeles.html?foglalas=" + encodeURIComponent(no) + "&token=" + reviewToken(no); }
+  /* egy értékelés aktuális állapota: a seedelt alapra a tárolt válasz/bejelentés/döntés rakódik rá */
+  function withState(v, s) {
+    var c = {}; for (var k in v) c[k] = v[k];
+    if (s.replies[v.id]) c.reply = s.replies[v.id];
+    if (s.reports[v.id]) c.report = s.reports[v.id];
+    c.removed = !!(c.report && c.report.status === "eltavolitva");
+    return c;
+  }
+  function reviewList(p) {
+    var s = revState(), seed = (p.reviewData && p.reviewData.list) || [];
+    return seed.map(function (v) { return withState(v, s); })
+      .concat(s.user.filter(function (v) { return v.propId === p.id; }).map(function (v) { return withState(v, s); }))
+      .sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; });
+  }
+  function findReview(id) {
+    for (var i = 0; i < PROPS.length; i++) { var L = reviewList(PROPS[i]); for (var j = 0; j < L.length; j++) if (L[j].id === id) return { review: L[j], prop: PROPS[i] }; }
+    return null;
+  }
+  /* az átlag: az alap (seedelt, fent lévő értékelések) + a vendégek új, fent lévő értékelései − a seedeltekből utólag eltávolítottak */
+  function reviewStats(p) {
+    var base = p.baseReviews != null ? p.baseReviews : p.reviews, baseR = p.baseRating != null ? p.baseRating : p.rating, RV = p.reviewData;
+    var n = base, tot = baseR * base, cs = {}, dist = RV.dist.slice();
+    RV.cats.forEach(function (c) { cs[c.key] = c.score * base; });
+    function add(v, k) { n += k; tot += k * v.score; REVIEW_CATS.forEach(function (c) { cs[c[0]] += k * v.cats[c[0]]; }); var b = 5 - Math.max(1, Math.min(5, Math.round(v.score))); dist[b] = Math.max(0, dist[b] + k); }
+    reviewList(p).forEach(function (v) {
+      var seedRemoved = v.seed && p.reviewData.list.some(function (x) { return x.id === v.id && x.report && x.report.status === "eltavolitva"; });
+      if (v.seed) { if (v.removed && !seedRemoved) add(v, -1); }
+      else if (!v.removed) add(v, 1);
+    });
+    return { avg: n > 0 ? tot / n : 0, count: n, dist: dist, verified: !!p.sajatFoglalo,
+      cats: REVIEW_CATS.map(function (c) { return { key: c[0], name: c[1], score: n > 0 ? Math.round(cs[c[0]] / n * 10) / 10 : 0 }; }) };
+  }
+  function bookingByNo(no) { var L = userBookings(); for (var i = 0; i < L.length; i++) if (L[i].no === no) return L[i]; return null; }
+  function simToday(no) { var d = revState().sim[no]; return isDate(d) ? d : TODAY; }
+  function setSimToday(no, d) { var s = revState(); if (d && isDate(d)) s.sim[no] = d; else delete s.sim[no]; return revSave(s); }
+  function reviewOf(no) { var s = revState(); for (var i = 0; i < s.user.length; i++) if (s.user[i].bookingNo === no) return withState(s.user[i], s); return null; }
+  /* értékelhető-e az adott foglalás (az értékelő link ellenőrzése) */
+  function reviewEligibility(no, token) {
+    var b = bookingByNo(no);
+    if (!b) return { ok: false, code: "nincs", msg: "Ehhez a foglalási számhoz nem találunk foglalást a Szabad Hétvége foglalóján. Értékelni csak nálunk létrejött foglalás után lehet." };
+    if (token !== reviewToken(no)) return { ok: false, code: "token", booking: b, msg: "Ez az értékelő link nem érvényes. Használd a foglalás után kapott linket." };
+    var p = getProp(b.propId);
+    if (!p || !p.sajatFoglalo) return { ok: false, code: "kulso", booking: b, prop: p, msg: "Ennél a szállásnál nincs ellenőrzött értékelés, mert nem a mi foglalónkon foglalható." };
+    var today = simToday(no), last = addDays(b.to, REV_DAYS), done = reviewOf(no), nights = diffDays(b.from, b.to);
+    var o = { booking: b, prop: p, today: today, last: last, nights: nights, review: done };
+    function res(ok, code, msg) { o.ok = ok; o.code = code; o.msg = msg; return o; }
+    if (done) return res(false, "mar", "Ehhez a foglaláshoz már érkezett értékelés. Foglalásonként egyszer lehet értékelni, és beküldés után nem szerkeszthető.");
+    if (b.status !== "visszaigazolt") return res(false, "nemvisszaigazolt", "Ez a foglalás nincs visszaigazolva, ezért nem értékelhető.");
+    if (today <= b.to) return res(false, "korai", "Értékelni a távozás után lehet. A távozás napja " + hd(b.to) + "; az értékelő link " + hd(addDays(b.to, 1)) + " és " + hd(last) + " között használható.");
+    if (today > last) return res(false, "lejart", "Az értékelés határideje lejárt: a távozás után " + REV_DAYS + " napig, " + hd(last) + "-ig lehetett értékelni.");
+    return res(true, "ok", "");
+  }
+  function submitReview(no, token, f) {
+    var e = reviewEligibility(no, token); if (!e.ok) return { ok: false, msg: e.msg, code: e.code };
+    f = f || {}; var cats = {}, errs = {};
+    REVIEW_CATS.forEach(function (c) { var v = f.cats ? +f.cats[c[0]] : NaN; if (v === (v | 0) && v >= 1 && v <= 5) cats[c[0]] = v; else errs[c[0]] = "Adj csillagot ennél a szempontnál: " + c[1].toLowerCase() + "."; });
+    var text = String(f.text == null ? "" : f.text).replace(/\s+/g, " ").trim();
+    if (text.length < 20) errs.text = "Írj legalább 20 karaktert arról, milyen volt a szállás."; else if (text.length > 1500) errs.text = "Legfeljebb 1500 karakter lehet.";
+    if (Object.keys(errs).length) return { ok: false, errs: errs, msg: "Nézd át a jelölt mezőket." };
+    var b = e.booking, s = revState();
+    var v = { id: "u-" + no, propId: b.propId, bookingNo: no, from: b.from, to: b.to, nights: e.nights, units: b.units || null, who: displayName(f.name), type: "",
+      text: text, cats: cats, score: meanCats(cats), at: e.today, createdAt: new Date().toISOString(), verified: true, reply: null, report: null, simulated: e.today !== TODAY };
+    s.user.push(v);
+    if (!revSave(s)) return { ok: false, msg: "A böngésző nem engedi a mentést (például privát ablakban), ezért az értékelés nem került be." };
+    return { ok: true, review: withState(v, s) };
+  }
+  function replyToReview(id, text) {
+    var f = findReview(id); if (!f) return { ok: false, msg: "Nincs ilyen értékelés." };
+    if (f.review.reply) return { ok: false, msg: "Erre az értékelésre már válaszoltál. Értékelésenként egy válasz lehet." };
+    if (f.review.removed) return { ok: false, msg: "Az értékelést eltávolítottuk, ezért nem lehet rá válaszolni." };
+    text = String(text == null ? "" : text).replace(/\s+/g, " ").trim();
+    if (text.length < 5) return { ok: false, msg: "Írd meg a választ (legalább 5 karakter)." };
+    if (text.length > 1000) return { ok: false, msg: "A válasz legfeljebb 1000 karakter lehet." };
+    var s = revState(); s.replies[id] = { text: text, at: TODAY };
+    return revSave(s) ? { ok: true } : { ok: false, msg: "A böngésző nem engedi a mentést." };
+  }
+  function reportReview(id, reason, note) {
+    var f = findReview(id); if (!f) return { ok: false, msg: "Nincs ilyen értékelés." };
+    if (f.review.report) return { ok: false, msg: "Ezt az értékelést már bejelentetted. Értékelésenként egy bejelentés lehet." };
+    if (!pairLabel(REPORT_REASONS, reason)) return { ok: false, field: "reason", msg: "Válaszd ki a bejelentés okát." };
+    note = String(note == null ? "" : note).replace(/\s+/g, " ").trim();
+    if (REPORT_NOTE_REQ[reason] && note.length < 10) return { ok: false, field: "note", msg: reason === "valotlan" ? "A „bizonyíthatóan valótlan” bejelentéshez írd le, mi nem igaz, és mivel tudod bizonyítani (legalább 10 karakter)." : "Írd le röviden, mi a gond (legalább 10 karakter)." };
+    if (note.length > 1000) return { ok: false, field: "note", msg: "Az indoklás legfeljebb 1000 karakter lehet." };
+    var s = revState(); s.reports[id] = { reason: reason, note: note, at: TODAY, status: "nyitott", decision: null };
+    return revSave(s) ? { ok: true } : { ok: false, msg: "A böngésző nem engedi a mentést." };
+  }
+  function decideReport(id, kind, reason, note) {
+    var f = findReview(id); if (!f || !f.review.report) return { ok: false, msg: "Ehhez az értékeléshez nincs bejelentés." };
+    if (f.review.report.status !== "nyitott") return { ok: false, msg: "Ezt a bejelentést már elbíráltuk." };
+    note = String(note == null ? "" : note).replace(/\s+/g, " ").trim();
+    if (kind === "marad") { if (note.length < 5) return { ok: false, field: "note", msg: "A „Marad” döntéshez írj indoklást (legalább 5 karakter)." }; reason = ""; }
+    else if (kind === "eltavolitva") { if (!pairLabel(REMOVE_REASONS, reason)) return { ok: false, field: "reason", msg: "Válaszd ki, melyik ok miatt távolítjuk el." }; }
+    else return { ok: false, field: "kind", msg: "Válassz döntést: Marad vagy Eltávolítjuk." };
+    var s = revState(), rp = {}; for (var k in f.review.report) rp[k] = f.review.report[k];
+    rp.status = kind; rp.decision = { kind: kind, reason: reason, note: note, at: TODAY };
+    s.reports[id] = rp;
+    return revSave(s) ? { ok: true } : { ok: false, msg: "A böngésző nem engedi a mentést." };
+  }
+  /* a moderációs lap listája: minden bejelentés, a nyitottak elöl, azon belül a legrégebbi elöl */
+  function allReports() {
+    var out = [];
+    PROPS.forEach(function (p) { reviewList(p).forEach(function (v) { if (v.report) out.push({ review: v, prop: p }); }); });
+    return out.sort(function (a, b) { var x = a.review.report, y = b.review.report; return ((x.status === "nyitott") ? 0 : 1) - ((y.status === "nyitott") ? 0 : 1) || (x.status === "nyitott" ? (x.at < y.at ? -1 : x.at > y.at ? 1 : 0) : (x.decision.at < y.decision.at ? 1 : -1)); });
+  }
+  function removedLine(v) { return "1 értékelést eltávolítottunk: " + pairLabel(REMOVE_REASONS, v.report.decision.reason) + " (" + fullDate(v.report.decision.at) + ")"; }
+
+  /* ---------- rugalmas dátum: ugyanannyi éj, az érkezés ±flex nappal eltolva ----------
+     o: searchProp-paraméterek; o.units megadva: csak az a kijelölés számít. Eredmény eltolás szerint rendezve (0 elöl). */
+  function flexDates(p, from, nights, flex, o) {
+    o = o || {}; var out = [];
+    for (var off = -flex; off <= flex; off++) {
+      var s = addDays(from, off), t = addDays(s, nights);
+      if (s < TODAY) continue;
+      if (o.units && o.units.length) {
+        var x = {}; for (var k in o) x[k] = o[k];
+        var qq = quote(p, s, t, x); if (qq.ok) out.push({ from: s, to: t, offset: off, total: qq.total, perNight: qq.perNight, units: qq.units });
+      } else {
+        var sp = searchProp(p, s, t, o); if (sp.ok) out.push({ from: s, to: t, offset: off, total: sp.best.total, perNight: sp.best.perNight, units: sp.best.units, combo: sp.combo });
+      }
+    }
+    return out.sort(function (a, b) { return Math.abs(a.offset) - Math.abs(b.offset) || a.offset - b.offset; });
+  }
+
+  function depositFor(p, total) { var P = p.cfg.payment; return P.depositMode === "fix" ? Math.min(total, P.depositFix) : round100(total * P.depositPct / 100); }
+  function depositText(p) { var P = p.cfg.payment; return P.depositMode === "fix" ? "Előleg (" + ft(P.depositFix) + ")" : "Előleg (" + P.depositPct + "%)"; }
+
+  /* ---------- egy szállás egy időszakra, egységszinten ----------
+     o: {adults, children, need:[amen-kulcs], dog, extras}
+     Egy egység akkor megfelelő, ha szabad, befogadja a létszámot, a minimumot teljesíti és minden kért felszereltsége megvan.
+     Ha egyetlen egység sem megfelelő, a legkisebb darabszámú szabad egység-kombinációt keressük (a felszereltséget elég,
+     ha a kombináció egyik egysége tudja). Az ajánlatok ár szerint rendezve, a legolcsóbb a best. */
+  function subsets(arr) {
+    var out = [];
+    for (var m = 1; m < (1 << arr.length); m++) { var s = []; for (var i = 0; i < arr.length; i++) if (m & (1 << i)) s.push(arr[i]); out.push(s); }
+    return out.sort(function (a, b) { return a.length - b.length; });
+  }
+  function covers(us, need) { return need.every(function (k) { return us.some(function (u) { return u.amen.indexOf(k) >= 0; }); }); }
+  function searchProp(p, from, to, o) {
+    o = o || {};
+    var need = o.need || [], base = { adults: o.adults, children: o.children, dog: o.dog, extras: o.extras, meal: o.meal, cribs: o.cribs, kidBeds: o.kidBeds };
+    function qo(ids) { var x = { units: ids }; for (var k in base) x[k] = base[k]; return x; }
+    var persons = Math.max(1, parseInt(o.adults, 10) || 1) + Math.max(0, parseInt(o.children, 10) || 0);
+    var datesOk = isDate(from) && isDate(to) && to > from;
+    var info = p.units.map(function (u) {
+      var q = quote(p, from, to, qo([u.id])), match = need.every(function (k) { return u.amen.indexOf(k) >= 0; });
+      return { unit: u, id: u.id, match: match, free: datesOk && unitRangeFree(p, u, from, to), fits: persons <= u.maxGuests, q: q, ok: match && q.ok };
+    });
+    var options = info.filter(function (x) { return x.ok; }).map(function (x) { return { units: [x.id], q: x.q, total: x.q.total, perNight: x.q.perNight }; });
+    var combo = false;
+    if (!options.length && p.multi && datesOk) {
+      var size = 0;
+      subsets(info.filter(function (x) { return x.free; }).map(function (x) { return x.unit; })).forEach(function (s) {
+        if (s.length < 2 || (size && s.length > size) || !covers(s, need)) return;
+        var ids = s.map(function (u) { return u.id; }), q = quote(p, from, to, qo(ids));
+        if (q.ok) { size = s.length; options.push({ units: ids, q: q, total: q.total, perNight: q.perNight }); }
+      });
+      combo = options.length > 0;
+    }
+    options.sort(function (a, b) { return a.total - b.total; });
+    var r = { p: p, units: info, options: options, best: options[0] || null, ok: options.length > 0, combo: combo,
+      unitCount: p.units.length, freeCount: info.filter(function (x) { return x.free; }).length,
+      fitCount: info.filter(function (x) { return x.ok; }).length, matchCount: info.filter(function (x) { return x.match; }).length, codes: [] };
+    if (!r.ok) {
+      var m = info.filter(function (x) { return x.match; });
+      var RULE = ["min", "erkezes", "tavozas", "elore", "max", "ellatas"];
+      var onlyMin = m.filter(function (x) { return x.q.codes.length && x.q.codes.every(function (c) { return c === "min"; }); });
+      var onlyRule = m.filter(function (x) { return x.q.codes.length && x.q.codes.every(function (c) { return RULE.indexOf(c) >= 0; }); });
+      var kids = Math.max(0, parseInt(o.children, 10) || 0), cr = Math.min(kids, Math.max(0, parseInt(o.cribs, 10) || 0)), kb0 = Math.min(kids, Math.max(0, parseInt(o.kidBeds, 10) || 0));
+      if (!covers(p.units, need)) r.codes.push("nincs");
+      else if (kids > 0 && p.adultsOnly) r.codes.push("csakfelnott");
+      else if (persons > p.maxGuests) r.codes.push("fo");
+      /* v9: a szállás egészében sincs elég babaágy: nem időpont kérdése, ezért nem is keresünk közeli dátumot */
+      else if (cr > p.cribs) { r.codes.push("babaagy"); r.cribCap = p.cribs; r.cribNeed = cr; r.cribMsg = cribShortMsg(p.cribs, cr, p.multi ? " összesen" : ""); }
+      /* v10: ugyanez a gyerekágyra */
+      else if (kb0 > p.kidBeds) { r.codes.push("gyerekagy"); r.kidBedCap = p.kidBeds; r.kidBedNeed = kb0; r.kidBedMsg = kidBedShortMsg(p.kidBeds, kb0, p.multi ? " összesen" : ""); }
+      else if (onlyMin.length) { r.codes.push("min"); r.minNights = minOf(onlyMin, function (x) { return x.q.minNights; }); }
+      else if (onlyRule.length) { r.codes.push("szabaly"); r.ruleMsg = onlyRule[0].q.errors[0]; }
+      else r.codes.push("foglalt");
+    }
+    return r;
+  }
+  /* létszám alapján (dátum nélkül) javasolt kombináció: a legkevesebb egység, amibe mind befér, azon belül a legolcsóbb */
+  function comboByCapacity(p, persons, need) {
+    need = need || []; var best = null;
+    subsets(p.units).forEach(function (s) {
+      if (best && s.length > best.length) return;
+      if (sum(s, function (u) { return u.maxGuests; }) < persons || !covers(s, need)) return;
+      if (!best || sum(s, function (u) { return u.basePrice; }) < sum(best, function (u) { return u.basePrice; })) best = s;
+    });
+    return best ? best.map(function (u) { return u.id; }) : null;
+  }
+
+  /* ---------- közeli szabad időpontok (ha a kért nem jó) ----------
+     test: egység-id-k (mind legyen szabad), függvény (s, t) -> bool, vagy semmi (legalább egy egység szabad) */
+  function nearestFree(p, from, nights, maxCount, test) {
+    maxCount = maxCount || 3; var res = [];
+    var fn = typeof test === "function" ? test : null, ids = fn ? null : normUnits(p, test);
+    for (var off = 0; off <= 45 && res.length < maxCount; off++) {
+      [off, -off].forEach(function (o, idx) {
+        if (idx === 1 && o === 0) return; if (res.length >= maxCount) return;
+        var s = addDays(from, o); if (s < firstBookable(p) || s > lastBookable(p) || !arrivalOk(p, s)) return;
+        var n = Math.max(nights || 2, minNightsFor(p, s, ids)), t = addDays(s, n), g = 0;
+        while (!departureOk(p, t) && g++ < 7) { n++; t = addDays(s, n); }
+        if (!departureOk(p, t) || n > p.cfg.maxNights) return;
+        if (fn ? !fn(s, t) : !rangeFree(p, s, t, ids)) return;
+        for (var i = 0; i < res.length; i++) if (res[i].from < t && s < res[i].to) return;
+        res.push({ from: s, to: t, nights: n });
+      });
+    }
+    return res.sort(function (a, b) { return a.from < b.from ? -1 : 1; });
+  }
+
+  /* ---------- fordított kereső: mikor tudok menni? (egységszinten) ---------- */
+  function patternOk(s, n, mode) {
+    if (mode === "hetvege") { var w = dow(s); if (!(w === 5 || (w === 4 && n >= 3) || (w === 6 && n === 1))) return false; var hasSat = false; for (var i = 0; i < n; i++) if (dow(addDays(s, i)) === 6) hasSat = true; return hasSat; }
+    if (mode === "hetkoznap") { for (var j = 0; j < n; j++) if (isWeekendNight(addDays(s, j))) return false; return true; }
+    return true;
+  }
+  /* r: {nights, mode, weeks, adults, children, need, limit}; minden ablak a legolcsóbb megfelelő ajánlat egységeivel */
+  function freeWindows(p, r) {
+    var n = Math.max(1, +r.nights || 2), horizon = addDays(TODAY, (+r.weeks || 8) * 7), res = [], s = addDays(TODAY, 1), lim = r.limit || 8;
+    var o = { adults: r.adults, children: r.children, need: r.need, cribs: r.cribs, kidBeds: r.kidBeds };
+    while (addDays(s, n) <= horizon && res.length < lim) {
+      if (patternOk(s, n, r.mode) && minNightsFor(p, s) <= n && rangeFree(p, s, addDays(s, n))) {
+        var sp = searchProp(p, s, addDays(s, n), o);
+        if (sp.ok) { res.push({ from: s, to: addDays(s, n), total: sp.best.total, perNight: sp.best.perNight, units: sp.best.units, combo: sp.combo }); s = addDays(s, n); continue; }
+      }
+      s = addDays(s, 1);
+    }
+    return res;
+  }
+
+  /* ---------- átadás a keresőből a szálláslapra ---------- */
+  /* x (nem kötelező): {ages:[gyerekek kora], meal:ellátás-kulcs, cribFor:[gyerekenként 0/1, kinek kell babaágy] (régi: crib:true/false)} */
+  function bookingUrl(p, from, to, adults, children, units, x) {
+    var ids = normUnits(p, units); x = x || {};
+    var q = "szallas=" + encodeURIComponent(p.id) + "&erkezes=" + from + "&tavozas=" + to + "&felnott=" + (adults || 2) + "&gyerek=" + (children || 0) +
+      (p.multi && ids && ids.length ? "&egyseg=" + encodeURIComponent(ids.join(",")) : "") +
+      (x.ages && x.ages.length ? "&kor=" + x.ages.join(",") : "") + (x.meal && p.cfg.meals[x.meal] && p.cfg.meals[x.meal].on ? "&ellatas=" + x.meal : "") +
+      cribParam(x) + kidBedParam(x) + "&forras=szabadhetvege";
+    return "szallas.html?" + q + "#" + q;
+  }
+  /* ugyanaz a foglaló, beágyazva a kereső párbeszédablakába: a szallas.html csak a foglaló részt mutatja */
+  function embedUrl(p, from, to, adults, children, units, x) {
+    var u = bookingUrl(p, from, to, adults, children, units, x), i = u.indexOf("#");
+    return u.slice(0, i) + "&beagyazott=1" + (x && x.theme ? "&tema=" + x.theme : "") + u.slice(i);
+  }
+  /* v8: a szállás ADATLAPJA (ugyanaz a szallas.html, adatlap-nézetben): a kereső kártyájáról, ugyanabban az ablakban.
+     Dátum nélkül (pl. "Mikor tudok menni?" módban, választott időpont nélkül) csak a létszámot visszük át. */
+  function detailUrl(p, from, to, adults, children, units, x) {
+    var u;
+    if (isDate(from) && isDate(to) && to > from) u = bookingUrl(p, from, to, adults, children, units, x);
+    else {
+      x = x || {};
+      var q0 = "szallas=" + encodeURIComponent(p.id) + "&felnott=" + (adults || 2) + "&gyerek=" + (children || 0) +
+        (x.ages && x.ages.length ? "&kor=" + x.ages.join(",") : "") + cribParam(x) + kidBedParam(x) + "&forras=szabadhetvege";
+      u = "szallas.html?" + q0 + "#" + q0;
+    }
+    var i = u.indexOf("#");
+    return u.slice(0, i) + "&nezet=adatlap" + u.slice(i) + "&nezet=adatlap";
+  }
+  function saveHandoff(o) { o.t = Date.now(); writeJSON(KEY2 + ":atadas", o); }
+  function takeHandoff() {
+    var o = readJSON(KEY2 + ":atadas", null); removeKey(KEY2 + ":atadas"); removeKey(KEY + ":atadas");
+    return o && typeof o === "object" && typeof o.id === "string" && Date.now() - o.t < 15 * 60 * 1000 ? o : null;
+  }
+
+  /* ---------- naptár (mindkét oldal ugyanazt rajzolja, a stílus oldalanként más) ----------
+     units: a kijelölt egység(ek); nélküle a nap akkor foglalt, ha minden egység foglalt, és az ár a legolcsóbb egységé */
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function calendarHtml(p, ym, sel, units) {
+    sel = sel || {};
+    var ids = normUnits(p, units); if (ids && !ids.length) ids = null;
+    var fromTxt = p.multi && !ids ? "-tól" : "";
+    var first = ym + "-01", start = (dow(first) + 6) % 7, days = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).getUTCDate();
+    var h = '<div class="cal-month"><div class="cal-title">' + monthLabel(ym) + '</div><div class="cal" role="group" aria-label="' + monthLabel(ym) + '">';
+    ["H", "K", "Sze", "Cs", "P", "Szo", "V"].forEach(function (x) { h += '<div class="cal-dow" aria-hidden="true">' + x + "</div>"; });
+    for (var i = 0; i < start; i++) h += '<div class="cal-day empty" aria-hidden="true"></div>';
+    for (var dd = 1; dd <= days; dd++) {
+      var d = ym + "-" + pad(dd), out = d >= TODAY && (d < firstBookable(p) || d > lastBookable(p)), past = d < TODAY || out, booked = !past && nightBooked(p, d, ids), cls = ["cal-day"];
+      var choosingOut = sel.from && !sel.to && d > sel.from;
+      var canCheckout = !!choosingOut && departureOk(p, d) && d <= addDays(lastBookable(p), 1) && rangeFree(p, sel.from, d, ids);
+      var noArr = !choosingOut && !past && !booked && !arrivalOk(p, d);
+      if (d === TODAY) cls.push("today");
+      if (past) cls.push("past"); else if (booked) cls.push("booked"); else cls.push("free");
+      if (wkNight(p, d)) cls.push("wk");
+      if (noArr) cls.push("noarr");
+      if (sel.from && (d === sel.from || d === sel.to)) cls.push("sel");
+      else if (sel.from && sel.to && d > sel.from && d < sel.to) cls.push("range");
+      if (canCheckout) cls.push("checkout");
+      var dis = (past && !canCheckout) || (booked && !canCheckout) || noArr, np = past || booked ? 0 : nightPrice(p, d, ids);
+      var label = hd(d) + (past && !canCheckout ? (out ? ", nem foglalható" : ", elmúlt nap") : noArr ? ", erre a napra nem lehet érkezni" : past ? ", távozási napnak választható" : booked ? (canCheckout ? ", távozási napnak választható" : ", foglalt") : ", szabad, " + ft(np) + fromTxt + " / éj");
+      h += '<button type="button" class="' + cls.join(" ") + '" data-d="' + d + '" aria-label="' + esc(label) + '"' + (sel.from === d || sel.to === d ? ' aria-pressed="true"' : "") + (dis ? " disabled" : "") + '><span class="n">' + dd + "</span>" + (!past && !booked ? '<span class="p">' + Math.round(np / 1000) + "e</span>" : "") + "</button>";
+    }
+    return h + "</div></div>";
+  }
+
+  /* ---------- illusztrációk (külső kép helyett, nem valódi fotók) ---------- */
+  var uidN = 0;
+  function hsl(h, s, l) { return "hsl(" + h + "," + s + "%," + l + "%)"; }
+  function illus(p, kind) {
+    var hue = p.hue[0], sat = p.hue[1], u = "i" + (++uidN), c1 = hsl(hue, sat, 80), c2 = hsl(hue, sat, 58), c3 = hsl(hue, sat + 6, 38), c4 = hsl(hue, sat + 8, 22);
+    var open = '<svg class="illus" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Illusztráció: ' + esc(p.name) + ", " + ({ belso: "nappali", halo: "hálószoba", kert: "kert és dézsa" }[kind] || "a ház kívülről") + ' (nem valódi fotó)">';
+    if (kind === "belso") {
+      return open + '<rect width="400" height="240" fill="' + hsl(hue, 14, 86) + '"/><rect y="180" width="400" height="60" fill="' + hsl(30, 30, 46) + '"/>' +
+        '<rect x="40" y="40" width="120" height="100" rx="4" fill="' + hsl(200, 40, 80) + '" stroke="' + c4 + '" stroke-width="6"/><path d="M40 120 Q 80 90 120 110 T 160 100 V140 H40Z" fill="' + c2 + '"/><line x1="100" y1="40" x2="100" y2="140" stroke="' + c4 + '" stroke-width="4"/>' +
+        '<rect x="230" y="70" width="110" height="112" fill="' + hsl(18, 30, 50) + '"/><rect x="252" y="110" width="66" height="60" rx="30" fill="' + hsl(20, 25, 18) + '"/><path d="M270 168 q 15 -40 15 -30 q 8 -14 14 30z" fill="' + hsl(36, 90, 58) + '"/><rect x="222" y="62" width="126" height="10" fill="' + c4 + '"/>' +
+        '<rect x="30" y="160" width="150" height="34" rx="10" fill="' + c3 + '"/><rect x="40" y="148" width="40" height="22" rx="8" fill="' + c1 + '"/></svg>';
+    }
+    if (kind === "halo") {
+      return open + '<rect width="400" height="240" fill="' + hsl(hue, 18, 90) + '"/><rect y="190" width="400" height="50" fill="' + hsl(30, 25, 55) + '"/>' +
+        '<rect x="90" y="70" width="220" height="70" rx="6" fill="' + c4 + '"/><rect x="80" y="130" width="240" height="56" rx="8" fill="' + hsl(0, 0, 97) + '"/><rect x="80" y="150" width="240" height="40" rx="6" fill="' + c2 + '"/>' +
+        '<rect x="110" y="112" width="70" height="28" rx="12" fill="' + hsl(0, 0, 99) + '"/><rect x="220" y="112" width="70" height="28" rx="12" fill="' + hsl(0, 0, 99) + '"/>' +
+        '<rect x="330" y="140" width="40" height="50" fill="' + hsl(30, 30, 40) + '"/><circle cx="350" cy="120" r="14" fill="' + hsl(45, 80, 72) + '"/><rect x="346" y="122" width="8" height="20" fill="' + c4 + '"/></svg>';
+    }
+    if (kind === "kert") {
+      return open + '<defs><linearGradient id="g' + u + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + hsl(230, 40, 30) + '"/><stop offset="1" stop-color="' + hsl(hue, 30, 50) + '"/></linearGradient></defs><rect width="400" height="240" fill="url(#g' + u + ')"/>' +
+        '<circle cx="320" cy="50" r="16" fill="' + hsl(50, 70, 86) + '"/><g fill="' + hsl(0, 0, 100) + '" opacity=".8"><circle cx="60" cy="30" r="1.6"/><circle cx="140" cy="60" r="1.2"/><circle cx="220" cy="24" r="1.4"/><circle cx="260" cy="80" r="1"/><circle cx="370" cy="110" r="1.3"/></g>' +
+        '<path d="M0 150 Q 100 110 200 140 T 400 130 V240 H0Z" fill="' + c3 + '"/><path d="M0 190 Q 160 170 400 186 V240 H0Z" fill="' + c4 + '"/>' +
+        '<ellipse cx="200" cy="186" rx="70" ry="18" fill="' + hsl(30, 40, 30) + '"/><rect x="130" y="150" width="140" height="36" fill="' + hsl(28, 40, 36) + '"/><ellipse cx="200" cy="150" rx="70" ry="16" fill="' + hsl(195, 55, 62) + '"/>' +
+        '<path d="M170 132 q 6 -16 0 -30 M200 128 q 6 -18 0 -34 M230 132 q 6 -16 0 -30" stroke="' + hsl(0, 0, 100) + '" stroke-width="3" fill="none" opacity=".55"/></svg>';
+    }
+    var balaton = p.region === "Balaton-felvidék";
+    return open + '<defs><linearGradient id="g' + u + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + hsl((hue + 60) % 360, 30, 88) + '"/><stop offset="1" stop-color="' + c1 + '"/></linearGradient></defs>' +
+      '<rect width="400" height="240" fill="url(#g' + u + ')"/><circle cx="' + (balaton ? 320 : 70) + '" cy="50" r="20" fill="' + hsl(42, 80, 70) + '" opacity=".9"/>' +
+      '<path d="M0 140 Q 80 70 170 120 T 400 100 V240 H0Z" fill="' + c2 + '"/>' + (balaton ? '<path d="M0 196 Q 100 188 200 194 T 400 190 V240 H0Z" fill="' + hsl(200, 45, 62) + '" opacity=".6"/>' : "") +
+      '<path d="M0 176 Q 120 130 230 166 T 400 156 V240 H0Z" fill="' + c3 + '"/>' +
+      '<g fill="' + c4 + '" opacity=".85"><path d="M250 166 l10 -30 l10 30z"/><path d="M272 162 l12 -36 l12 36z"/><path d="M298 160 l9 -26 l9 26z"/><path d="M330 158 l11 -32 l11 32z"/></g>' +
+      '<g transform="translate(76 136)"><rect x="0" y="24" width="76" height="46" fill="' + hsl(40, 20, 90) + '" stroke="' + c4 + '" stroke-width="1.5"/><path d="M-10 26 L38 -8 L86 26Z" fill="' + hsl(12, 24, 34) + '"/>' +
+      '<rect x="12" y="38" width="14" height="14" fill="' + hsl(44, 80, 66) + '"/><rect x="48" y="42" width="15" height="28" fill="' + c4 + '"/><rect x="54" y="-2" width="8" height="16" fill="' + hsl(12, 15, 40) + '"/></g>' +
+      '<path d="M0 210 Q 140 190 260 206 T 400 200 V240 H0Z" fill="' + c4 + '"/></svg>';
+  }
+
+  /* valódi fotó az SVG-illusztráció fölött; ha a kép nem töltődik be, az onerror kiveszi, és az illusztráció marad */
+  function photo(src, alt, p, kind, eager) {
+    var svg = illus(p, kind).replace('role="img" aria-label="', 'aria-hidden="true" data-label="');
+    return svg + '<img class="ph" src="' + esc(src) + '" alt="' + esc(alt) + '" ' + (eager ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"') + ' decoding="async" onerror="this.remove()">';
+  }
+
+  /* a meglévő képek (a szállásadó ezekből választhat, vagy feltölthet sajátot) */
+  var IMAGES = ["bazaltkert", "bukki-kucko", "hero-portal", "kucko-dezsa", "kucko-haloszoba", "kucko-hero", "kucko-kilatas", "kucko-konyha", "kucko-nappali",
+    "matrai-menedek", "orsegi-porta", "patakparti-pajta", "preshaz-a-hegyen", "somfa-lak", "tokaji-kuria"].map(function (n) { return "img/" + n + ".jpg"; });
+  /* a díjmentes lemondás utolsó napja egy adott érkezéshez; null, ha nincs díjmentes lemondás */
+  function cancelDeadline(p, from) { var c = p.cfg.cancel; if (!c.free || !isDate(from)) return null; return addDays(from, -c.days); }
+
+  /* a futó szállások: minden definíció után épülnek (a seedelt értékelésekhez a fenti táblák kellenek) */
+  PROPS = DEFS.map(function (d) { try { return buildProp(d, mergeCfg(d, savedCfgRaw(d.id))); } catch (e) { return buildProp(d, defaultCfg(d)); } });
+
+  var SH = {
+    TODAY: TODAY, pad: pad, iso: iso, parse: parse, addDays: addDays, diffDays: diffDays, dow: dow, isDate: isDate, isWeekendNight: isWeekendNight,
+    hd: hd, hrange: hrange, monthAdd: monthAdd, monthLabel: monthLabel, nextFriday: nextFriday, ft: ft, esc: esc,
+    AMEN: AMEN, FILTER_AMEN: FILTER_AMEN, REGIONS: REGIONS, EXTRAS: EXTRAS, UNIT_TXT: UNIT_TXT, SEASONS: SEASONS, seasonFor: seasonFor,
+    PROPS: PROPS, getProp: getProp, bookingsFor: bookingsFor, userBookings: userBookings, nightBooked: nightBooked, rangeFree: rangeFree,
+    minNightsFor: minNightsFor, nightPrice: nightPrice, quote: quote, nearestFree: nearestFree, freeWindows: freeWindows,
+    getUnit: getUnit, normUnits: normUnits, unitNames: unitNames, withArt: withArt, unitRangeFree: unitRangeFree, unitNightPrice: unitNightPrice,
+    allocate: allocate, searchProp: searchProp, comboByCapacity: comboByCapacity, STORE_KEYS: [KEY, KEY2], CFG_KEY: CFG_KEY,
+    DOW: DOW, DEF_SEASONS: DEF_SEASONS, wkNight: wkNight, arrivalOk: arrivalOk, departureOk: departureOk, firstBookable: firstBookable, lastBookable: lastBookable,
+    depositFor: depositFor, depositText: depositText, isPreview: isPreview, DEFS: DEFS, getDef: getDef, defaultCfgFor: defaultCfgFor, effectiveCfg: effectiveCfg,
+    storedCfg: storedCfg, hasSavedCfg: hasSavedCfg, saveCfg: saveCfg, clearCfg: clearCfg, saveDraft: saveDraft, previewProp: previewProp, mergeCfg: mergeCfg, clone: clone,
+    saveBooking: saveBooking, storageWorks: storageWorks, resetAll: resetAll, bookingNo: bookingNo,
+    bookingUrl: bookingUrl, saveHandoff: saveHandoff, takeHandoff: takeHandoff, calendarHtml: calendarHtml, illus: illus, photo: photo,
+    AMEN_GROUPS: AMEN_GROUPS, DERIVED_AMEN: DERIVED_AMEN, BABY_AMEN: BABY_AMEN, parseCribs: parseCribs, cribCount: cribCount, cribsOf: cribsOf, cribShortMsg: cribShortMsg, kidBedsOf: kidBedsOf, kidBedShortMsg: kidBedShortMsg, parseKidBeds: parseKidBeds, isKidBedAge: isKidBedAge, KID_BED_MAX_AGE: KID_BED_MAX_AGE, MEALS: MEALS, MEAL_KEYS: MEAL_KEYS, MEAL_PRICED: MEAL_PRICED, AREA: AREA, LANGS: LANGS, PAYM: PAYM, PAYM_MANUAL: PAYM_MANUAL,
+    REVIEW_CATS: REVIEW_CATS, wkLabel: wkLabel, defaultMeal: defaultMeal, mealPriceTxt: mealPriceTxt, paySchedule: paySchedule, dueTxt: dueTxt, onsiteOnly: onsiteOnly,
+    cancelSummary: cancelSummary, flexDates: flexDates, imgOk: imgOk, IMAGES: IMAGES, cancelDeadline: cancelDeadline, urlOk: urlOk, embedUrl: embedUrl, detailUrl: detailUrl,
+    REV_KEY: REV_KEY, REV_DAYS: REV_DAYS, REPORT_REASONS: REPORT_REASONS, REPORT_NOTE_REQ: REPORT_NOTE_REQ, REMOVE_REASONS: REMOVE_REASONS, pairLabel: pairLabel,
+    reviewList: reviewList, reviewStats: reviewStats, findReview: findReview, reviewEligibility: reviewEligibility, submitReview: submitReview, reviewOf: reviewOf,
+    replyToReview: replyToReview, reportReview: reportReview, decideReport: decideReport, allReports: allReports, removedLine: removedLine, reviewToken: reviewToken,
+    reviewUrl: reviewUrl, simToday: simToday, setSimToday: setSimToday, displayName: displayName, stayLabel: stayLabel, fullDate: fullDate, bookingByNo: bookingByNo
+  };
+  if (typeof module !== "undefined" && module.exports) module.exports = SH; else root.SH = SH;
+})(typeof window !== "undefined" ? window : globalThis);
