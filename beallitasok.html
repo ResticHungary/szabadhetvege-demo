@@ -265,6 +265,19 @@ footer .wrap{padding-block:16px 26px}
 .js-anim .card{transition:opacity .25s ease, border-color .25s ease}
 .js-anim .cl-day{transition:background-color .2s ease}
 @media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} *,*::before,*::after{animation:none!important;transition:none!important} }
+/* érdeklődések fül */
+.aq-stats{display:flex;flex-wrap:wrap;gap:12px}
+.aq-stat{border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-width:140px;background:var(--paper)}
+.aq-stat b{display:block;font-size:1.6rem;line-height:1.1}
+.aq-wrap{overflow-x:auto;max-width:100%}
+.aq-tbl{width:100%;border-collapse:collapse;font-size:.92rem}
+.aq-tbl th,.aq-tbl td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+.aq-tbl td.n,.aq-tbl th.n{text-align:right;font-variant-numeric:tabular-nums}
+.aq-tbl tr.cur td{font-weight:700}
+.aq-item{border-top:1px solid var(--line);padding:10px 0;min-width:0;overflow-wrap:anywhere}
+.aq-item:first-of-type{border-top:0}
+.aq-item .meta{font-size:.85rem;color:var(--muted);margin:0}
+.aq-item .aq-text{white-space:pre-wrap;margin:6px 0}
 </style>
 </head>
 <body>
@@ -333,7 +346,7 @@ footer .wrap{padding-block:16px 26px}
   try { new URLSearchParams(location.search).forEach(function(v,k){ params[k] = v; }); } catch(e) {}
   try { new URLSearchParams(location.hash.replace(/^#/, "")).forEach(function(v,k){ if(!(k in params)) params[k] = v; }); } catch(e) {}
 
-  var TABS = [["egysegek","Egységek"],["arazas","Árazás"],["ellatas","Ellátás"],["szabalyok","Szabályok"],["extrak","Extrák"],["fizetes","Fizetés, lemondás"],["kornyek","Környék, nyelvek"],["kepek","Képek"],["megjelenes","Megjelenés"],["ertekelesek","Értékelések"],["weboldal","Saját weboldal"],["forditas","Fordítás"],["uzenetek","Vendégüzenetek"]];
+  var TABS = [["egysegek","Egységek"],["arazas","Árazás"],["ellatas","Ellátás"],["szabalyok","Szabályok"],["extrak","Extrák"],["fizetes","Fizetés, lemondás"],["kornyek","Környék, nyelvek"],["kepek","Képek"],["megjelenes","Megjelenés"],["ertekelesek","Értékelések"],["weboldal","Saját weboldal"],["forditas","Fordítás"],["uzenetek","Vendégüzenetek"],["erdeklodesek","Érdeklődések"]];
   var propId = S.getDef(params.szallas) ? params.szallas : "bukki-kucko";
   var tab = TABS.some(function(t){ return t[0] === params.ful; }) ? params.ful : "egysegek";
   var D = null, savedJSON = "", pending = null, triedSave = false, CAL = {unit:"", ym:S.TODAY.slice(0,7)};
@@ -755,6 +768,39 @@ footer .wrap{padding-block:16px 26px}
       rows.map(function(r){ return '<tr data-mrow data-mst="' + r.status + '" data-mno="' + esc(r.no) + '" data-mtpl="' + esc(r.tplId) + '" data-mat="' + esc(r.at || "") + '"><td>' + esc(r.at || "–") + '</td><td>' + esc(r.no) + '</td><td data-i18n-skip>' + esc(r.guest || "–") + '</td><td data-i18n-skip>' + esc(r.tplName) + '</td><td>' + (r.channel === "sms" ? 'SMS' : 'E-mail') + '</td><td>' + esc(ST_TXT[r.status] || r.status) + (r.why ? ' <span class="hint">(' + esc(r.why) + ')</span>' : '') + '</td></tr>'; }).join("") +
       '</tbody></table></div>';
   }
+
+  /* ---------- érdeklődések: a szállás oldalán beküldött kérdések számlálója és listája (a demó helyi tárolójából) ---------- */
+  function aqWhen(iso){ var d = new Date(iso); if(!isFinite(d)) return ""; var ld = d.getFullYear() + "-" + S.pad(d.getMonth() + 1) + "-" + S.pad(d.getDate());
+    return S.fullDate(ld) + " " + S.pad(d.getHours()) + ":" + S.pad(d.getMinutes()) + " (helyi idő)"; }
+  function pErdeklodesek(){
+    var pp = S.getDef(propId), list = [], works = true;
+    try { list = S.askList(); works = S.storageWorks(); } catch(e){ list = []; works = false; }
+    var st = S.askStats(list), mine = st.byProp[propId] || {total:0, month:0};
+    var h = '<h2>Érdeklődések</h2><p class="hint">A vendégek foglalás előtt a szállás oldalán, a „Kérdés a szállásnak” űrlapon kérdezhetnek. A kérdést e-mailben továbbítjuk neked, és te a saját e-mail-fiókodból válaszolsz közvetlenül a vendégnek. A beszélgetést a Szabad Hétvége nem tárolja tovább: itt csak azt látod, hány kérdés érkezett, és mit kérdeztek.</p>';
+    if(!works) h += '<p class="msg warn" id="aq-nostore">A böngésző nem engedi a helyi tárolót (például privát ablakban), ezért a beérkezett kérdések itt nem látszanak.</p>';
+    h += '<div class="card"><h3 style="margin-top:0">' + esc(pp ? pp.name : "") + '</h3><div class="aq-stats" id="aq-count">' +
+      '<div class="aq-stat"><span>Összesen</span><b id="aq-total">' + mine.total + '</b></div>' +
+      '<div class="aq-stat"><span>Ebben a hónapban</span><b id="aq-month">' + mine.month + '</b></div></div></div>';
+    h += '<div class="card"><h3 style="margin-top:0">Szállásonként</h3><div class="aq-wrap"><table class="aq-tbl" id="aq-props"><thead><tr><th scope="col">Szállás</th><th scope="col" class="n">Összesen</th><th scope="col" class="n">Ebben a hónapban</th></tr></thead><tbody>' +
+      S.DEFS.map(function(d){ var b = st.byProp[d.id] || {total:0, month:0}; return '<tr data-aq-prop="' + esc(d.id) + '"' + (d.id === propId ? ' class="cur"' : '') + '><td>' + esc(d.name) + '</td><td class="n">' + b.total + '</td><td class="n">' + b.month + '</td></tr>'; }).join("") +
+      '</tbody><tfoot><tr><th scope="row">Mind</th><td class="n" id="aq-all-total">' + st.total + '</td><td class="n" id="aq-all-month">' + st.month + '</td></tr></tfoot></table></div></div>';
+    var own = list.filter(function(x){ return x.propId === propId; }).sort(function(a, b){ return Date.parse(b.createdAt) - Date.parse(a.createdAt); });
+    h += '<div class="card" id="aq-list"><h3 style="margin-top:0">Beérkezett kérdések</h3><p class="hint" style="margin:0 0 6px">A válasz a te e-mail-fiókodból megy, ezért itt nincs válasz-mező, és a válaszod sem kerül a rendszerbe.</p>';
+    if(!own.length) h += '<p id="aq-empty">Még nem érkezett kérdés ehhez a szálláshoz.</p>';
+    else h += own.map(function(x){
+      if(x.piiDeletedAt) return '<article class="aq-item" data-aq-item><p class="meta">' + esc(aqWhen(x.createdAt)) + '</p><p>A vendég adatai és a kérdés ' + S.PII_DAYS + ' nap után törlődtek; a számlálóban benne marad.</p></article>';
+      var subj = "Válasz a kérdésedre: " + (pp ? pp.name : "");
+      var mail = "mailto:" + encodeURIComponent(x.email) + "?subject=" + encodeURIComponent(subj);
+      var extra = [];
+      if(x.from && x.to) extra.push("Időpont: " + S.hrange(x.from, x.to));
+      if(x.guests) extra.push("Létszám: " + x.guests + " fő");
+      return '<article class="aq-item" data-aq-item><p class="meta">' + esc(aqWhen(x.createdAt)) + ' · <span data-aq-name>' + esc(x.name) + '</span> · ' + esc(x.email) + '</p>' +
+        (extra.length ? '<p class="meta">' + esc(extra.join(" · ")) + '</p>' : '') +
+        '<p class="aq-text" data-aq-text>' + esc(x.text) + '</p><p style="margin:0"><a class="btn small line" href="' + esc(mail) + '" data-aq-reply>Válasz e-mailben</a></p></article>';
+    }).join("");
+    h += '</div><p class="hint">Demó: a számláló és a lista csak az ebben a böngészőben beküldött kérdésekből számol. Élesben a kérdés e-mailben érkezne meg; itt levél nem ment ki.</p>';
+    return h;
+  }
   function pUzenetek(){
     if(!M) return '<h2>Vendégüzenetek</h2><p class="hint">A vendeguzenet.js nem töltődött be.</p>';
     msgInit();
@@ -878,7 +924,7 @@ footer .wrap{padding-block:16px 26px}
       renderAll("tr-request"); preview(true);
     }
   });
-  var PANES = {egysegek:pEgysegek, arazas:pArazas, ellatas:pEllatas, szabalyok:pSzabalyok, extrak:pExtrak, fizetes:pFizetes, kornyek:pKornyek, kepek:pKepek, megjelenes:pMegjelenes, ertekelesek:pErtekelesek, weboldal:pWeboldal, forditas:pForditas, uzenetek:pUzenetek};
+  var PANES = {egysegek:pEgysegek, arazas:pArazas, ellatas:pEllatas, szabalyok:pSzabalyok, extrak:pExtrak, fizetes:pFizetes, kornyek:pKornyek, kepek:pKepek, megjelenes:pMegjelenes, ertekelesek:pErtekelesek, weboldal:pWeboldal, forditas:pForditas, uzenetek:pUzenetek, erdeklodesek:pErdeklodesek};
 
   /* ---------- kirajzolás ---------- */
   function renderAll(focusId){

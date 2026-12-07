@@ -714,18 +714,90 @@
       var raw = readRaw(k + ":foglalasok"); if (!raw) return;
       var a = parseList(raw), ch = false;
       a.forEach(function (b) {
-        if (!b || typeof b !== "object" || (b.name == null && b.email == null)) return;
+        if (!b || typeof b !== "object" || (b.name == null && b.email == null && b.phone == null)) return;
         var at = Date.parse(b.createdAt);
-        if (all || !isFinite(at) || now - at > lim || at - now > 86400000) { delete b.name; delete b.email; b.piiDeletedAt = new Date(now).toISOString(); ch = true; n++; }
+        if (all || !isFinite(at) || now - at > lim || at - now > 86400000) { delete b.name; delete b.email; delete b.phone; b.piiDeletedAt = new Date(now).toISOString(); ch = true; n++; }
       });
       if (ch) writeJSON(k + ":foglalasok", a);
     });
     UB.raw = undefined;
+    askPurge(all);
     return n;
+  }
+
+  /* ---------- kérdés a szállásnak (foglalás előtti érdeklődés) ----------
+     A vendég kérdését élesben a rendszer e-mailben továbbítja a szállásadónak, aki a saját e-mail-fiókjából válaszol;
+     a beszélgetést a rendszer nem tárolja tovább. A demóban levél nem megy ki: a kérdés csak ebben a böngészőben,
+     a helyi tárolóban marad, és ebből számol a szállásadói érdeklődés-számláló. A személyes rész (név, e-mail, szöveg,
+     dátumok, létszám) PII_DAYS nap után törlődik; a számlálóhoz a szállás és az időpont megmarad. */
+  var ASK_KEY = KEY2 + ":erdeklodesek", ASK_MAX = 500;
+  var ASK_LIM = { name: 80, email: 120, text: 1000, textMin: 10, guestsMax: 30 };
+  var EMAIL_RE = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/;
+  function askList() {
+    return parseList(readRaw(ASK_KEY)).filter(function (x) { return x && typeof x === "object" && typeof x.propId === "string" && isFinite(Date.parse(x.createdAt)); });
+  }
+  function askPurge(all) {
+    var raw = readRaw(ASK_KEY); if (!raw) return 0;
+    var a = parseList(raw), now = Date.now(), lim = PII_DAYS * 86400000, n = 0;
+    a.forEach(function (x) {
+      if (!x || typeof x !== "object" || x.piiDeletedAt) return;
+      var at = Date.parse(x.createdAt);
+      if (all || !isFinite(at) || now - at > lim || at - now > 86400000) {
+        ["name", "email", "text", "from", "to", "guests"].forEach(function (k) { delete x[k]; });
+        x.piiDeletedAt = new Date(now).toISOString(); n++;
+      }
+    });
+    if (n) writeJSON(ASK_KEY, a);
+    return n;
+  }
+  /* f: {name, email, from, to, guests, text}; today: "ÉÉÉÉ-HH-NN" (helyi). Visszaad: {mezőnév: hibaüzenet} */
+  function askValidate(f, today) {
+    var e = {}, s = function (v) { return String(v == null ? "" : v).trim(); };
+    var name = s(f.name), email = s(f.email), from = s(f.from), to = s(f.to), g = s(f.guests), text = s(f.text);
+    today = today || TODAY;
+    if (!name) e.name = "Add meg a neved.";
+    else if (name.length > ASK_LIM.name) e.name = "A név legfeljebb " + ASK_LIM.name + " karakter lehet.";
+    if (!email) e.email = "Add meg az e-mail-címed, erre érkezik a válasz.";
+    else if (email.length > ASK_LIM.email) e.email = "Az e-mail-cím legfeljebb " + ASK_LIM.email + " karakter lehet.";
+    else if (!EMAIL_RE.test(email)) e.email = "Ez nem tűnik e-mail-címnek. Példa: nev@pelda.hu";
+    var dOk = isDate;
+    if (from || to) {
+      if (!from || !to) e.dates = "Add meg az érkezést és a távozást is, vagy hagyd üresen mindkettőt.";
+      else if (!dOk(from) || !dOk(to)) e.dates = "Érvénytelen dátum.";
+      else if (from < today) e.dates = "Az érkezés nem lehet múltbeli nap.";
+      else if (to <= from) e.dates = "A távozás legyen az érkezés utáni napon vagy később.";
+    }
+    if (g && !(/^\d{1,2}$/.test(g) && +g >= 1 && +g <= ASK_LIM.guestsMax)) e.guests = "A létszám 1 és " + ASK_LIM.guestsMax + " fő között lehet.";
+    if (!text) e.text = "Írd le a kérdésed.";
+    else if (text.length < ASK_LIM.textMin) e.text = "A kérdés legalább " + ASK_LIM.textMin + " karakter legyen.";
+    else if (text.length > ASK_LIM.text) e.text = "A kérdés legfeljebb " + ASK_LIM.text + " karakter lehet (most " + text.length + ").";
+    return e;
+  }
+  /* elmenti a kérdést; {ok, saved, rec, errors} — érvénytelen bemenetnél semmit nem ír */
+  function askSave(propId, f) {
+    var er = askValidate(f);
+    if (!getDef(propId)) er.prop = "Ismeretlen szállás.";
+    if (Object.keys(er).length) return { ok: false, saved: false, errors: er };
+    var s = function (v) { return String(v == null ? "" : v).trim(); };
+    var rec = { id: "q" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36), propId: propId, createdAt: new Date().toISOString(),
+      name: s(f.name), email: s(f.email), from: s(f.from), to: s(f.to), guests: s(f.guests) ? +s(f.guests) : null, text: s(f.text) };
+    var a = askList(); a.push(rec); if (a.length > ASK_MAX) a = a.slice(a.length - ASK_MAX);
+    return { ok: true, saved: writeJSON(ASK_KEY, a), rec: rec, errors: {} };
+  }
+  /* a bélyeg HELYI (Europe/Budapest a böngészőben) hónapja: a hónap első napján 00:30 helyi még az új hónap, akkor is, ha UTC-ben az előző */
+  function localYM(iso) { var d = new Date(iso); return d.getFullYear() + "-" + pad(d.getMonth() + 1); }
+  function askStats(list, today) {
+    var ym = String(today || TODAY).slice(0, 7), r = { total: 0, month: 0, byProp: {} };
+    (list || askList()).forEach(function (x) {
+      var b = r.byProp[x.propId] = r.byProp[x.propId] || { total: 0, month: 0 };
+      r.total++; b.total++;
+      if (localYM(x.createdAt) === ym) { r.month++; b.month++; }
+    });
+    return r;
   }
   try { forgetGuestData(false); } catch (e) { /* nincs tár */ }
   function storageWorks() { var ok = writeJSON(KEY2 + ":proba", 1); removeKey(KEY2 + ":proba"); return ok; }
-  function resetAll() { [KEY, KEY2].forEach(function (k) { removeKey(k + ":foglalasok"); removeKey(k + ":atadas"); }); removeKey(KEY2 + ":ertekelesek"); SEEDED = {}; UB.raw = undefined; }
+  function resetAll() { [KEY, KEY2].forEach(function (k) { removeKey(k + ":foglalasok"); removeKey(k + ":atadas"); }); removeKey(KEY2 + ":ertekelesek"); removeKey(ASK_KEY); SEEDED = {}; UB.raw = undefined; }
   function bookingNo(p) {
     var code = p.name.split(/\s+/).map(function (w) { return w.charAt(0); }).join("").toUpperCase().replace(/[^A-ZÁÉÍÓÖŐÚÜŰ]/g, "").slice(0, 3);
     code = code.replace(/[ÁÉÍÓÖŐÚÜŰ]/g, function (c) { return "AEIOOOUUU".charAt("ÁÉÍÓÖŐÚÜŰ".indexOf(c)); });
@@ -1634,7 +1706,7 @@
     DOW: DOW, DEF_SEASONS: DEF_SEASONS, wkNight: wkNight, arrivalOk: arrivalOk, departureOk: departureOk, firstBookable: firstBookable, lastBookable: lastBookable,
     depositFor: depositFor, depositText: depositText, isPreview: isPreview, DEFS: DEFS, getDef: getDef, defaultCfgFor: defaultCfgFor, effectiveCfg: effectiveCfg,
     storedCfg: storedCfg, hasSavedCfg: hasSavedCfg, saveCfg: saveCfg, clearCfg: clearCfg, saveDraft: saveDraft, previewProp: previewProp, mergeCfg: mergeCfg, clone: clone,
-    saveBooking: saveBooking, forgetGuestData: forgetGuestData, PII_DAYS: PII_DAYS, storageWorks: storageWorks, resetAll: resetAll, bookingNo: bookingNo,
+    saveBooking: saveBooking, forgetGuestData: forgetGuestData, ASK_KEY: ASK_KEY, ASK_LIM: ASK_LIM, askValidate: askValidate, askSave: askSave, askList: askList, askStats: askStats, askPurge: askPurge, localYM: localYM, PII_DAYS: PII_DAYS, storageWorks: storageWorks, resetAll: resetAll, bookingNo: bookingNo,
     bookingUrl: bookingUrl, saveHandoff: saveHandoff, takeHandoff: takeHandoff, calendarHtml: calendarHtml, illus: illus, photo: photo,
     AMEN_GROUPS: AMEN_GROUPS, DERIVED_AMEN: DERIVED_AMEN, BABY_AMEN: BABY_AMEN, parseCribs: parseCribs, cribCount: cribCount, cribsOf: cribsOf, cribShortMsg: cribShortMsg, kidBedsOf: kidBedsOf, kidBedShortMsg: kidBedShortMsg, parseKidBeds: parseKidBeds, isKidBedAge: isKidBedAge, KID_BED_MAX_AGE: KID_BED_MAX_AGE, MEALS: MEALS, MEAL_KEYS: MEAL_KEYS, MEAL_PRICED: MEAL_PRICED, MEAL_INCL: MEAL_INCL, MEAL_INCL_KEYS: MEAL_INCL_KEYS, MEAL_FILTERS: MEAL_FILTERS, mealFor: mealFor, AREA: AREA, LANGS: LANGS, PAYM: PAYM, PAYM_MANUAL: PAYM_MANUAL,
     REVIEW_CATS: REVIEW_CATS, wkLabel: wkLabel, defaultMeal: defaultMeal, mealPriceTxt: mealPriceTxt, paySchedule: paySchedule, dueTxt: dueTxt, onsiteOnly: onsiteOnly,
