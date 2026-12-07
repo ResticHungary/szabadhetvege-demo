@@ -278,6 +278,26 @@ footer .wrap{padding-block:16px 26px}
 .aq-item:first-of-type{border-top:0}
 .aq-item .meta{font-size:.85rem;color:var(--muted);margin:0}
 .aq-item .aq-text{white-space:pre-wrap;margin:6px 0}
+/* v22: csomagok, akciók, fizetések */
+.plan-tbl th,.plan-tbl td{text-align:center;vertical-align:top}
+.plan-tbl th:first-child,.plan-tbl td:first-child{text-align:left;min-width:180px}
+.plan-tbl .cur{background:var(--free-bg)}
+.plan-tbl td[data-has="1"]{color:var(--free);font-weight:700}
+.plan-tbl td[data-has="0"]{color:var(--muted)}
+.plan-tbl td[data-has="x"]{color:var(--busy);font-weight:700;background:var(--busy-bg)}
+.plan-tbl td[data-has="x"] small{display:block;font-weight:400;font-size:.75rem;color:var(--ink)}
+.plan-tbl td[data-has="txt"]{font-size:.85rem}
+.pst{display:inline-block;font-size:.8rem;font-weight:700;border-radius:999px;padding:2px 9px;background:var(--surface-2);color:var(--ink)}
+.pst.ok{background:var(--free-bg);color:var(--free)}
+.pst.bad{background:var(--busy-bg);color:var(--busy)}
+.pst.warn{background:var(--warn-bg);color:var(--warn)}
+.ak-errs{background:var(--busy-bg);border:1px solid var(--busy);border-radius:10px;padding:8px 12px;margin:8px 0;font-size:.92rem}
+.ak-errs ul{margin:4px 0 0;padding-left:20px}
+.nl-list{list-style:none;margin:6px 0 0;padding:0}
+.nl-list li{border-top:1px solid var(--line);padding:8px 0;overflow-wrap:anywhere}
+.nl-list li:first-child{border-top:0}
+.rules{margin:6px 0 0;padding-left:20px;max-width:72ch}
+.msg.warn{background:var(--warn-bg);border:1px solid var(--warn);border-radius:10px;padding:8px 12px;color:var(--ink)}
 </style>
 </head>
 <body>
@@ -346,7 +366,7 @@ footer .wrap{padding-block:16px 26px}
   try { new URLSearchParams(location.search).forEach(function(v,k){ params[k] = v; }); } catch(e) {}
   try { new URLSearchParams(location.hash.replace(/^#/, "")).forEach(function(v,k){ if(!(k in params)) params[k] = v; }); } catch(e) {}
 
-  var TABS = [["egysegek","Egységek"],["arazas","Árazás"],["ellatas","Ellátás"],["szabalyok","Szabályok"],["extrak","Extrák"],["fizetes","Fizetés, lemondás"],["kornyek","Környék, nyelvek"],["kepek","Képek"],["megjelenes","Megjelenés"],["ertekelesek","Értékelések"],["weboldal","Saját weboldal"],["forditas","Fordítás"],["uzenetek","Vendégüzenetek"],["erdeklodesek","Érdeklődések"]];
+  var TABS = [["egysegek","Egységek"],["arazas","Árazás"],["ellatas","Ellátás"],["szabalyok","Szabályok"],["extrak","Extrák"],["fizetes","Fizetés, lemondás"],["kornyek","Környék, nyelvek"],["kepek","Képek"],["megjelenes","Megjelenés"],["ertekelesek","Értékelések"],["weboldal","Saját weboldal"],["forditas","Fordítás"],["uzenetek","Vendégüzenetek"],["erdeklodesek","Érdeklődések"],["csomag","Csomag"],["akciok","Akciók"],["fizetesek","Fizetések"]];
   var propId = S.getDef(params.szallas) ? params.szallas : "bukki-kucko";
   var tab = TABS.some(function(t){ return t[0] === params.ful; }) ? params.ful : "egysegek";
   var D = null, savedJSON = "", pending = null, triedSave = false, CAL = {unit:"", ym:S.TODAY.slice(0,7)};
@@ -805,7 +825,8 @@ footer .wrap{padding-block:16px 26px}
     if(!M) return '<h2>Vendégüzenetek</h2><p class="hint">A vendeguzenet.js nem töltődött be.</p>';
     msgInit();
     var sc = sampleCtx(), s = MSG.s;
-    return '<h2>Vendégüzenetek</h2><p class="hint">Automatikus üzenetek a vendégeidnek a foglalás körül: visszaigazolás, emlékeztető, útvonal, köszönő levél. A sablonokat te írod; a helyettesítők (pl. a vendég neve, az érkezés napja) foglalásonként töltődnek ki. Ez a fül külön mentődik, nem a fenti Mentés gombbal.</p>' +
+    var tierNote = !D.portal.own ? '<p class="msg warn" id="m-tier">Foglaló nélküli (hirdetési) módban automatikus vendégüzenet nem jár. A demóban a sablonok kipróbálhatók.</p>' : (D.plan && D.plan.tier === "alap") ? '<p class="msg warn" id="m-tier">Az automatikus vendégüzenetek a prémium és a Pro csomag részei (Csomag fül). A demóban kipróbálhatók.</p>' : '';
+    return '<h2>Vendégüzenetek</h2>' + tierNote + '<p class="hint">Automatikus üzenetek a vendégeidnek a foglalás körül: visszaigazolás, emlékeztető, útvonal, köszönő levél. A sablonokat te írod; a helyettesítők (pl. a vendég neve, az érkezés napja) foglalásonként töltődnek ki. Ez a fül külön mentődik, nem a fenti Mentés gombbal.</p>' +
       '<div class="mpkg" id="m-pkg" style="border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:10px 0">' +
       '<p style="margin:0"><b>E-mail:</b> a prémium csomag része, külön díj nélkül.</p>' +
       '<p style="margin:4px 0 0"><b>SMS:</b> külön kapcsolható kiegészítő; darabonként, felárral továbbszámlázzuk. <span id="m-price-txt">' + (s.smsPrice === "" ? 'Ár: később.' : 'Darabár: ' + esc(String(s.smsPrice)) + ' Ft (feltételezés, demó).') + '</span></p>' +
@@ -924,7 +945,110 @@ footer .wrap{padding-block:16px 26px}
       renderAll("tr-request"); preview(true);
     }
   });
-  var PANES = {egysegek:pEgysegek, arazas:pArazas, ellatas:pEllatas, szabalyok:pSzabalyok, extrak:pExtrak, fizetes:pFizetes, kornyek:pKornyek, kepek:pKepek, megjelenes:pMegjelenes, ertekelesek:pErtekelesek, weboldal:pWeboldal, forditas:pForditas, uzenetek:pUzenetek, erdeklodesek:pErdeklodesek};
+  /* ---------- v22: csomag (három szint, foglalóval / foglaló nélkül), akciók, fizetések ---------- */
+  function pCsomag(){
+    var tier = D.plan.tier, own = D.portal.own !== false, col = S.planCol(tier, own);
+    var colName = ""; S.PLAN_COLS.forEach(function(c){ if(c[0] === col) colName = c[1]; });
+    var h = '<h2>Csomag</h2><p class="hint">Három szint. A vendég mindig közvetlenül neked fizet, a saját Barion, SimplePay vagy bankszámládra; mi csak a bekötést adjuk. Az előfizetési díjak még nincsenek meghatározva: ár hamarosan.</p>' +
+      '<p id="plan-cur" data-col="' + col + '">A te csomagod most: <b>' + esc(colName) + '</b>' + (own ? '' : ' (hirdetési mód: a Foglalás gomb a saját oldaladra visz)') + '.</p>' +
+      '<fieldset><legend>Szint</legend><div class="chks" id="plan-tier">' + radio("plan.tier", "alap", "Alap (ingyenes)") + radio("plan.tier", "premium", "Prémium") + radio("plan.tier", "pro", "Pro") + '</div></fieldset>' +
+      '<fieldset><legend>Foglaló</legend><div class="chks" id="plan-mode">' +
+        '<label class="chk" for="pm-own"><input type="radio" name="pmode" id="pm-own" data-pmode="1"' + (own ? ' checked' : '') + '>Foglalóval (a vendég a Szabad Hétvégén foglal)</label>' +
+        '<label class="chk" for="pm-ext"><input type="radio" name="pmode" id="pm-ext" data-pmode="0"' + (own ? '' : ' checked') + '>Foglaló nélkül, hirdetési mód (olcsóbb; a Foglalás gomb a saját oldaladra visz)</label></div>' +
+        '<p class="hint" style="margin:4px 0 0">Foglaló nélkül a prémium és a Pro csomag választható. A saját foglalóoldalad címét a Megjelenés fülön adod meg.</p></fieldset>' +
+      '<p class="hint" style="margin:10px 0 4px"><b>Jelmagyarázat:</b> ✓ benne van · — nincs benne · <span style="color:var(--busy);font-weight:700">✗ foglaló nélkül nem jár</span> (automatikus vendégüzenet, fizetés- és utalásfigyelés, értékelés, akciós és last minute címke).</p>' +
+      '<div class="aq-wrap"><table class="aq-tbl plan-tbl" id="plan-tbl"><caption class="sr">A három szint összehasonlítása, foglalóval és foglaló nélkül</caption><thead><tr><th scope="col">Funkció</th>' +
+      S.PLAN_COLS.map(function(c){ return '<th scope="col" data-col="' + c[0] + '"' + (c[0] === col ? ' class="cur"' : '') + '>' + esc(c[1]) + (c[0] === col ? '<span class="sr"> (a te csomagod)</span>' : '') + '</th>'; }).join("") + '</tr></thead><tbody>' +
+      S.PLAN_ROWS.map(function(r){
+        return '<tr data-feat="' + r[0] + '"><th scope="row">' + esc(r[1]) + '</th>' + S.PLAN_COLS.map(function(c, i){
+          var v = r[2 + i], cur = c[0] === col ? ' class="cur"' : '', a = ' data-col="' + c[0] + '"';
+          if(v === 1) return '<td data-has="1"' + a + cur + '><span aria-hidden="true">✓</span><span class="sr">benne van</span></td>';
+          if(v === 0) return '<td data-has="0"' + a + cur + '><span aria-hidden="true">—</span><span class="sr">nincs benne</span></td>';
+          if(v === "x") return '<td data-has="x"' + a + cur + '><span aria-hidden="true">✗</span><small>foglaló nélkül nem jár</small></td>';
+          return '<td data-has="txt"' + a + cur + '>' + esc(v) + '</td>';
+        }).join("") + '</tr>';
+      }).join("") + '</tbody></table></div>' +
+      '<p class="hint" style="margin-top:8px">SMS mindhárom szinten darabáron, előre vásárolt kreditből. A demóban minden funkció kipróbálható; élesben a csomagod szerint érhető el.</p>';
+    return h;
+  }
+  document.addEventListener("change", function(e){
+    var r = e.target.closest && e.target.closest("[data-pmode]"); if(!r || !r.checked) return;
+    D.portal.own = r.getAttribute("data-pmode") === "1"; renderAll(r.id); preview();
+  });
+  /* akciók: a szállásadó csak a kedvezményt és az időszakot adja meg; az áthúzott árat a rendszer számolja az ár-előzményből */
+  var AK = { kind: "akcio", from: "", to: "", pct: "", errs: [], msg: "" };
+  var KIND_NAMES = { akcio: "Akció", lastminute: "Last minute" };
+  function promoProp(){ try { return S.previewProp(propId, D); } catch(e){ return S.getProp(propId); } }
+  function pAkciok(){
+    var pp = promoProp(), lo = S.low30(pp), vs = S.verifyPromos(pp);
+    var h = '<h2>Akciók és last minute</h2><p class="hint">Az akciót és a last minute ajánlatot a rendszer ellenőrzi: ami nem felel meg a szabályoknak, az nem kap címkét, nem kerül a kedvezmény szerinti rendezésbe és a hírlevélbe. Ez a fül azonnal ment, nem a fenti Mentés gombbal.</p>' +
+      '<ol class="rules" id="ak-rules"><li>Az áthúzott ár a szállás elmúlt 30 napjának legalacsonyabb ára, amit a rendszer számol az ár-előzményből; nem te írod be.</li><li>Legalább 10% kedvezmény kell, különben nincs akció-címke.</li><li>Last minute csak valóban szabad, 7 napon belüli időpontra adható, és csak a dátum előtti napokban látszik.</li><li>Egy szállás havonta legfeljebb 14 napig lehet akciós.</li><li>A lemondott vagy lejárt akció azonnal lekerül.</li><li>A vendég az ajánlatnál látja a „30 napos legalacsonyabb ár” sort.</li></ol>' +
+      (!pp.sajatFoglalo ? '<p class="msg warn" id="ak-na">Ez a szállás foglaló nélkül (hirdetési módban) szerepel: akciós és last minute címke nem jár hozzá.</p>' : pp.tier === "alap" ? '<p class="msg warn" id="ak-na">Az Alap csomagban akció nem állítható be: a prémium és a Pro csomag része (Csomag fül).</p>' : '') +
+      '<p id="ak-low30" data-low30="' + lo + '">30 napos legalacsonyabb ár (a rendszer számolja): <b>' + ft(lo) + '</b> / éj · mai ár: ' + ft(pp.basePrice) + ' / éj (a legolcsóbb egység hétköznapi ára).</p>';
+    h += '<h3 style="font-size:1.05rem;margin:14px 0 6px">Ajánlataid</h3>';
+    if(!vs.length) h += '<p class="hint" id="ak-empty">Még nincs ajánlatod.</p>';
+    else h += '<div class="aq-wrap"><table class="aq-tbl" id="ak-tbl"><thead><tr><th scope="col">Típus</th><th scope="col">Időszak</th><th scope="col" class="n">Kért kedvezmény</th><th scope="col" class="n">Akciós ár / éj</th><th scope="col">Ellenőrzés</th><th scope="col">Művelet</th></tr></thead><tbody>' +
+      vs.map(function(r, i){ var x = r.promo, live = x.status !== "lemondva" && r.code !== "lejart";
+        return '<tr data-ak-id="' + esc(x.id) + '" data-ak-ok="' + (r.ok ? 1 : 0) + '" data-ak-code="' + esc(r.code) + '"><td>' + KIND_NAMES[x.kind] + '</td><td>' + esc(S.hrange(x.from, x.to)) + '</td><td class="n">' + esc(String(x.pct)) + '%</td><td class="n">' + ft(r.price) + '</td>' +
+          '<td>' + (r.ok ? '<span class="pst ok">Ellenőrizve, látszik</span> ' : '<span class="pst bad">Nem látszik</span> ') + '<span class="hint">' + esc(r.msg) + '</span></td>' +
+          '<td>' + (live ? '<button type="button" class="btn line small danger" data-ak-cancel="' + esc(x.id) + '" id="ak-c-' + i + '">Lemondás</button>' : '') + '</td></tr>'; }).join("") + '</tbody></table></div>';
+    h += '<h3 style="font-size:1.05rem;margin:16px 0 6px">Új ajánlat</h3><div class="grid">' +
+      '<div class="f"><label for="ak-kind">Típus</label><select id="ak-kind"><option value="akcio"' + (AK.kind === "akcio" ? ' selected' : '') + '>Akció</option><option value="lastminute"' + (AK.kind === "lastminute" ? ' selected' : '') + '>Last minute (7 napon belül)</option></select></div>' +
+      '<div class="f"><label for="ak-from">Első éjszaka</label><input type="date" id="ak-from" value="' + esc(AK.from) + '" min="' + S.TODAY + '"></div>' +
+      '<div class="f"><label for="ak-to">Távozás napja</label><input type="date" id="ak-to" value="' + esc(AK.to) + '" min="' + S.addDays(S.TODAY, 1) + '"></div>' +
+      '<div class="f"><label for="ak-pct">Kedvezmény</label><span class="fx"><input type="number" id="ak-pct" min="10" max="90" step="1" inputmode="numeric" value="' + esc(AK.pct) + '"><span>%</span></span><span class="hint">Legalább 10%, a 30 napos legalacsonyabb árhoz mérve.</span></div></div>' +
+      (AK.errs.length ? '<div class="ak-errs" id="ak-errs" role="alert"><b>Nem mentettem:</b><ul>' + AK.errs.map(function(x){ return '<li data-ak-err="' + esc(x[0]) + '">' + esc(x[1]) + '</li>'; }).join("") + '</ul></div>' : '<div id="ak-errs" role="alert" hidden></div>') +
+      '<p style="margin:8px 0 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="btn" id="ak-save">Ajánlat mentése</button><span id="ak-msg" role="status">' + esc(AK.msg) + '</span></p>';
+    var nl = S.newsletterList();
+    h += '<hr class="sep"><h3 style="font-size:1.05rem;margin:8px 0 4px">Hírlevél-előnézet</h3><p class="hint" style="margin:0">A Szabad Hétvége válogatja az ellenőrzött akciókból és last minute ajánlatokból. Ide nem írhatsz, és a szöveget sem te adod meg.</p>' +
+      (nl.length ? '<ul class="nl-list" id="nl-list">' + nl.map(function(n){ return '<li data-nl="' + esc(n.propId) + '" data-nl-kind="' + n.kind + '"><b>' + esc(n.name) + '</b>, ' + esc(n.village) + ' · ' + KIND_NAMES[n.kind] + ' ' + esc(S.hrange(n.from, n.to)) + ': ' + ft(n.price) + ' / éj-tól (-' + Math.floor(n.pct) + '%)<br><span class="hint">30 napos legalacsonyabb ár: ' + ft(n.low30) + '</span></li>'; }).join("") + '</ul>' : '<p id="nl-list" class="hint">Most nincs ellenőrzött ajánlat.</p>');
+    return h;
+  }
+  document.addEventListener("input", function(e){ var t = e.target; if(!t.id || !/^ak-(kind|from|to|pct)$/.test(t.id)) return; AK[t.id.slice(3)] = t.value; });
+  document.addEventListener("change", function(e){ var t = e.target; if(!t.id || !/^ak-(kind|from|to|pct)$/.test(t.id)) return; AK[t.id.slice(3)] = t.value; });
+  document.addEventListener("click", function(e){
+    var c = e.target.closest("[data-ak-cancel]");
+    if(c){ var ok = S.cancelPromo(c.getAttribute("data-ak-cancel")); AK.msg = ok ? "Lemondva: az ajánlat azonnal lekerült a keresőből, a rendezésből és a hírlevél-listából." : "Nem sikerült: ebben a böngészőben nem érhető el a tár."; AK.errs = []; renderAll("ak-save"); preview(true); toast(AK.msg, !ok); return; }
+    if(!e.target.closest("#ak-save")) return;
+    ["kind","from","to","pct"].forEach(function(k){ var el = document.getElementById("ak-" + k); if(el) AK[k] = el.value; });
+    var res = S.savePromo(promoProp(), {kind:AK.kind, from:AK.from, to:AK.to, pct:AK.pct});
+    if(!res.ok){ AK.errs = res.errors; AK.msg = ""; renderAll("ak-save"); var bx = $("#ak-errs"); if(bx) bx.scrollIntoView({block:"nearest"}); return; }
+    AK = { kind: AK.kind, from: "", to: "", pct: "", errs: [], msg: "Elmentve és ellenőrizve. Megjelenik a keresőben és a szállás oldalán." };
+    renderAll("ak-save"); preview(true); toast(AK.msg);
+  });
+  /* fizetések: bemutató foglalások és banki tételek; Alap: csak kézi bejelölés; prémium / Pro: automatikus párosítás is */
+  var PAY_CLS = { var: "", parositva: "ok", lejart: "bad", kezi: "ok" };
+  function pFizetesek(){
+    var tier = D.plan.tier, own = D.portal.own !== false;
+    var h = '<h2>Fizetések</h2><p class="hint">A vendég közvetlenül neked fizet, a saját fiókodba. Itt látod, melyik foglalás előlege érkezett meg. <b>Demó:</b> valódi banki bekötés nincs, a foglalások és a banki tételek bemutató adatok. A bejelölés azonnal ment, nem a fenti Mentés gombbal.</p>';
+    if(!own) return h + '<p class="msg warn" id="pay-na">Foglaló nélküli (hirdetési) módban fizetés- és utalásfigyelés nem jár: a foglalás és a fizetés a saját oldaladon történik.</p>';
+    var R = S.paymentRows(propId, tier);
+    h += '<p id="pay-mode" data-auto="' + (R.auto ? 1 : 0) + '">' + (R.auto ? '<b>Utalásfigyelés bekapcsolva</b> (' + esc(S.TIER_NAMES[tier]) + '): a beérkezett utalást akkor párosítjuk a foglalással, ha az összeg pontosan egyezik, és a közleményben szerepel a foglalási kód. A határidő előtt emlékeztetőt küldünk a vendégnek; lejárt határidőnél a foglalást felszabadítjuk.' :
+      '<b>Alap csomag:</b> csak a kézi bejelölés működik. Az automatikus párosítás, az emlékeztető és a felszabadítás a prémium és a Pro csomag része (Csomag fül).') + '</p>';
+    h += '<div class="aq-wrap"><table class="aq-tbl" id="pay-tbl"><thead><tr><th scope="col">Foglalás</th><th scope="col">Vendég</th><th scope="col" class="n">Előleg</th><th scope="col">Határidő</th><th scope="col">Állapot</th><th scope="col">Művelet</th></tr></thead><tbody>' +
+      R.rows.map(function(r){
+        return '<tr data-pay-no="' + esc(r.no) + '" data-pay-st="' + r.st + '"><td>' + esc(r.no) + '<br><span class="hint">' + esc(S.hrange(r.from, r.to)) + '</span></td><td>' + esc(r.guest) + '</td><td class="n">' + ft(r.amount) + '</td><td>' + esc(S.hd(r.due)) + '</td>' +
+          '<td><span class="pst ' + PAY_CLS[r.st] + '">' + esc(S.PAY_ST[r.st]) + '</span>' + (r.tx ? '<br><span class="hint">' + esc(r.tx.id) + ', ' + esc(S.hd(r.tx.date)) + ', közlemény: „' + esc(r.tx.ref) + '”</span>' : '') + (r.note ? '<br><span class="hint" data-pay-note>' + esc(r.note) + '</span>' : '') + '</td>' +
+          '<td>' + (r.st === "kezi" ? '<button type="button" class="btn line small" data-pay-unmark="' + esc(r.no) + '" id="pay-u-' + esc(r.no) + '">Bejelölés visszavonása</button>' : r.st === "parositva" ? '' : '<button type="button" class="btn line small" data-pay-mark="' + esc(r.no) + '" id="pay-m-' + esc(r.no) + '">Kézzel bejelölöm: megérkezett</button>') + '</td></tr>';
+      }).join("") + '</tbody></table></div>';
+    h += '<h3 style="font-size:1.05rem;margin:16px 0 6px">Banki tételek (bemutató)</h3><div class="aq-wrap"><table class="aq-tbl" id="bank-tbl"><thead><tr><th scope="col">Tétel</th><th scope="col">Nap</th><th scope="col" class="n">Összeg</th><th scope="col">Közlemény</th><th scope="col">Párosítás</th></tr></thead><tbody>' +
+      S.BANK_DEMO.map(function(t){
+        var hit = R.rows.filter(function(r){ return r.tx && r.tx.id === t.id; })[0], um = R.unmatched.filter(function(u){ return u.id === t.id; })[0];
+        return '<tr data-tx="' + t.id + '" data-tx-match="' + (hit ? esc(hit.no) : "") + '"><td>' + t.id + ' · ' + esc(t.payer) + '</td><td>' + esc(S.hd(S.addDays(S.TODAY, t.day))) + '</td><td class="n">' + ft(t.amount) + '</td><td>„' + esc(t.ref) + '”</td><td>' + (hit ? '<span class="pst ok">párosítva: ' + esc(hit.no) + '</span>' : '<span class="pst warn">nincs párosítva</span> <span class="hint">' + esc(um ? um.why : "") + '</span>') + '</td></tr>';
+      }).join("") + '</tbody></table></div>';
+    if(tier === "pro"){
+      var got = R.rows.filter(function(r){ return r.st === "parositva" || r.st === "kezi"; }), sum = got.reduce(function(a, r){ return a + r.amount; }, 0);
+      h += '<p id="pay-month" style="margin-top:10px"><b>Havi kimutatás (Pro), ' + esc(S.monthLabel(S.TODAY.slice(0, 7))) + ':</b> beérkezett ' + got.length + ' tétel, összesen ' + ft(sum) + '.</p>';
+    }
+    return h;
+  }
+  document.addEventListener("click", function(e){
+    var m = e.target.closest("[data-pay-mark],[data-pay-unmark]"); if(!m) return;
+    var on = m.hasAttribute("data-pay-mark"), no = m.getAttribute(on ? "data-pay-mark" : "data-pay-unmark");
+    var ok = S.setPayMark(propId, no, on);
+    renderAll((on ? "pay-u-" : "pay-m-") + no); toast(ok ? (on ? no + ": kézzel bejelölve, megérkezett." : no + ": a bejelölés visszavonva.") : "Nem sikerült: ebben a böngészőben nem érhető el a tár.", !ok);
+  });
+  var PANES = {egysegek:pEgysegek, arazas:pArazas, ellatas:pEllatas, szabalyok:pSzabalyok, extrak:pExtrak, fizetes:pFizetes, kornyek:pKornyek, kepek:pKepek, megjelenes:pMegjelenes, ertekelesek:pErtekelesek, weboldal:pWeboldal, forditas:pForditas, uzenetek:pUzenetek, erdeklodesek:pErdeklodesek, csomag:pCsomag, akciok:pAkciok, fizetesek:pFizetesek};
 
   /* ---------- kirajzolás ---------- */
   function renderAll(focusId){
@@ -1032,6 +1156,7 @@ footer .wrap{padding-block:16px 26px}
     if(D.look){ var vn = String(D.look.video || "").trim();
       if(vn && !S.videoOk(vn)) e("look.video", "Videó: csak a fájl nevét add meg, .mp4 vagy .webm kiterjesztéssel, szóköz és mappa nélkül (például " + propId + ".mp4).");
       else if(D.look.header === "video" && !vn) e("look.video", "Videós fejléchez add meg a videó fájlnevét, vagy válassz képet / képvetítést."); }
+    if(D.plan && D.plan.tier === "alap" && D.portal && !D.portal.own) e("plan.tier", "Az Alap csomag foglalóval jár: foglaló nélküli (hirdetési) mód a prémium vagy a Pro csomagban választható.");
     if(D.portal && !D.portal.own && !S.urlOk(String(D.portal.url || "").trim())) e("portal.url", "Ha nem a mi foglalónkat használod, add meg a saját foglalóoldalad címét (https://…).");
     return E;
   }

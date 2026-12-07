@@ -219,6 +219,11 @@ aside select{min-height:40px;padding:7px 9px}
 /* v6: foglalás a keresőben, a szállás saját foglalójával (párbeszédablak + beágyazott szállásoldal) */
 .chip.here{border-color:var(--brand);background:var(--brand-soft);color:var(--ink);font-weight:700}
 .chip.ext{border-style:dashed}
+/* v22: ellenőrzött akció / last minute a kártyán */
+.chip.promo{border-color:var(--busy);background:var(--busy-soft);color:var(--busy);font-weight:700}
+.promo{margin:8px 0 0;font-size:.9rem;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.promo s{color:var(--muted)}
+.promo .low30{flex-basis:100%;font-size:.82rem;color:var(--muted)}
 .btn.ext{background:transparent;color:var(--ink);border:1.5px solid var(--ink);text-align:center}
 .extnote{font-size:.88rem;margin:6px 0 0;padding:8px 10px;border-radius:8px;background:var(--warn-soft);color:var(--ink);border:1px solid var(--warn)}
 .booknote{margin:0 0 12px;padding:10px 14px;border-radius:var(--r);background:var(--free-soft);border:1px solid var(--free);color:var(--ink)}
@@ -427,7 +432,7 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
       <div class="field"><button type="button" class="btn ghost" id="map-btn" aria-pressed="false" aria-controls="map-wrap" style="min-height:40px;padding:6px 14px">Térkép</button><label for="f-sort">Rendezés</label>
         <select id="f-sort">
           <option value="ajanlott">Ajánlott</option><option value="ar-nov">Ár szerint, olcsóbb elöl</option>
-          <option value="ar-csokk">Ár szerint, drágább elöl</option><option value="ertekeles">Értékelés szerint</option>
+          <option value="ar-csokk">Ár szerint, drágább elöl</option><option value="ertekeles">Értékelés szerint</option><option value="kedvezmeny">Legnagyobb kedvezmény</option>
         </select></div>
     </div>
     <p class="muted" id="res-sub" style="margin:-6px 0 12px"></p>
@@ -666,7 +671,7 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
   function cardHtml(x){
     var p = x.p, pick = st.picks[p.id], side = "", sugg = "";
     var need = x.need, shown = need.concat(p.amen.filter(function(k){ return need.indexOf(k)<0 && ["jakuzzi","dezsa","finnszauna","infraszauna","medence","merulomedence","kandallo","kutya","evtolto","legkondi"].indexOf(k)>=0; }));
-    var via = p.sajatFoglalo ? '<span class="chip here" data-via="itt">Azonnal foglalható itt</span>' : '<span class="chip ext" data-via="kulso">Foglalás a szállás oldalán</span>';
+    var via = p.sajatFoglalo ? '<span class="chip here" data-via="itt">Azonnal foglalható itt</span>' : '<span class="chip ext" data-via="kulso">Foglalás a szállás oldalán</span>' + (p.icalSrc ? '<span class="chip ext" data-ical="'+p.id+'">Szabad napok: iCal-ból átvéve</span>' : '');
     /* v12: ellátásra szűrve a talált változat külön chipen, az „árban” kiemelve */
     var fm = $("#f-meal").value, hit = fm ? S.mealFor(p, fm) : null;
     var mealHit = hit && hit !== "onellato" ? '<span class="chip'+(S.MEAL_INCL_KEYS[hit] ? ' good' : '')+'" data-meal-hit="'+hit+'">'+S.MEALS[hit].replace(/ \(.*\)/,"")+(S.MEAL_PRICED[hit] && p.cfg.meals[hit].price > 0 ? ' (+'+S.ft(p.cfg.meals[hit].price)+' / fő / éj)' : '')+'</span>' : '';
@@ -732,10 +737,18 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
         '<div class="place">'+S.esc(p.village)+', '+S.esc(p.region)+'</div>' +
         '<div class="meta">'+(p.ratingOk ? '<span class="score" data-score="'+p.id+'"><span class="b">'+p.rating.toFixed(1).replace(".",",")+'</span><span class="stars" style="--v:'+(Math.round(p.rating*10)/10)+'" role="img" aria-label="'+p.rating.toFixed(1).replace(".",",")+' / 5 csillag">★★★★★</span><span class="muted">'+p.reviews+' ellenőrzött értékelés</span></span>' : '<span class="score na muted" data-score-na="'+p.id+'">Értékelés nem elérhető (nem nálunk foglalható)</span>') +
         unitMeta+'</div>' +
-        shortHtml(p) + '<div class="chips">'+amen+'</div>' + unitsHtml(x) + sugg + '</div>' +
+        shortHtml(p) + '<div class="chips">'+amen+'</div>' + promoHtml(p) + unitsHtml(x) + sugg + '</div>' +
       '<div class="side">'+stateHtml(x)+side+S.mealBadge(p)+btn+'</div></article>';
   }
 
+  /* v22: ellenőrzött akció / last minute: címke, áthúzott ár = a rendszer által számolt 30 napos legalacsonyabb ár */
+  function promoHtml(p){
+    var b = S.bestPromo(p); if(!b) return "";
+    var k = b.kind === "lastminute" ? "Last minute" : "Akció";
+    return '<div class="promo" data-promo="'+S.esc(b.promo.id)+'" data-promo-kind="'+b.kind+'" data-promo-pct="'+b.pct+'"><span class="chip promo">'+k+' -'+Math.floor(b.pct)+'%</span>' +
+      '<span>'+S.hrange(b.promo.from, b.promo.to)+': <s aria-label="eredeti ár">'+S.ft(b.low30)+'</s> <b>'+S.ft(b.price)+'</b> / éj-tól</span>' +
+      '<span class="low30" data-low30="'+b.low30+'">30 napos legalacsonyabb ár: '+S.ft(b.low30)+'</span></div>';
+  }
   /* v9: érthető jelzés, ha a szállásnak kevesebb babaágya van, mint ahány kell (nem csendes kiesés) */
   /* v19: a szállás rövid leírása a kártyán: angolul/németül a gépi fordítás (ha van), jelölve; ha nincs, a magyar eredeti */
   function shortHtml(p){
@@ -832,12 +845,8 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
       .filter(function(x){ return !x.hidden; })
       .filter(function(x){ return !maxP || x.perNight <= maxP; })
       .filter(function(x){ return !onlyFree || x.ok; });
-    xs.sort(function(a,b){
-      if(sort==="ar-nov") return a.perNight-b.perNight;
-      if(sort==="ar-csokk") return b.perNight-a.perNight;
-      if(sort==="ertekeles") return rt(b.p)-rt(a.p);
-      return (b.ok-a.ok) || (rt(b.p)-rt(a.p));
-    });
+    /* v22: a rendezés a data.js-ben (azonos feltételek mellett a saját foglalós szállás előrébb; a „legnagyobb kedvezmény” csak az ellenőrzött akciókat nézi) */
+    xs.sort(S.resultCmp(sort));
     /* v17: „Ajánlott” sorrendnél a keresésnek megfelelő ÉS szabad kiemeltekből legfeljebb 3 kerül felülre, véletlen forgással;
        a többi kiemelt a szokásos helyén marad (jelölve). Ár vagy értékelés szerinti rendezést a kiemelés nem írja felül. */
     xs.forEach(function(x){ x.top = false; });

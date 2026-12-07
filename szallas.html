@@ -102,6 +102,14 @@ nav a.cta{background:var(--honey);color:var(--honey-ink);padding:4px 12px;border
 .hero-price{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:18px}
 .hero-price .hp{font-size:1rem;color:#F6F4EC}
 .hero-price .hp b{font-family:var(--f-display);font-weight:400;font-size:1.45rem}
+/* v22: ellenőrzött akció / last minute; hirdetési mód: iCal-ból átvett szabad napok */
+.hero-promo{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;background:rgba(0,0,0,.45);color:#F6F4EC;border-radius:10px;padding:6px 12px;font-size:.92rem;max-width:100%}
+.hero-promo .pk{font-weight:700;background:#A8402C;color:#fff;border-radius:999px;padding:1px 9px}
+.hero-promo s{opacity:.8}
+.hero-promo .low30{flex-basis:100%;font-size:.85rem;opacity:.95}
+.icalbox{margin-top:12px}
+.icalbox ul{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.icalbox li{border:1px solid currentColor;border-radius:999px;padding:2px 10px;font-size:.85rem}
 .mealbadge{display:inline-block;max-width:100%;border-radius:8px;padding:6px 10px;font-size:.92rem;line-height:1.35;border:1px solid transparent}
 .mealbadge b{font-weight:700}
 .hero .mealbadge.arban{background:#DCEBD8;color:#1F5A2E;border-color:#2F6E3E}
@@ -784,10 +792,16 @@ html.embed .booking{margin-top:14px}
   if(heroMode === "video") heroVideo();
   else if(heroMode === "vetites") heroSlides(false);
   else { $("#hero-art").innerHTML = S.photo(heroSrc, p.name + ", " + p.village + ": a ház és környéke", p, null, true); heroEl.setAttribute("data-hero", "kep"); }
+  /* v22: ellenőrzött akció / last minute a fejlécben; az áthúzott ár a rendszer által számolt 30 napos legalacsonyabb ár */
+  function promoHero(){
+    var b = S.bestPromo ? S.bestPromo(p) : null; if(!b) return "";
+    return '<span class="hero-promo" id="hero-promo" data-promo="' + esc(b.promo.id) + '" data-promo-kind="' + b.kind + '"><span class="pk">' + (b.kind === "lastminute" ? "Last minute" : "Akció") + ' -' + Math.floor(b.pct) + '%</span>' +
+      '<span>' + esc(S.hrange(b.promo.from, b.promo.to)) + ': <s>' + ft(b.low30) + '</s> <b>' + ft(b.price) + '</b> / éj-tól</span><span class="low30" id="hero-low30">30 napos legalacsonyabb ár: ' + ft(b.low30) + '</span></span>';
+  }
   /* elrendezés-sablon: klasszikus / nagy fejléc / galéria először */
   document.documentElement.classList.add("lay-" + LOOK.layout); document.documentElement.setAttribute("data-layout", LOOK.layout);
   if(LOOK.layout === "galeria" && !embed){ var gs = $("#galeria"), rs = $("#rolunk"); if(gs && rs) rs.parentNode.insertBefore(gs, rs); }
-  $("#hero-price").innerHTML = '<span class="hp"><b>' + ft(p.basePrice) + (p.multi ? '-tól' : '') + '</b> / éj</span>' + S.mealBadge(p, "hero-meal");
+  $("#hero-price").innerHTML = '<span class="hp"><b>' + ft(p.basePrice) + (p.multi ? '-tól' : '') + '</b> / éj</span>' + S.mealBadge(p, "hero-meal") + promoHero();
   $("#hero-place").textContent = p.village + ", " + p.region;
   $("#hero-title").textContent = p.name; $("#hero-lead").textContent = site.lead;
   if(HL !== "hu"){ var hlEl = $("#hero-lead"); hlEl.setAttribute("data-i18n-skip", ""); if(!htHas(HORIG.lead)) hlEl.setAttribute("lang", "hu"); }
@@ -1026,6 +1040,19 @@ html.embed .booking{margin-top:14px}
     } catch(e){ return false; }
   }
   function backToSearch(){ if(cameFromSearch()){ history.back(); return true; } return false; }
+  /* v22: hirdetési mód: a szabad napok a szállás saját naptárából, iCal-ból átvéve (a demóban statikus adat) */
+  function icalHtml(){
+    if(!p.icalSrc) return "";
+    var out = [], start = null, end = S.addDays(S.TODAY, 60);
+    for(var d = S.addDays(S.TODAY, 1); d <= end; d = S.addDays(d, 1)){
+      var free = d < end && !S.nightBooked(p, d);
+      if(free && !start) start = d;
+      if(!free && start){ out.push([start, d]); start = null; }
+    }
+    return '<div class="icalbox" id="ical-box" data-ical="1"><b>Szabad napok a következő 60 napban</b> <span class="muted">(iCal-ból átvéve a szállás saját naptárából, utolsó szinkron: ' + esc(p.icalSrc.synced) + ')</span>' +
+      (out.length ? '<ul>' + out.slice(0, 12).map(function(r){ return '<li data-ical-free="' + r[0] + '">' + esc(S.hrange(r[0], r[1])) + '</li>'; }).join("") + '</ul>' : '<p>Most nincs szabad nap.</p>') +
+      '<p class="muted" style="margin:6px 0 0">A foglaltságot a szállás naptára adja; a foglalás a szállás saját oldalán dől el.</p></div>';
+  }
   function extLink(cls, id){
     return '<a class="btn ' + cls + '" id="' + id + '" href="' + esc(p.kulsoUrl) + '" target="_blank" rel="noopener" data-ext>Foglalás a szállás oldalán <span aria-hidden="true">↗</span><span class="sr"> (új lapon nyílik)</span></a>';
   }
@@ -1041,7 +1068,7 @@ html.embed .booking{margin-top:14px}
       var fs = $("#foglalas");
       Array.prototype.forEach.call(fs.querySelectorAll(".booking, p.muted, #welcome"), function(el){ el.hidden = true; });
       $("#foglalas-t").textContent = "Foglalás a szállás saját oldalán";
-      fs.insertAdjacentHTML("beforeend", '<div class="extbox" id="ext-box"><p>Ez a szállás nem a Szabad Hétvége foglalóját használja, ezért itt nem tudsz közvetlenül foglalni. A szabad időpontokat és a foglalást a szállás saját oldalán találod.</p>' + extLink("", "ext-book") + '</div>');
+      fs.insertAdjacentHTML("beforeend", '<div class="extbox" id="ext-box"><p>Ez a szállás nem a Szabad Hétvége foglalóját használja, ezért itt nem tudsz közvetlenül foglalni. A szabad időpontokat és a foglalást a szállás saját oldalán találod.</p>' + extLink("", "ext-book") + icalHtml() + '</div>');
       var hb = document.querySelector(".hero .btn"); if(hb) hb.textContent = "Foglalás a szállás oldalán";
       var cta = document.querySelector("nav .cta"); if(cta) cta.textContent = "Foglalás";
     }

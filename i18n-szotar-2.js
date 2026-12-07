@@ -26,6 +26,12 @@
     ["Vendégüzenetek", "Guest messages", "Gästenachrichten"],
     /* kérdés a szállásnak, érdeklődések */
     ["Érdeklődések", "Enquiries", "Anfragen"],
+    /* v22: csomag, akciók, fizetések (a felület többi új szövege egyelőre magyar) */
+    ["Csomag", "Plan", "Paket"],
+    ["Akciók", "Offers", "Angebote"],
+    ["Fizetések", "Payments", "Zahlungen"],
+    ["Legnagyobb kedvezmény", "Biggest discount", "Größter Rabatt"],
+    ["Szabad napok: iCal-ból átvéve", "Free dates: imported via iCal", "Freie Tage: per iCal übernommen"],
     ["Kérdés a szállásnak", "Ask the property", "Frage an die Unterkunft"],
     ["Neved", "Your name", "Dein Name"],
     ["E-mail-címed", "Your email", "Deine E-Mail-Adresse"],
