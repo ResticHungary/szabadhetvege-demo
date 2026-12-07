@@ -144,7 +144,7 @@
       pay: { depositDays: 0, second: { mode: "teljes", pct: 30, days: 7 } },
       pics: { meals: { reggeli: "img/kucko-konyha.jpg" }, amen: { dezsa: "img/kucko-dezsa.jpg", kandallo: "img/kucko-nappali.jpg", kert: "img/kucko-kilatas.jpg" } },
       /* v13: a minta-szállás: képvetítéses fejléc a kuckó-képekből; a videó helye előre kitöltve (a fájl még nincs feltöltve) */
-      look: { header: "vetites", video: "bukki-kucko.mp4" },
+      look: { header: "video", video: "bukki-kucko.mp4" },
       /* három külön lakóegység, különböző felszereltséggel; mindegyiknek saját ára, minimuma és naptára van */
       units: [
         {
