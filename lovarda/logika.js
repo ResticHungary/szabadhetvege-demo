@@ -26,7 +26,7 @@
   ];
   var JELZES_TIPUSOK = ['Sántít', 'Nem evett', 'Sérülés', 'Kólika gyanú', 'Viselkedés', 'Felszerelés',
                         'Itató / víz', 'Box / alom', 'Karám / kerítés', 'Egyéb megjegyzés'];
-  /* Szilvi kérése: két fokozat. A sürgős hangjelzést ad, és a tulajdonos (vezető) is értesítést kap. */
+  /* A megrendelő kérése: két fokozat. A sürgős hangjelzést ad, és a tulajdonos (vezető) is értesítést kap. */
   var SURGOSSEGEK = ['nem sürgős', 'sürgős'];
   /* Foglaláshoz tehető extrák: egyik sem kötelező, több is választható. */
   var KIEGESZITOK = [
@@ -45,7 +45,7 @@
   };
   var KARBANTARTAS_TIPUSOK = { boronalas: 'Boronálás', locsolas: 'Locsolás' };
   var KARAM_SAVOK = { delelott: { nev: 'délelőtt', ido: '09:00' }, delutan: { nev: 'délután', ido: '14:00' }, mindegy: { nev: 'mindegy', ido: '10:00' } };
-  /* Telítettség-szintek (Szilvi: zöld, sárga, narancs, piros). */
+  /* Telítettség-szintek (megrendelő: zöld, sárga, narancs, piros). */
   var SZINTEK_TELITETTSEG = {
     zold: 'szabad', sarga: 'többen vannak', narancs: 'sokan vannak', piros: 'telített'
   };
@@ -424,7 +424,7 @@
     return { osszes: osszes, kesz: kesz };
   }
 
-  /* =================== 3. kör (Szilvi visszajelzése) =================== */
+  /* =================== 3. kör (a megrendelő visszajelzése) =================== */
 
   /* ---------- kiegészítők: nem kötelező, több is választható ---------- */
   function kiegeszitokNormal(lista) {
@@ -738,7 +738,7 @@
     return l[0] || null;
   }
 
-  /* =================== több lovarda, admin, meghívó (Szilvi, TG 2161) =================== */
+  /* =================== több lovarda, admin, meghívó (megrendelő =================== */
   /* Tároló: { verzio, aktiv, kovId, lovardak: [{ id, nev, adat }], szemelyek: [{ id, nev, email, telefon,
      tagsagok: [{ lovardaId, szerep, ref }] }], meghivok: [...] }. Egy lovarda adata = egy mintaAdat-alakú objektum,
      ezért a lovardák adatai fizikailag külön élnek. */
