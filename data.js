@@ -67,9 +67,20 @@
   var FILTER_AMEN = ["kutya", "jakuzzi", "dezsa", "finnszauna", "infraszauna", "medence", "merulomedence", "kandallo", "legkondi", "wifi", "parkolas", "evtolto", "akadaly",
     "mosogep", "mosogatogep", "egyagy", "franciaagy", "potagy", "gyerekagy", "gyermekagy"].concat(BABY_AMEN);
   /* ellátás: árát fő / éj alapon a szállásadó adja meg; a "reggeli az árban" és az önellátó felár nélküli */
-  var MEALS = { onellato: "Önellátó", reggeli: "Reggeli felár ellenében", reggeliar: "Reggeli az árban", felpanzio: "Félpanzió", allinclusive: "Teljes ellátás (all inclusive)" };
-  var MEAL_KEYS = ["onellato", "reggeli", "reggeliar", "felpanzio", "allinclusive"];
+  var MEALS = { onellato: "Önellátó", reggeli: "Reggeli felár ellenében", reggeliar: "Reggeli az árban", felpanzio: "Félpanzió felár ellenében", felpanzioar: "Félpanzió az árban",
+    allinclusive: "Teljes ellátás felár ellenében (all inclusive)", allinclusivear: "Teljes ellátás az árban (all inclusive)" };
+  var MEAL_KEYS = ["onellato", "reggeli", "reggeliar", "felpanzio", "felpanzioar", "allinclusive", "allinclusivear"];
   var MEAL_PRICED = { reggeli: 1, felpanzio: 1, allinclusive: 1 };
+  /* v12: az „árban” (felár nélküli) változat párja a felárasnak; egy szálláson egyszerre csak az egyik lehet bekapcsolva.
+     A régi mentésben a felpanzio / allinclusive kulcs a felárast jelenti (változatlanul). */
+  var MEAL_INCL = { reggeli: "reggeliar", felpanzio: "felpanzioar", allinclusive: "allinclusivear" };
+  var MEAL_INCL_KEYS = { reggeliar: "reggeli", felpanzioar: "felpanzio", allinclusivear: "allinclusive" };
+  /* a kereső ellátás-szűrője: a félpanzió és a teljes ellátás mindkét változatot megtalálja, az „árban” csak a felár nélkülit
+     (a reggeli két változata külön szűrő maradt, ahogy eddig) */
+  var MEAL_FILTERS = [["onellato", "Önellátó"], ["reggeli", "Reggeli felár ellenében"], ["reggeliar", "Reggeli az árban"],
+    ["felpanzio", "Félpanzió (az árban vagy felár ellenében)"], ["felpanzioar", "Félpanzió az árban"],
+    ["allinclusive", "Teljes ellátás, all inclusive (az árban vagy felár ellenében)"], ["allinclusivear", "Teljes ellátás az árban (all inclusive)"]];
+  var MEAL_GROUP = { felpanzio: ["felpanzio", "felpanzioar"], allinclusive: ["allinclusive", "allinclusivear"] };
   var AREA = { erdei: "Erdei környezet", vizparti: "Vízparti, tóparti", kilatas: "Kilátás", csaladbarat: "Családbarát" };
   var LANGS = { hu: "magyar", en: "angol", de: "német", sk: "szlovák", ro: "román", hr: "horvát", pl: "lengyel", fr: "francia", it: "olasz" };
   /* a szálláson elfogadott fizetési módok (tájékoztató); az online kártya és az átutalás a Fizetés beállításból jön */
@@ -205,11 +216,11 @@
       amen: ["jakuzzi", "kandallo", "parkolas", "legkondi", "evtolto", "teakonyha", "furdo", "franciaagy"], extras: ["dezsa", "kesoi"],
       short: "Régi présház a szőlő közepén, kilátással a Káli-medencére. Kétszemélyes, csendes pihenésre: szándékosan nincs wifi.", host: "Vincze Dóra",
       address: "8274 Köveskál, Hegyi út 3. (kitalált cím)", geo: [46.8826, 17.6085],
-      meals: { reggeliar: { on: true }, felpanzio: { on: true, price: 8900, note: "vacsora a présház teraszán" } },
+      meals: { allinclusivear: { on: true, note: "reggeli, vacsora a présház teraszán, házi bor" } },
       area: ["kilatas"], langs: ["hu", "de"], paym: ["keszpenz", "kartya"],
       cancel: { free: false, days: 0, fee: "eloleg", feePct: 50 },
       pay: { depositDays: 0, second: { mode: "teljes", pct: 0, days: 2 } },
-      pics: { meals: { felpanzio: "img/preshaz-a-hegyen.jpg" }, amen: { jakuzzi: "img/kucko-nappali.jpg" } }
+      pics: { meals: { allinclusivear: "img/preshaz-a-hegyen.jpg" }, amen: { jakuzzi: "img/kucko-nappali.jpg" } }
     },
     {
       id: "bazaltkert", name: "Bazaltkert Vendégház", village: "Kapolcs", region: "Balaton-felvidék", hue: [95, 26],
@@ -249,11 +260,11 @@
       extras: ["dezsa", "kesoi", "agynemu"],
       short: "Felújított kúria pincével, wellness-szárnnyal és teraszos kerttel, a dűlők alatt, kilátással a hegyekre.", host: "Balla Gergely",
       address: "3932 Erdőbénye, Kúria utca 1. (kitalált cím)", geo: [48.2668, 21.3563],
-      meals: { reggeliar: { on: true }, felpanzio: { on: true, price: 9500 }, allinclusive: { on: true, price: 18000, note: "minden étkezés, házi szörp és helyi bor" } },
+      meals: { felpanzioar: { on: true, note: "reggeli és vacsora a kúria konyhájáról" }, allinclusive: { on: true, price: 9000, note: "minden étkezés, házi szörp és helyi bor" } },
       area: ["kilatas", "csaladbarat"], langs: ["hu", "en", "de", "pl"], paym: ["keszpenz", "kartya", "szep"],
       cancel: { free: true, days: 21, fee: "pct", feePct: 70 },
       pay: { depositDays: 3, second: { mode: "teljes", pct: 0, days: 14 } },
-      pics: { meals: { allinclusive: "img/tokaji-kuria.jpg", reggeliar: "img/kucko-konyha.jpg" }, amen: { medence: "img/bazaltkert.jpg", jakuzzi: "img/kucko-nappali.jpg" } }
+      pics: { meals: { allinclusive: "img/tokaji-kuria.jpg", felpanzioar: "img/kucko-konyha.jpg" }, amen: { medence: "img/bazaltkert.jpg", jakuzzi: "img/kucko-nappali.jpg" } }
     },
     {
       id: "matrai-menedek", name: "Mátrai Menedék", village: "Mátraszentimre", region: "Mátra", hue: [205, 26],
@@ -400,6 +411,8 @@
     }
     if (sv.meals && typeof sv.meals === "object") {
       MEAL_KEYS.forEach(function (k) { var x = sv.meals[k]; if (x && typeof x === "object") c.meals[k] = { on: bool(x.on, false), price: num(x.price, 0, 0, 1e6), note: str(x.note, "", 120) }; });
+      /* v12: a v12 előtti mentésben nincs felpanzioar / allinclusivear: ott a mentés a mérvadó, az új „árban” változat kikapcsolva */
+      ["felpanzioar", "allinclusivear"].forEach(function (k) { if (!sv.meals.hasOwnProperty(k)) c.meals[k] = { on: false, price: 0, note: "" }; });
       if (!MEAL_KEYS.some(function (k) { return c.meals[k].on; })) c.meals.onellato.on = true;
     }
     function keyList(v, dict, def) { return Array.isArray(v) ? uniq(v.filter(function (k) { return dict.hasOwnProperty(k); })) : def; }
@@ -659,7 +672,7 @@
     if (!ids.length) { err("egyseg", "Válaszd ki, melyik lakóegységben szállnátok meg."); return q; }
     var us = ids.map(function (id) { return getUnit(p, id); });
     var cap = sum(us, function (u) { return u.maxGuests; }); q.capacity = cap;
-    var C = p.cfg, meal = o.meal || defaultMeal(p); q.meal = meal; q.mealName = MEALS[meal] || "";
+    var C = p.cfg, meal = mealFor(p, o.meal) || o.meal || defaultMeal(p); q.meal = meal; q.mealName = MEALS[meal] || "";
     if (!C.meals[meal] || !C.meals[meal].on) err("ellatas", "Ez az ellátás itt nem választható. Választható: " + p.meals.map(function (k) { return MEALS[k].toLowerCase(); }).join(", ") + ".");
     if (from < TODAY) err("mult", "Múltbeli napra nem lehet foglalni.");
     else if (from < firstBookable(p)) err("elore", "Legalább " + C.leadMin + " nappal előre lehet foglalni.");
@@ -764,7 +777,15 @@
     return x.crib != null ? "&babaagy=" + (x.crib ? 1 : 0) : "";
   }
   function defaultMeal(p) { var C = p.cfg; for (var i = 0; i < MEAL_KEYS.length; i++) if (C.meals[MEAL_KEYS[i]].on) return MEAL_KEYS[i]; return "onellato"; }
-  function mealPriceTxt(p, k) { var m = p.cfg.meals[k]; return !m || !m.on ? "" : MEAL_PRICED[k] ? (m.price > 0 ? "+" + ft(m.price) + " / fő / éj" : "felár nélkül") : k === "reggeliar" ? "az árban" : "felár nélkül"; }
+  function mealPriceTxt(p, k) { var m = p.cfg.meals[k]; return !m || !m.on ? "" : MEAL_PRICED[k] ? (m.price > 0 ? "+" + ft(m.price) + " / fő / éj" : "felár nélkül") : MEAL_INCL_KEYS[k] ? "az árban" : "felár nélkül"; }
+  /* v12: a keresett (szűrő vagy URL) ellátás-kulcsból a szálláson bekapcsolt kulcs; a „felpanzio” / „allinclusive” csoport
+     a felár nélküli változatot is megtalálja. Nincs ilyen: null. */
+  function mealFor(p, k) {
+    if (!k) return null;
+    var ks = MEAL_GROUP[k] || [k], on = p.cfg ? function (x) { return p.cfg.meals[x] && p.cfg.meals[x].on; } : function (x) { return (p.meals || []).indexOf(x) >= 0; };
+    for (var i = 0; i < ks.length; i++) if (on(ks[i])) return ks[i];
+    return null;
+  }
 
   /* ---------- fizetési ütemterv (Robi, TG 38290) ----------
      1. részlet: az előleg (% vagy fix), foglaláskor (0 nap) vagy a foglalástól számított X napon belül;
@@ -1136,7 +1157,7 @@
     var ids = normUnits(p, units); x = x || {};
     var q = "szallas=" + encodeURIComponent(p.id) + "&erkezes=" + from + "&tavozas=" + to + "&felnott=" + (adults || 2) + "&gyerek=" + (children || 0) +
       (p.multi && ids && ids.length ? "&egyseg=" + encodeURIComponent(ids.join(",")) : "") +
-      (x.ages && x.ages.length ? "&kor=" + x.ages.join(",") : "") + (x.meal && p.cfg.meals[x.meal] && p.cfg.meals[x.meal].on ? "&ellatas=" + x.meal : "") +
+      (x.ages && x.ages.length ? "&kor=" + x.ages.join(",") : "") + (mealFor(p, x.meal) ? "&ellatas=" + mealFor(p, x.meal) : "") +
       cribParam(x) + kidBedParam(x) + "&forras=szabadhetvege";
     return "szallas.html?" + q + "#" + q;
   }
@@ -1259,7 +1280,7 @@
     storedCfg: storedCfg, hasSavedCfg: hasSavedCfg, saveCfg: saveCfg, clearCfg: clearCfg, saveDraft: saveDraft, previewProp: previewProp, mergeCfg: mergeCfg, clone: clone,
     saveBooking: saveBooking, storageWorks: storageWorks, resetAll: resetAll, bookingNo: bookingNo,
     bookingUrl: bookingUrl, saveHandoff: saveHandoff, takeHandoff: takeHandoff, calendarHtml: calendarHtml, illus: illus, photo: photo,
-    AMEN_GROUPS: AMEN_GROUPS, DERIVED_AMEN: DERIVED_AMEN, BABY_AMEN: BABY_AMEN, parseCribs: parseCribs, cribCount: cribCount, cribsOf: cribsOf, cribShortMsg: cribShortMsg, kidBedsOf: kidBedsOf, kidBedShortMsg: kidBedShortMsg, parseKidBeds: parseKidBeds, isKidBedAge: isKidBedAge, KID_BED_MAX_AGE: KID_BED_MAX_AGE, MEALS: MEALS, MEAL_KEYS: MEAL_KEYS, MEAL_PRICED: MEAL_PRICED, AREA: AREA, LANGS: LANGS, PAYM: PAYM, PAYM_MANUAL: PAYM_MANUAL,
+    AMEN_GROUPS: AMEN_GROUPS, DERIVED_AMEN: DERIVED_AMEN, BABY_AMEN: BABY_AMEN, parseCribs: parseCribs, cribCount: cribCount, cribsOf: cribsOf, cribShortMsg: cribShortMsg, kidBedsOf: kidBedsOf, kidBedShortMsg: kidBedShortMsg, parseKidBeds: parseKidBeds, isKidBedAge: isKidBedAge, KID_BED_MAX_AGE: KID_BED_MAX_AGE, MEALS: MEALS, MEAL_KEYS: MEAL_KEYS, MEAL_PRICED: MEAL_PRICED, MEAL_INCL: MEAL_INCL, MEAL_INCL_KEYS: MEAL_INCL_KEYS, MEAL_FILTERS: MEAL_FILTERS, mealFor: mealFor, AREA: AREA, LANGS: LANGS, PAYM: PAYM, PAYM_MANUAL: PAYM_MANUAL,
     REVIEW_CATS: REVIEW_CATS, wkLabel: wkLabel, defaultMeal: defaultMeal, mealPriceTxt: mealPriceTxt, paySchedule: paySchedule, dueTxt: dueTxt, onsiteOnly: onsiteOnly,
     cancelSummary: cancelSummary, flexDates: flexDates, imgOk: imgOk, IMAGES: IMAGES, cancelDeadline: cancelDeadline, urlOk: urlOk, embedUrl: embedUrl, detailUrl: detailUrl,
     REV_KEY: REV_KEY, REV_DAYS: REV_DAYS, REPORT_REASONS: REPORT_REASONS, REPORT_NOTE_REQ: REPORT_NOTE_REQ, REMOVE_REASONS: REMOVE_REASONS, pairLabel: pairLabel,

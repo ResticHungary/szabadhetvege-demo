@@ -398,7 +398,7 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
     return ks.length ? '<div class="grp">'+g[0]+'</div>' + ks.map(function(k){ return '<label class="chk"><input type="checkbox" id="f-'+k+'" data-amen="'+k+'">'+S.AMEN[k]+'</label>'; }).join("") : "";
   }).join(""));
   $("#f-area").insertAdjacentHTML("beforeend", Object.keys(S.AREA).map(function(k){ return '<label class="chk"><input type="checkbox" id="f-area-'+k+'" data-area="'+k+'">'+S.AREA[k]+'</label>'; }).join(""));
-  $("#f-meal").innerHTML = '<option value="">Bármilyen</option>' + S.MEAL_KEYS.map(function(k){ return '<option value="'+k+'">'+S.MEALS[k]+'</option>'; }).join("");
+  $("#f-meal").innerHTML = '<option value="">Bármilyen</option>' + S.MEAL_FILTERS.map(function(f){ return '<option value="'+f[0]+'">'+f[1]+'</option>'; }).join("");
   $("#f-paym").innerHTML = '<option value="">Bármelyik</option>' + Object.keys(S.PAYM).map(function(k){ return '<option value="'+k+'">'+S.PAYM[k]+'</option>'; }).join("");
   $("#f-lang").innerHTML = '<option value="">Bármelyik</option>' + Object.keys(S.LANGS).map(function(k){ return '<option value="'+k+'">'+S.LANGS[k]+'</option>'; }).join("");
   try{ if(matchMedia("(max-width: 980px)").matches) $("#f-box").open = false; }catch(e){}
@@ -573,7 +573,10 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
     var p = x.p, pick = st.picks[p.id], side = "", sugg = "";
     var need = x.need, shown = need.concat(p.amen.filter(function(k){ return need.indexOf(k)<0 && ["jakuzzi","dezsa","finnszauna","infraszauna","medence","merulomedence","kandallo","kutya","evtolto","legkondi"].indexOf(k)>=0; }));
     var via = p.sajatFoglalo ? '<span class="chip here" data-via="itt">Azonnal foglalható itt</span>' : '<span class="chip ext" data-via="kulso">Foglalás a szállás oldalán</span>';
-    var amen = via + shown.slice(0,6).map(function(k){ return '<span class="chip">'+S.AMEN[k]+'</span>'; }).join("") +
+    /* v12: ellátásra szűrve a talált változat külön chipen, az „árban” kiemelve */
+    var fm = $("#f-meal").value, hit = fm ? S.mealFor(p, fm) : null;
+    var mealHit = hit && hit !== "onellato" ? '<span class="chip'+(S.MEAL_INCL_KEYS[hit] ? ' good' : '')+'" data-meal-hit="'+hit+'">'+S.MEALS[hit].replace(/ \(.*\)/,"")+(S.MEAL_PRICED[hit] && p.cfg.meals[hit].price > 0 ? ' (+'+S.ft(p.cfg.meals[hit].price)+' / fő / éj)' : '')+'</span>' : '';
+    var amen = via + mealHit + shown.slice(0,6).map(function(k){ return '<span class="chip">'+S.AMEN[k]+'</span>'; }).join("") +
       '<span class="chip">'+(p.meals.length>1 ? p.meals.length+" ellátás: "+p.meals.map(function(k){ return S.MEALS[k].replace(/ \(.*\)/,"").toLowerCase(); }).join(", ") : S.MEALS[p.meals[0]])+'</span>' +
       p.area.map(function(k){ return '<span class="chip">'+S.AREA[k]+'</span>'; }).join("") +
       (p.cancel.free ? '<span class="chip good">Díjmentes lemondás '+p.cancel.days+' napig</span>' : '<span class="chip warn">Díjmentes lemondás nincs</span>') +
@@ -710,7 +713,7 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
     var adultHidden = [];
     var xs = S.PROPS.filter(function(p){ return !st.region || p.region===st.region; })
       /* v7: a nem nálunk foglalható szállásnak nincs ellenőrzött értékelése, ezért csillag-minimumra szűrve kimarad (a „Bármennyi” mutatja) */
-      .filter(function(p){ return (p.ratingOk ? p.rating >= minR : !minR) && (!meal || p.meals.indexOf(meal)>=0) && area.every(function(k){ return p.area.indexOf(k)>=0; }) &&
+      .filter(function(p){ return (p.ratingOk ? p.rating >= minR : !minR) && (!meal || S.mealFor(p, meal)) && area.every(function(k){ return p.area.indexOf(k)>=0; }) &&
         (!fCancel || p.cancel.free) && (!fNodep || p.onsiteOnly) && (!fPaym || p.paym.indexOf(fPaym)>=0) && (!fLang || p.langs.indexOf(fLang)>=0) && (!fHere || p.sajatFoglalo); })
       /* v9: gyerekkel a csak felnőtteket fogadó szállásokat elrejtjük, és kiírjuk, hányat */
       .filter(function(p){ if(st.children > 0 && p.adultsOnly){ adultHidden.push(p); return false; } return true; })

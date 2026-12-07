@@ -895,7 +895,7 @@ html.embed .booking{margin-top:14px}
   if(params.gyerek) B.children = Math.min(6, Math.max(0, parseInt(params.gyerek, 10) || 0));
   if(B.from) B.ym = B.from.slice(0,7);
   if(params.kor) B.ages = params.kor.split(",").slice(0, B.children).map(function(a){ var n = parseInt(a, 10); return n >= 0 && n <= 17 ? n : ""; });
-  if(params.ellatas && C.meals[params.ellatas] && C.meals[params.ellatas].on) B.meal = params.ellatas;
+  if(params.ellatas && S.mealFor(p, params.ellatas)) B.meal = S.mealFor(p, params.ellatas);
   /* v9: gyerekenkénti babaágy-jelölés (babaagyak=1,0); a régi babaagy=1 minden babakorú gyereknek */
   fixAges(); B.cribFor = S.parseCribs(params, B.ages, C.babyAge);
   /* v10: gyerekenkénti gyerekágy-jelölés (gyerekagyak=0,1); paraméter nélkül senkinek nem kérünk */

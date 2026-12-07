@@ -357,7 +357,7 @@ footer .wrap{padding-block:16px 26px}
       '<p class="hint" id="cl-count">' + (closed.length ? esc(u.name) + ": " + closed.length + " lezárt nap." : "Ebben az egységben nincs kézzel lezárt nap.") + '</p>';
   }
   function pEllatas(){
-    var h = '<h2>Ellátás</h2><p class="hint">Mit kínálsz étkezésből? Ami be van kapcsolva, azt a vendég a foglaláskor választhatja, és a kereső szűrhet rá. A felár fő / éj alapon számolódik. A „Reggeli az árban” és a „Reggeli felár ellenében” közül egyszerre csak az egyik lehet bekapcsolva.</p>';
+    var h = '<h2>Ellátás</h2><p class="hint">Mit kínálsz étkezésből? Ami be van kapcsolva, azt a vendég a foglaláskor választhatja, és a kereső szűrhet rá. A felár fő / éj alapon számolódik. A reggeli, a félpanzió és a teljes ellátás lehet az árban (felár nélkül) vagy felár ellenében: ugyanabból egyszerre csak az egyik változat lehet bekapcsolva.</p>';
     S.MEAL_KEYS.forEach(function(k){
       var b = "meals." + k, m = D.meals[k] || {};
       h += '<div class="card' + (m.on ? '' : ' off') + '" data-meal="' + k + '"><div class="chks">' + chk(b + ".on", "<b>" + esc(S.MEALS[k]) + "</b>") + '</div>' +
@@ -640,7 +640,7 @@ footer .wrap{padding-block:16px 26px}
     if(C2.fee === "pct" && (!isNum(C2.feePct) || C2.feePct < 0 || C2.feePct > 100)) e("cancel.feePct", "A lemondási díj 0 és 100% között legyen.");
     var M = D.meals || {};
     if(!S.MEAL_KEYS.some(function(k){ return M[k] && M[k].on; })) e("meals.onellato.on", "Legalább egy ellátási mód legyen bekapcsolva (pl. önellátó).");
-    if(M.reggeli && M.reggeli.on && M.reggeliar && M.reggeliar.on) e("meals.reggeliar.on", "A „Reggeli az árban” és a „Reggeli felár ellenében” egyszerre nem lehet bekapcsolva.");
+    Object.keys(S.MEAL_INCL).forEach(function(k){ var ka = S.MEAL_INCL[k]; if(M[k] && M[k].on && M[ka] && M[ka].on) e("meals." + ka + ".on", "A „" + S.MEALS[ka] + "” és a „" + S.MEALS[k] + "” egyszerre nem lehet bekapcsolva." + (k === "reggeli" ? "" : " Kapcsold ki az egyiket: az árban felár nélkül, felár ellenében fő / éj alapon számolunk.")); });
     S.MEAL_KEYS.forEach(function(k){ if(M[k] && M[k].on && S.MEAL_PRICED[k]) nonneg("meals." + k + ".price", S.MEALS[k] + ", felár"); });
     if(!D.langs || !D.langs.length) e("langs", "Legalább egy beszélt nyelvet jelölj be.");
     if(!isNum(D.babyAge) || D.babyAge < 0 || D.babyAge > 17) e("babyAge", "A babaágy-kérdés korhatára 0 és 17 év között legyen.");
