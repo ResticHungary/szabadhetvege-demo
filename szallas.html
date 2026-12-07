@@ -409,6 +409,50 @@ html.embed .site-head,html.embed .portal,html.embed .site-foot,html.embed main >
 html.embed section#foglalas{padding-block:18px 24px}
 html.embed .booking{margin-top:14px}
 @media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} *,*::before,*::after{animation:none!important;transition:none!important} .js-anim .rv{opacity:1!important} }
+/* ---------- v14: Történet / Minimál / Kártyás sablon ---------- */
+.gallery.four figure:last-child{grid-column:span 2}
+.story{display:flex;flex-direction:column;gap:clamp(28px, 6vw, 72px)}
+.story-row{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(18px, 4vw, 48px);align-items:center}
+.story-row.flip .story-pic{order:2}
+.story-pic{margin:0;position:relative;aspect-ratio:3/2;border-radius:16px;overflow:hidden;background:var(--surface-2)}
+.story-pic .illus{position:absolute;inset:0;width:100%;height:100%;display:block}
+.story-txt h2{font-size:clamp(1.6rem, 4vw, 2.4rem);margin:6px 0 12px}
+.story-txt p{margin:0;font-size:1.08rem;max-width:46ch}
+.fab-book{position:fixed;right:max(16px, env(safe-area-inset-right, 0px));bottom:max(16px, env(safe-area-inset-bottom, 0px));z-index:40;box-shadow:0 6px 20px rgba(0,0,0,.28);transition:opacity .3s, transform .3s}
+.fab-book.off{opacity:0;transform:translateY(12px);pointer-events:none}
+.lay-tortenet body{padding-bottom:72px}
+.lay-minimal .hero.hero-min .wrap{padding-block:34px 30px}
+.lay-minimal .hero.hero-min h1{font-size:clamp(1.8rem, 4.5vw, 2.6rem)}
+.lay-minimal .hero.hero-min p{margin:8px 0 14px}
+.lay-minimal .hero.hero-min .facts{margin-top:12px}
+.lay-minimal .hero::after{background:rgba(18,28,20,.62)}
+.lay-minimal .hero .art>svg,.lay-minimal .hero .art>.ph{animation:none}
+.lay-minimal main .block{padding-block:clamp(48px, 9vw, 104px)}
+.lay-minimal main .eyebrow{display:none}
+.lay-minimal .min-focus{text-align:center}
+.lay-minimal .min-focus > h2{font-size:clamp(1.9rem, 5vw, 2.8rem)}
+.lay-minimal .min-focus > p{margin-left:auto!important;margin-right:auto!important}
+.lay-minimal .min-focus .booking{text-align:left;max-width:980px;margin-left:auto;margin-right:auto;border:2px solid var(--honey);box-shadow:0 18px 48px rgba(0,0,0,.12)}
+.lay-minimal .gallery figure .ph,.lay-minimal .gallery figure .illus{transition:none;transform:none!important}
+.lay-minimal .rule,.lay-minimal .unit{box-shadow:none}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill, minmax(min(100%, 250px), 1fr));gap:16px;margin-top:20px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.tile .tpic{position:relative;aspect-ratio:16/10;background:var(--surface-2);overflow:hidden}
+.tile .tpic .illus{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tile .tin{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px;flex:1;align-items:flex-start}
+.tile h3{font-size:1.25rem}
+.tile p{margin:0;font-size:.95rem}
+.tile .tk{font-size:.8rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.tile .tl{margin:0;padding-left:18px;font-size:.94rem}
+.tile .tags{display:flex;flex-wrap:wrap;gap:6px}
+.lay-kartyas .rules{grid-template-columns:repeat(auto-fill, minmax(min(100%, 230px), 1fr))}
+.lay-kartyas .rule{border-radius:14px}
+.lay-kartyas .gallery{grid-template-columns:repeat(auto-fill, minmax(min(100%, 220px), 1fr))}
+.lay-kartyas .gallery figure,.lay-kartyas .gallery figure:first-child,.lay-kartyas .gallery figure:last-child{grid-row:auto;grid-column:auto;aspect-ratio:4/3}
+@media (max-width: 760px){
+  .story-row{grid-template-columns:minmax(0,1fr)}
+  .story-row.flip .story-pic{order:0}
+}
 </style>
 </head>
 <body>
@@ -730,11 +774,11 @@ html.embed .booking{margin-top:14px}
   Array.prototype.forEach.call(document.querySelectorAll("main .block:not([hidden])"), reveal);
   if(io) Array.prototype.forEach.call(document.querySelectorAll("#units .unit"), reveal);
 
-  var GAL = p.id === "bukki-kucko"
-    ? [["kulso","A porta","img/kucko-hero.jpg"],["kert","Esti dézsa az erdei háznál","img/kucko-dezsa.jpg"],["belso","Patak-apartman, nappali","img/kucko-nappali.jpg"],["halo","Tornácos szoba","img/kucko-haloszoba.jpg"],["kulso","Kilátás","img/kucko-kilatas.jpg"],["belso","Konyha","img/kucko-konyha.jpg"]]
-    : [["kulso","A ház","img/" + p.id + ".jpg"],["kert","Esti dézsa",null],["belso","Nappali",null],["halo","Hálószoba",null],["kulso","Kilátás",null]];
-  $("#gallery").classList.toggle("six", GAL.length === 6);
-  $("#gallery").innerHTML = GAL.map(function(g){ return "<figure>" + (g[2] ? S.photo(g[2], p.name + ": " + g[1].toLowerCase(), p, g[0]) : S.illus(p, g[0])) + "<figcaption>" + g[1] + "</figcaption></figure>"; }).join("");
+  /* v14: a galéria a szállás saját képeiből áll (fő kép + 3 új kép; a kuckónál a megszokott 6 kucko-kép), magyar alt-szöveggel */
+  var GAL = S.photoSet(p.id).filter(function(g){ return !(p.id === "bukki-kucko" && g.src === "img/bukki-kucko.jpg"); });
+  function galAlt(g){ return p.name + ": " + g.alt.charAt(0).toLowerCase() + g.alt.slice(1); }
+  $("#gallery").classList.toggle("six", GAL.length === 6); $("#gallery").classList.toggle("four", GAL.length === 4);
+  $("#gallery").innerHTML = GAL.map(function(g){ return "<figure>" + S.photo(g.src, galAlt(g), p, g.kind) + "<figcaption>" + esc(g.cap) + "</figcaption></figure>"; }).join("");
 
   /* ---------- ellátás és szolgáltatások (képekkel, a beállításból) ---------- */
   var PICS = C.pics || {meals:{}, amen:{}};
@@ -827,6 +871,58 @@ html.embed .booking{margin-top:14px}
   $("#foot-ntak").textContent = "NTAK-regisztrációs szám: " + site.ntak;
   $("#foot-tel").textContent = "+36 00 000 0000"; $("#foot-mail").textContent = email;
   $("#host-settings").href = "beallitasok.html?szallas=" + encodeURIComponent(p.id);
+
+  /* ---------- v14: sablonok, amelyek a szerkezetet is átrendezik (Történet, Minimál, Kártyás) ---------- */
+  (function(){
+    var lay = LOOK.layout; if(embed) return;
+    var main = $("main"), hero = $(".hero"), book = $("#foglalas");
+    function firstLow(t){ return t.charAt(0).toLowerCase() + t.slice(1); }
+    if(lay === "tortenet"){
+      var amenTxt = p.amen.filter(function(k){ return S.AMEN[k] && !isBabyKey(k); }).map(function(k){ return S.AMEN[k].toLowerCase(); });
+      var mealTxt = p.meals.map(function(k){ return S.MEALS[k].toLowerCase(); }).join(", ");
+      var texts = [["Üdv nálunk", site.lead]].concat(site.about.map(function(t, i){ return [["A házról", "Ahogy nálunk telik", "Jó tudni"][i] || "Rólunk", t]; }))
+        .concat([["Kényelem", "Amit a házban találtok: " + amenTxt.slice(0, 8).join(", ") + "."], ["Asztalnál", "Ellátás: " + mealTxt + "."],
+          ["A környék", p.village + ", " + p.region + (p.area.length ? ". " + p.area.map(function(k){ return S.AREA[k]; }).join(", ") : "") + ". Érkezés " + C.checkIn + "-tól, távozás " + C.checkOut + "-ig."]]);
+      var seen = {}; texts = texts.filter(function(t){ if(!t[1] || seen[t[1]]) return false; seen[t[1]] = 1; return true; });
+      var pics = S.photoSet(p.id), n = Math.max(pics.length, Math.min(texts.length, 6));
+      var rows = [];
+      for(var i = 0; i < n; i++){
+        var g = pics[i % pics.length], t = texts[i % texts.length];
+        rows.push('<div class="story-row' + (i % 2 ? ' flip' : '') + '" data-story="' + i + '"><figure class="story-pic">' + S.photo(g.src, p.name + ": " + firstLow(g.alt), p, g.kind) + '</figure>' +
+          '<div class="story-txt"><span class="eyebrow">' + esc(g.cap) + '</span><h2>' + esc(t[0]) + '</h2><p>' + esc(t[1]) + '</p></div></div>');
+      }
+      var st = document.createElement("section"); st.className = "block wrap story"; st.id = "tortenet"; st.setAttribute("aria-label", "A szállás története képekben");
+      st.innerHTML = rows.join(""); hero.parentNode.insertBefore(st, hero.nextSibling);
+      $("#galeria").hidden = true;
+      main.appendChild(book); book.classList.add("story-book");
+      var fab = document.createElement("a"); fab.className = "fab-book btn"; fab.id = "fab-book"; fab.href = "#foglalas"; fab.textContent = "Foglalás";
+      document.body.appendChild(fab);
+      try { new IntersectionObserver(function(es){ es.forEach(function(en){ fab.classList.toggle("off", en.isIntersecting); }); }, {threshold:0.05}).observe(book); } catch(e){}
+    } else if(lay === "minimal"){
+      hero.classList.add("hero-min");
+      hero.parentNode.insertBefore(book, hero.nextSibling); book.classList.add("min-focus");
+    } else if(lay === "kartyas"){
+      var tiles = [];
+      function tile(kind, title, body, img){ return '<article class="tile tile-' + kind + '" data-tile="' + kind + '">' + (img ? '<div class="tpic">' + S.photo(img.src, p.name + ": " + firstLow(img.alt), p, img.kind) + '</div>' : '') +
+        '<div class="tin"><h3>' + esc(title) + '</h3>' + body + '</div></article>'; }
+      var ps = S.photoSet(p.id), byKind = function(k, d){ for(var i = 0; i < ps.length; i++) if(ps[i].kind === k) return ps[i]; return ps[d % ps.length]; };
+      if(p.multi) p.units.forEach(function(u, i){ tiles.push(tile("egyseg", u.name, '<p class="tk">' + esc(u.kind) + '</p><p>' + capTxt(u) + ', ' + roomTxt(u) + '</p><p><b>' + ft(u.basePrice) + '</b>-tól / éj</p><a class="btn small line" href="#egysegek">Részletek</a>', u.img ? {src:u.img, alt:u.name, kind:u.illus || "kulso"} : null)); });
+      else {
+        tiles.push(tile("haz", "A ház", '<p>Legfeljebb ' + p.maxGuests + ' fő, ' + p.rooms + ' hálószoba, ' + p.baths + ' fürdő.</p><p><b>' + ft(p.basePrice) + '</b> / éj</p>', ps[0]));
+        site.rooms.forEach(function(r, i){ tiles.push(tile("szoba", r.name, '<p>' + esc(r.beds) + '</p><p class="muted">' + esc(r.desc) + '</p>', i === 0 ? byKind("halo", 2) : null)); });
+      }
+      tiles.push(tile("felszereltseg", "Felszereltség", '<ul class="tl">' + p.amen.filter(function(k){ return S.AMEN[k] && !isBabyKey(k); }).map(function(k){ return '<li>' + esc(S.AMEN[k]) + '</li>'; }).join("") + '</ul>', byKind("belso", 1)));
+      var exIds = []; p.units.forEach(function(u){ u.extras.forEach(function(id){ if(exIds.indexOf(id) < 0 && p.EX[id]) exIds.push(id); }); });
+      tiles.push(tile("extrak", "Extrák", exIds.length ? '<ul class="tl">' + exIds.map(function(id){ var e = p.EX[id]; return '<li>' + esc(e.name) + ' <span class="muted">' + (e.price ? ft(e.price) + ' / ' + esc(S.UNIT_TXT[e.unit]) : 'ingyenes') + '</span></li>'; }).join("") + '</ul>' : '<p class="muted">Nincs kérhető extra.</p>'));
+      tiles.push(tile("ellatas", "Ellátás", '<ul class="tl">' + p.meals.map(function(k){ return '<li>' + esc(S.MEALS[k]) + ' <span class="muted">' + esc(S.mealPriceTxt(p, k)) + '</span></li>'; }).join("") + '</ul>'));
+      tiles.push(tile("kornyek", "Környék", '<p>' + esc(p.village + ", " + p.region) + '</p>' + (p.area.length ? '<div class="tags">' + p.area.map(function(k){ return '<span class="tag">' + esc(S.AREA[k]) + '</span>'; }).join("") + '</div>' : '') + '<a class="btn small line" href="#terkep">Térkép</a>', byKind("kert", 3)));
+      tiles.push(tile("szabalyok", "Szabályok", '<ul class="tl"><li>Érkezés ' + C.checkIn + '-tól, távozás ' + C.checkOut + '-ig</li><li>Minimum ' + p.minNights + ' éj, hétvégén ' + p.minWeekend + '</li><li>' + (dogUnits().length ? 'Kisállat jöhet' : 'Kisállat nem jöhet') + '</li><li>' + (C.cancel.free ? 'Díjmentes lemondás ' + C.cancel.days + ' napig' : 'Díjmentes lemondás nincs') + '</li></ul><a class="btn small line" href="#hazirend">Teljes házirend</a>'));
+      var sec = document.createElement("section"); sec.className = "block wrap"; sec.id = "kartyak"; sec.setAttribute("aria-labelledby", "kartyak-t");
+      sec.innerHTML = '<span class="eyebrow">Áttekintés</span><h2 id="kartyak-t" style="margin-top:6px">Minden egy helyen</h2><div class="tiles" id="tiles">' + tiles.join("") + '</div>';
+      var ro = $("#rolunk"); ro.parentNode.insertBefore(sec, ro.nextSibling);
+      $("#szobak").hidden = true;
+    }
+  })();
   if(C.look.welcome){ $("#welcome").hidden = false; $("#welcome").textContent = C.look.welcome; }
 
   if(fromPortal && !embed){ $("#portal").hidden = false; }

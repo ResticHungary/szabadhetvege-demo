@@ -138,6 +138,10 @@ legend{font-size:.82rem;font-weight:700;padding:0;margin-bottom:4px}
 .lays{display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 160px), 1fr));gap:8px;margin-top:6px}
 .lays label{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;gap:8px;align-items:flex-start;cursor:pointer;background:var(--paper)}
 .lays input{margin-top:3px}
+.lays .lay-in{display:flex;flex-direction:column;gap:2px;min-width:0}
+.lays .lay-prev svg{display:block;width:100%;max-width:150px;height:auto;margin-bottom:4px}
+.lays label:has(input:checked){border-color:var(--honey);box-shadow:0 0 0 2px var(--honey)}
+.lp-bg{fill:var(--surface-2)} .lp-img{fill:#8DA37E} .lp-txt{fill:var(--line)} .lp-acc{fill:var(--honey)} .lp-card{fill:var(--paper);stroke:var(--line);stroke-width:1} .lp-book{fill:var(--paper);stroke:var(--honey);stroke-width:2}
 .errs{background:var(--busy-bg);border:1px solid var(--busy);border-radius:10px;padding:10px 14px;margin:0 0 14px;font-size:.92rem}
 .errs ul{margin:4px 0 0;padding-left:18px}
 .errs button{font:inherit;background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;text-align:left}
@@ -404,7 +408,7 @@ footer .wrap{padding-block:16px 26px}
   /* képválasztó: a meglévő képek közül, vagy saját feltöltés (a böngészőben lekicsinyítve, data-URL-ként a beállításban) */
   function picker(path, title, id){
     var v = getAt(path) || "", up = /^data:/.test(v), fidp = fid(path);
-    return '<div class="pic" data-pic="' + path + '"><div class="thumb">' + (v ? '<img src="' + esc(v) + '" alt="' + esc(title) + ': kiválasztott kép">' : 'Nincs kép') + '</div><div class="pin"><b>' + esc(title) + '</b>' +
+    return '<div class="pic" data-pic="' + path + '"><div class="thumb">' + (v ? '<img src="' + esc(v) + '" alt="' + esc(title) + ': ' + esc(S.imgAlt(v, "kiválasztott kép").replace(/^./, function(c){ return c.toLowerCase(); })) + '">' : 'Nincs kép') + '</div><div class="pin"><b>' + esc(title) + '</b>' +
       '<label class="sr" for="' + fidp + '">' + esc(title) + ': kép a meglévők közül</label><select id="' + fidp + '" data-k="' + path + '" data-t="str"><option value="">Nincs kép</option>' +
       (up ? '<option value="' + esc(v) + '" selected>Saját feltöltés</option>' : '') +
       S.IMAGES.map(function(src){ return '<option value="' + src + '"' + (src === v ? " selected" : "") + '>' + src.replace(/^img\//, "") + '</option>'; }).join("") + '</select>' +
@@ -469,6 +473,22 @@ footer .wrap{padding-block:16px 26px}
   }
   /* v13: fejléc (egy kép / vetítés / videó), a vetítés sorrendje, a videó helye, sablon; Pro / felár jelöléssel */
   function radio(path, value, label, extra){ var id = fid(path) + "-" + value; return '<label class="chk" for="' + id + '"><input type="radio" name="' + fid(path) + '" id="' + id + '" data-k="' + path + '" data-t="str" value="' + value + '"' + (String(getAt(path)) === value ? " checked" : "") + '>' + label + (extra || "") + '</label>'; }
+  /* v14: hat sablon, mindegyikhez kis vázlat-előnézet (SVG-vel rajzolva, nem kép) */
+  var LAY_OPTS = [["klasszikus", "Klasszikus", "fejléc, bemutatkozás, majd a galéria"], ["nagy", "Nagy fejléc", "majdnem teljes képernyős fejléc"], ["galeria", "Galéria először", "a képek közvetlenül a fejléc alatt"],
+    ["tortenet", "Történet", "nagy képek és szövegek váltakozva, a foglalás alul, lebegő Foglalás gombbal"], ["minimal", "Minimál", "kis fejléc, sok levegő, a foglalás középen, hangsúlyosan"], ["kartyas", "Kártyás", "szobák, felszereltség, extrák, környék és szabályok kártyákon, rácsban"]];
+  function layPreview(k){
+    var H = '<rect x="0" y="0" width="120" height="80" rx="6" class="lp-bg"/>', img = 'class="lp-img"', txt = 'class="lp-txt"', acc = 'class="lp-acc"', r = function(x, y, w, h, c){ return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="2" ' + c + '/>'; };
+    var b = {
+      klasszikus: r(6,6,108,22,img) + r(10,12,40,4,txt) + r(6,33,60,3,txt) + r(6,39,54,3,txt) + r(72,33,42,12,txt) + r(6,52,52,22,img) + r(62,52,25,10,img) + r(89,52,25,10,img) + r(62,64,25,10,img) + r(89,64,25,10,img),
+      nagy: r(6,6,108,48,img) + r(10,38,50,6,txt) + r(10,47,22,4,acc) + r(6,60,60,3,txt) + r(6,66,50,3,txt) + r(72,60,42,14,txt),
+      galeria: r(6,6,108,20,img) + r(6,30,52,26,img) + r(62,30,25,12,img) + r(89,30,25,12,img) + r(62,44,25,12,img) + r(89,44,25,12,img) + r(6,62,60,3,txt) + r(6,68,50,3,txt),
+      tortenet: r(6,6,108,14,img) + r(6,24,56,20,img) + r(68,28,40,3,txt) + r(68,34,34,3,txt) + r(58,48,56,20,img) + r(6,52,40,3,txt) + r(6,58,34,3,txt) + r(6,72,108,4,txt) + '<rect x="92" y="60" width="22" height="9" rx="4.5" ' + acc + '/>',
+      minimal: r(30,8,60,10,img) + r(42,22,36,3,txt) + r(26,32,68,30,'class="lp-book"') + r(34,40,52,3,txt) + r(34,46,40,3,txt) + r(48,54,24,4,acc) + r(46,70,28,3,txt),
+      kartyas: r(6,6,108,14,img) + r(6,25,34,24,'class="lp-card"') + r(43,25,34,24,'class="lp-card"') + r(80,25,34,24,'class="lp-card"') + r(6,52,34,24,'class="lp-card"') + r(43,52,34,24,'class="lp-card"') + r(80,52,34,24,'class="lp-card"') +
+        r(9,28,28,9,img) + r(46,28,28,9,img) + r(83,28,28,9,img) + r(9,41,20,3,txt) + r(46,41,20,3,txt) + r(83,41,20,3,txt) + r(9,56,24,3,txt) + r(46,56,24,3,txt) + r(83,56,24,3,txt)
+    }[k] || "";
+    return '<svg viewBox="0 0 120 80" width="120" height="80" focusable="false" data-lay-prev="' + k + '">' + H + b + '</svg>';
+  }
   function badge(kind){ return kind === "pro" ? ' <span class="badge pro" title="A Pro csomag része">Pro</span>' : ' <span class="badge felar" title="Felár ellenében">Felár</span>'; }
   function videoSlotHtml(){
     var v = String(D.look.video || "").trim(), ok = S.videoOk(v);
@@ -482,15 +502,16 @@ footer .wrap{padding-block:16px 26px}
       '<fieldset><legend>Fejléc típusa</legend><div class="chks" id="look-header">' + radio("look.header", "kep", "Egy kép") + radio("look.header", "vetites", "Képvetítés", badge("pro")) + radio("look.header", "video", "Videó", badge("felar")) + '</div></fieldset>' +
       '<fieldset><legend>A vetítés képei, sorrendben' + badge("pro") + '</legend><p class="hint" style="margin:0">Kb. 5 másodpercenként lapoz (aki a rendszerében a mozgáscsökkentést kérte, annak nem automatikusan). A nyilakkal állíthatod a sorrendet; az első kép a videó állóképe is.</p>' +
       '<ol class="slist" id="slide-list">' + sl.map(function(src, i){ var nm = /^data:/.test(src) ? "saját feltöltés" : src.replace(/^img\//, "");
-        return '<li data-slide="' + esc(/^data:/.test(src) ? "data" : src) + '"><img src="' + esc(src) + '" alt="" loading="lazy"><span class="nm">' + (i + 1) + '. ' + esc(nm) + '</span>' +
+        return '<li data-slide="' + esc(/^data:/.test(src) ? "data" : src) + '"><img src="' + esc(src) + '" alt="' + esc(S.imgAlt(src, "Saját feltöltött kép")) + '" loading="lazy"><span class="nm">' + (i + 1) + '. ' + esc(nm) + '</span>' +
           '<button type="button" class="btn line small" data-act="sl-up" data-i="' + i + '" aria-label="Feljebb: ' + esc(nm) + '"' + (i ? '' : ' disabled') + '>↑</button>' +
           '<button type="button" class="btn line small" data-act="sl-down" data-i="' + i + '" aria-label="Lejjebb: ' + esc(nm) + '"' + (i < sl.length - 1 ? '' : ' disabled') + '>↓</button></li>'; }).join("") + '</ol></fieldset>' +
       '<fieldset><legend>Videó' + badge("felar") + '</legend><div class="grid">' + inp("look.video", "Videó fájlneve (.mp4 vagy .webm)", "text", {wide:true, hint:"Csak a fájl neve, például " + esc(propId) + ".mp4 (helye: img/videok/)."}) + '</div>' +
       '<p class="vwarn" role="note">Demó: itt csak a fájlnevet adod meg. Éles rendszerben ezen a helyen töltöd fel a videót.</p>' +
       '<div class="vidslot" id="video-slot" data-video-slot>' + videoSlotHtml() + '</div></fieldset>' +
       '<fieldset><legend>Sablon' + badge("pro") + '</legend><div class="lays" id="look-layout">' +
-        [["klasszikus", "Klasszikus", "fejléc, bemutatkozás, majd a galéria"], ["nagy", "Nagy fejléc", "majdnem teljes képernyős fejléc"], ["galeria", "Galéria először", "a képek közvetlenül a fejléc alatt"]].map(function(o){
-          var id = fid("look.layout") + "-" + o[0]; return '<label for="' + id + '"><input type="radio" name="' + fid("look.layout") + '" id="' + id + '" data-k="look.layout" data-t="str" value="' + o[0] + '"' + (L.layout === o[0] ? " checked" : "") + '><span><b>' + o[1] + '</b><br><span class="hint">' + o[2] + '</span></span></label>'; }).join("") +
+        LAY_OPTS.map(function(o){
+          var id = fid("look.layout") + "-" + o[0]; return '<label for="' + id + '" data-lay="' + o[0] + '"><input type="radio" name="' + fid("look.layout") + '" id="' + id + '" data-k="look.layout" data-t="str" value="' + o[0] + '"' + (L.layout === o[0] ? " checked" : "") + '>' +
+            '<span class="lay-in"><span class="lay-prev" aria-hidden="true">' + layPreview(o[0]) + '</span><b>' + o[1] + '</b><span class="hint">' + o[2] + '</span></span></label>'; }).join("") +
       '</div></fieldset>';
   }
   function pMegjelenes(){

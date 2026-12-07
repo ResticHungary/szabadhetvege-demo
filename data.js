@@ -193,7 +193,7 @@
       area: ["erdei"], langs: ["hu", "en"], paym: ["keszpenz", "szep"],
       cancel: { free: true, days: 7, fee: "eloleg", feePct: 50 },
       pay: { depositDays: 3, second: { mode: "nincs", pct: 0, days: 2 } },
-      pics: { meals: { reggeliar: "img/kucko-konyha.jpg" }, amen: { dezsa: "img/kucko-dezsa.jpg" } }
+      pics: { meals: { reggeliar: "img/somfa-lak-4-terasz.jpg" }, amen: { dezsa: "img/somfa-lak.jpg" } }
     },
     {
       id: "patakparti-pajta", name: "Patakparti Pajta", village: "Mónosbél", region: "Bükk", hue: [168, 30],
@@ -208,7 +208,7 @@
       area: ["vizparti", "erdei", "csaladbarat"], langs: ["hu", "en", "sk"], paym: ["keszpenz", "kartya", "szep"],
       cancel: { free: true, days: 30, fee: "pct", feePct: 50 },
       pay: { depositDays: 5, second: { mode: "pct", pct: 40, days: 14 } },
-      pics: { meals: { felpanzio: "img/patakparti-pajta.jpg" }, amen: { medence: "img/bazaltkert.jpg" } }
+      pics: { meals: { felpanzio: "img/patakparti-pajta-2-belso.jpg" }, amen: { medence: "img/patakparti-pajta.jpg" } }
     },
     {
       id: "preshaz-a-hegyen", name: "Présház a Hegyen", village: "Köveskál", region: "Balaton-felvidék", hue: [340, 26],
@@ -222,7 +222,7 @@
       area: ["kilatas"], langs: ["hu", "de"], paym: ["keszpenz", "kartya"],
       cancel: { free: false, days: 0, fee: "eloleg", feePct: 50 },
       pay: { depositDays: 0, second: { mode: "teljes", pct: 0, days: 2 } },
-      pics: { meals: { allinclusivear: "img/preshaz-a-hegyen.jpg" }, amen: { jakuzzi: "img/kucko-nappali.jpg" } }
+      pics: { meals: { allinclusivear: "img/preshaz-a-hegyen-2-borospince.jpg" }, amen: { jakuzzi: "img/preshaz-a-hegyen-3-nappali.jpg" } }
     },
     {
       id: "bazaltkert", name: "Bazaltkert Vendégház", village: "Kapolcs", region: "Balaton-felvidék", hue: [95, 26],
@@ -236,7 +236,7 @@
       area: ["csaladbarat"], langs: ["hu", "en", "de"], paym: ["keszpenz", "szep"],
       cancel: { free: true, days: 14, fee: "eloleg", feePct: 50 },
       pay: { depositDays: 0, second: { mode: "nincs", pct: 0, days: 2 } },
-      pics: { amen: { medence: "img/bazaltkert.jpg" } }
+      pics: { amen: { medence: "img/bazaltkert-2-medence.jpg" } }
     },
     {
       id: "orsegi-porta", name: "Őrségi Porta", village: "Szalafő", region: "Őrség", hue: [36, 34],
@@ -251,7 +251,7 @@
       area: ["erdei", "csaladbarat"], langs: ["hu", "de", "hr"], paym: ["keszpenz", "szep"],
       cancel: { free: true, days: 14, fee: "eloleg", feePct: 50 },
       pay: { depositDays: 3, second: { mode: "teljes", pct: 0, days: 7 } },
-      pics: { meals: { felpanzio: "img/orsegi-porta.jpg" }, amen: { kandallo: "img/kucko-nappali.jpg" } }
+      pics: { meals: { felpanzio: "img/orsegi-porta-3-tornac.jpg" }, amen: { kandallo: "img/orsegi-porta-2-szoba.jpg" } }
     },
     {
       id: "tokaji-kuria", name: "Szőlőhegyi Kúria", village: "Erdőbénye", region: "Zemplén", hue: [12, 30],
@@ -266,7 +266,7 @@
       area: ["kilatas", "csaladbarat"], langs: ["hu", "en", "de", "pl"], paym: ["keszpenz", "kartya", "szep"],
       cancel: { free: true, days: 21, fee: "pct", feePct: 70 },
       pay: { depositDays: 3, second: { mode: "teljes", pct: 0, days: 14 } },
-      pics: { meals: { allinclusive: "img/tokaji-kuria.jpg", felpanzioar: "img/kucko-konyha.jpg" }, amen: { medence: "img/bazaltkert.jpg", jakuzzi: "img/kucko-nappali.jpg" } }
+      pics: { meals: { allinclusive: "img/tokaji-kuria-2-etterem.jpg", felpanzioar: "img/tokaji-kuria-2-etterem.jpg" }, amen: { medence: "img/tokaji-kuria.jpg", jakuzzi: "img/tokaji-kuria-3-lakosztaly.jpg" } }
     },
     {
       id: "matrai-menedek", name: "Mátrai Menedék", village: "Mátraszentimre", region: "Mátra", hue: [205, 26],
@@ -279,7 +279,7 @@
       area: ["erdei", "kilatas"], langs: ["hu", "en"], paym: ["keszpenz", "kartya", "szep"],
       cancel: { free: true, days: 3, fee: "pct", feePct: 100 },
       pay: { depositDays: 0, second: { mode: "nincs", pct: 0, days: 2 } },
-      pics: { amen: { kandallo: "img/matrai-menedek.jpg" } }
+      pics: { amen: { kandallo: "img/matrai-menedek-2-nappali.jpg" } }
     }
   ];
   function getProp(id) { for (var i = 0; i < PROPS.length; i++) if (PROPS[i].id === id) return PROPS[i]; return null; }
@@ -370,19 +370,43 @@
   function imgOk(v) { return typeof v === "string" && (IMG_RE.test(v) || (v.length <= MAX_DATA && DATA_RE.test(v))); }
   /* v13: a szállásadói megjelenés: fejléc-típus, elrendezés-sablon, előre adott kiemelő színek, videó-fájlnév (demóban csak név, img/videok/ alatt) */
   var HEADER_TYPES = { kep: "Egy kép", vetites: "Képvetítés", video: "Videó" };
-  var LAYOUTS = { klasszikus: "Klasszikus", nagy: "Nagy fejléc", galeria: "Galéria először" };
+  /* v14: hat sablon; a régi három kulcs változatlan, így a régi mentés érvényes marad */
+  var LAYOUTS = { klasszikus: "Klasszikus", nagy: "Nagy fejléc", galeria: "Galéria először", tortenet: "Történet", minimal: "Minimál", kartyas: "Kártyás" };
   var ACCENTS = [["#B5711A", "Méz"], ["#2E6B4F", "Fenyő"], ["#8E2F45", "Bordó"], ["#1F5F99", "Tókék"], ["#6A4C93", "Levendula"]];
   var VIDEO_RE = /^[a-z0-9][a-z0-9._-]{0,80}\.(mp4|webm)$/i;
   function videoOk(v) { return typeof v === "string" && VIDEO_RE.test(v); }
   function videoSrc(name) { return videoOk(name) ? "img/videok/" + name : ""; }
-  /* a szálláshoz tartozó meglévő képek (borító, egységképek, étkezés- és szolgáltatásképek); a kuckónak saját, teljes sorozata van */
-  var KUCKO_GALLERY = ["img/kucko-hero.jpg", "img/kucko-dezsa.jpg", "img/kucko-nappali.jpg", "img/kucko-haloszoba.jpg", "img/kucko-kilatas.jpg", "img/kucko-konyha.jpg", "img/bukki-kucko.jpg"];
+  /* v14: a szállások saját képei (fő kép + 3 belső/környék kép), képaláírással és magyar alt-szöveggel; a kuckónak saját, 7 képes sorozata van.
+     Minden kép: [útvonal, fajta (a betöltés előtti rajz), rövid felirat, alt-szöveg] */
+  var PHOTO_SETS = {
+    "bukki-kucko": [["kucko-hero", "kulso", "A porta", "A Bükki Kuckó portája az erdő szélén"], ["kucko-dezsa", "kert", "Esti dézsa az erdei háznál", "Fatüzelésű dézsa az erdei kis háznál, esti fényben"],
+      ["kucko-nappali", "belso", "Patak-apartman, nappali", "A patak-apartman nappalija"], ["kucko-haloszoba", "halo", "Tornácos szoba", "A tornácos szoba ágya"],
+      ["kucko-kilatas", "kulso", "Kilátás", "Kilátás a portáról a bükki erdőkre"], ["kucko-konyha", "belso", "Konyha", "A porta konyhája"], ["bukki-kucko", "kulso", "A ház", "A Bükki Kuckó háza és kertje"]],
+    "somfa-lak": [["somfa-lak", "kulso", "A faház és a dézsa", "A sötét faház esti fényben, előtte a fatüzelésű dézsa, havas erdőszélen"], ["somfa-lak-2-nappali", "belso", "Nappali", "Nappali kandallóval és nagy üvegfallal az erdőre"],
+      ["somfa-lak-3-haloszoba", "halo", "Hálószoba", "Hálószoba franciaággyal a gerendás tetőtérben"], ["somfa-lak-4-terasz", "kert", "Terasz", "Fedett terasz pihenőszékkel, kilátással a téli erdőre"]],
+    "patakparti-pajta": [["patakparti-pajta", "kulso", "A pajta és a medence", "Az átalakított pajta a patak partján, kerti asztallal és kültéri medencével"], ["patakparti-pajta-2-belso", "belso", "Közös tér", "A pajta közös tere gerendás tetővel és hosszú étkezőasztallal"],
+      ["patakparti-pajta-3-haloszoba", "halo", "Hálószoba", "Hálószoba franciaággyal, kertre néző ablakkal"], ["patakparti-pajta-4-patak", "kert", "A patak", "A patak a pajta mellett, háttérben a ház"]],
+    "preshaz-a-hegyen": [["preshaz-a-hegyen", "kulso", "A présház", "A fehérre meszelt présház a szőlőhegyen, kilátással a dombokra"], ["preshaz-a-hegyen-2-borospince", "belso", "Borospince", "Boltíves borospince hordókkal"],
+      ["preshaz-a-hegyen-3-nappali", "belso", "Nappali", "Nappali kanapéval a présház boltívei alatt"], ["preshaz-a-hegyen-4-kilatas", "kulso", "Kilátás", "Kilátás a szőlősorokra és a Káli-medencére"]],
+    "bazaltkert": [["bazaltkert", "kulso", "A ház és a kert", "A bazaltkőből rakott ház a kertben, napozóágyakkal és medencével"], ["bazaltkert-2-medence", "kert", "Medence", "Sós vizes medence napozóágyakkal és levendulával"],
+      ["bazaltkert-3-konyha", "belso", "Konyha", "Konyha kőfallal, a kertre néző ablakkal"], ["bazaltkert-4-haloszoba", "halo", "Hálószoba", "Tetőtéri hálószoba kőfallal és gerendákkal"]],
+    "orsegi-porta": [["orsegi-porta", "kulso", "A porta", "Az őrségi porta zsúpfedeles háza a réten, öreg fák alatt"], ["orsegi-porta-2-szoba", "halo", "Szoba", "Szoba faragott ággyal és fehérre meszelt falakkal"],
+      ["orsegi-porta-3-tornac", "kulso", "Tornác", "Virágos tornác faoszlopokkal és asztallal"], ["orsegi-porta-4-kert", "kert", "Kert", "A porta kertje gyümölcsfákkal és fakerítéssel"]],
+    "tokaji-kuria": [["tokaji-kuria", "kulso", "A kúria", "A sárga kúria medencével, a szőlőhegy alatt"], ["tokaji-kuria-2-etterem", "belso", "Étterem", "A kúria étterme megterített asztallal"],
+      ["tokaji-kuria-3-lakosztaly", "halo", "Lakosztály", "Lakosztály franciaággyal és csillárral"], ["tokaji-kuria-4-szolo", "kert", "A szőlő", "A dűlők szőlősorai naplementében, háttérben a kúria"]],
+    "matrai-menedek": [["matrai-menedek", "kulso", "A faház", "A hegyi faház a havas fenyvesben, esti fényekkel"], ["matrai-menedek-2-nappali", "belso", "Nappali", "Nappali kőkandallóval"],
+      ["matrai-menedek-3-szauna", "belso", "Szauna", "Faburkolatos szauna, ablakkal a havas erdőre"], ["matrai-menedek-4-kilatas", "kert", "Kilátás", "Fedett terasz kilátással a Mátra gerincére"]]
+  };
+  var IMG_INFO = { "img/hero-portal.jpg": { kind: "kulso", cap: "Vidéki vendégházak", alt: "Vidéki vendégházak a dombok és erdők között", prop: "" } };
+  Object.keys(PHOTO_SETS).forEach(function (id) { PHOTO_SETS[id].forEach(function (x) { IMG_INFO["img/" + x[0] + ".jpg"] = { kind: x[1], cap: x[2], alt: x[3], prop: id }; }); });
+  /* egy kép magyar alt-szövege (ismeretlen vagy feltöltött képnél a megadott tartalék) */
+  function imgAlt(src, fallback) { var i = IMG_INFO[src]; return i ? i.alt : (fallback || "A szállás képe"); }
+  function photoSet(id) { return (PHOTO_SETS[id] || [[id, "kulso", "A ház", "A szállás borítóképe"]]).map(function (x) { return { src: "img/" + x[0] + ".jpg", kind: x[1], cap: x[2], alt: x[3] }; }); }
+  var KUCKO_GALLERY = photoSet("bukki-kucko").map(function (x) { return x.src; });
+  /* a vetítés alapsora: a szállás saját képei (fő kép + 3 új); más szállás képe nem kerül bele */
   function defGallery(d) {
     if (d.id === "bukki-kucko") return KUCKO_GALLERY.slice();
-    var a = ["img/" + d.id + ".jpg"], pics = d.pics || {};
-    (d.units || []).forEach(function (u) { [u.img, u.img2].forEach(function (x) { if (x) a.push(x); }); });
-    [pics.meals, pics.amen].forEach(function (m) { if (m) Object.keys(m).forEach(function (k) { a.push(m[k]); }); });
-    return uniq(a.filter(function (x) { return IMG_RE.test(x); }));
+    return uniq(photoSet(d.id).map(function (x) { return x.src; }).filter(function (x) { return IMG_RE.test(x); }));
   }
   function picMap(v, keys) { var o = {}; if (v && typeof v === "object" && !Array.isArray(v)) Object.keys(v).forEach(function (k) { if (keys.hasOwnProperty(k) && imgOk(v[k])) o[k] = v[k]; }); return o; }
   /* régi kulcsok: a "szauna" a finn szauna lett */
@@ -1324,7 +1348,8 @@
   function slidesHtml(srcs, alt, eager) {
     var n = srcs.length;
     return srcs.map(function (s, i) {
-      return '<figure class="sw-s' + (i ? '' : ' on') + '" data-sw-i="' + i + '"' + (i ? ' aria-hidden="true"' : '') + '><img src="' + esc(s) + '" alt="' + esc(alt + (n > 1 ? " (" + (i + 1) + ". kép / " + n + ")" : "")) + '" ' +
+      var a = IMG_INFO[s] ? alt + ": " + IMG_INFO[s].alt.charAt(0).toLowerCase() + IMG_INFO[s].alt.slice(1) : alt;
+      return '<figure class="sw-s' + (i ? '' : ' on') + '" data-sw-i="' + i + '"' + (i ? ' aria-hidden="true"' : '') + '><img src="' + esc(s) + '" alt="' + esc(a + (n > 1 ? " (" + (i + 1) + ". kép / " + n + ")" : "")) + '" ' +
         (i === 0 && eager ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"') + ' decoding="async"></figure>';
     }).join("");
   }
@@ -1370,8 +1395,7 @@
   }
 
   /* a meglévő képek (a szállásadó ezekből választhat, vagy feltölthet sajátot) */
-  var IMAGES = ["bazaltkert", "bukki-kucko", "hero-portal", "kucko-dezsa", "kucko-haloszoba", "kucko-hero", "kucko-kilatas", "kucko-konyha", "kucko-nappali",
-    "matrai-menedek", "orsegi-porta", "patakparti-pajta", "preshaz-a-hegyen", "somfa-lak", "tokaji-kuria"].map(function (n) { return "img/" + n + ".jpg"; });
+  var IMAGES = ["img/hero-portal.jpg"].concat(Object.keys(IMG_INFO).filter(function (k) { return IMG_INFO[k].prop; })).sort();
   /* a díjmentes lemondás utolsó napja egy adott érkezéshez; null, ha nincs díjmentes lemondás */
   function cancelDeadline(p, from) { var c = p.cfg.cancel; if (!c.free || !isDate(from)) return null; return addDays(from, -c.days); }
 
@@ -1398,7 +1422,7 @@
     reviewList: reviewList, reviewStats: reviewStats, findReview: findReview, reviewEligibility: reviewEligibility, submitReview: submitReview, reviewOf: reviewOf,
     replyToReview: replyToReview, reportReview: reportReview, decideReport: decideReport, allReports: allReports, removedLine: removedLine, reviewToken: reviewToken,
     mealSummary: mealSummary, mealBadge: mealBadge, MEAL_SHORT: MEAL_SHORT, MEAL_INC_FILTERS: MEAL_INC_FILTERS,
-    HEADER_TYPES: HEADER_TYPES, LAYOUTS: LAYOUTS, ACCENTS: ACCENTS, videoOk: videoOk, videoSrc: videoSrc, defGallery: defGallery,
+    HEADER_TYPES: HEADER_TYPES, LAYOUTS: LAYOUTS, PHOTO_SETS: PHOTO_SETS, IMG_INFO: IMG_INFO, imgAlt: imgAlt, photoSet: photoSet, ACCENTS: ACCENTS, videoOk: videoOk, videoSrc: videoSrc, defGallery: defGallery,
     FEATURED: FEATURED, isFeatured: isFeatured, slidesHtml: slidesHtml, slideCtrls: slideCtrls, initSlides: initSlides,
     reviewUrl: reviewUrl, simToday: simToday, setSimToday: setSimToday, displayName: displayName, stayLabel: stayLabel, fullDate: fullDate, bookingByNo: bookingByNo
   };
