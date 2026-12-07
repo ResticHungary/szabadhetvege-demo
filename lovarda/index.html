@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Lovarda Kezelő Minta</title>
-  <meta name="description" content="Kipróbálható lovarda-kezelő demó: vezető, oktató, lovász és bértartó felület, istálló, pályák, tanítványok, statisztika.">
+  <meta name="description" content="Kipróbálható lovarda-kezelő demó: több lovarda, admin meghívóval, vezető, oktató, lovász, bértartó és tanulói felület, pálya-foglalás telítettséggel, istálló-térkép, vészjelzés.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -20,12 +20,14 @@
       </div>
       <button type="button" class="gomb gomb-szellem tema-gomb" data-act="tema" aria-label="Téma váltása">◐</button>
     </div>
+    <div class="keret fiok-sor" id="fiok"></div>
     <nav class="keret szerepek" role="tablist" aria-label="Szerepkör">
+      <button type="button" role="tab" data-act="szerep" data-szerep="admin">Admin</button>
       <button type="button" role="tab" data-act="szerep" data-szerep="vezeto">Vezető</button>
       <button type="button" role="tab" data-act="szerep" data-szerep="oktato">Oktató</button>
       <button type="button" role="tab" data-act="szerep" data-szerep="lovasz">Lovász</button>
       <button type="button" role="tab" data-act="szerep" data-szerep="berto">Bértartó</button>
-      <button type="button" role="tab" data-act="szerep" data-szerep="foglalo">Foglaló (előzetes)</button>
+      <button type="button" role="tab" data-act="szerep" data-szerep="foglalo">Tanuló</button>
     </nav>
   </header>
 
@@ -34,9 +36,23 @@
   </main>
 
   <footer class="keret lablec">
-    <p>Demó: belépés nélkül, az adatok csak ebben a böngészőben tárolódnak. Fizetős funkció nincs benne.</p>
-    <button type="button" class="gomb gomb-veszely" data-act="visszaallit">Minta adatok visszaállítása</button>
+    <p>Demó: belépés nélkül, az adatok csak ebben a böngészőben tárolódnak. Fizetős funkció nincs benne. Élesben az app ingyen letölthető; a lovarda adminja (az előfizető) hív meg mindenkit.</p>
+    <div class="sor">
+      <button type="button" class="gomb gomb-masod" data-act="meghivoelfogad">Meghívó elfogadása</button>
+      <button type="button" class="gomb gomb-veszely" data-act="visszaallit">Minta adatok visszaállítása</button>
+    </div>
   </footer>
+
+  <div id="vesz" class="vesz" role="alertdialog" aria-modal="true" aria-labelledby="vesz-cim" hidden>
+    <div class="vesz-doboz">
+      <div class="vesz-ikon" aria-hidden="true">🚨</div>
+      <h2 id="vesz-cim">VÉSZJELZÉS</h2>
+      <p id="vesz-szoveg" class="vesz-szoveg"></p>
+      <p id="vesz-kuldo" class="kicsi"></p>
+      <button type="button" class="gomb vesz-nyugta" data-act="vesznyugta">Nyugtázom</button>
+      <p class="kicsi">Élesben push-értesítés és SMS minden érintettnek; a telefon addig csörög, amíg nem nyugtázod.</p>
+    </div>
+  </div>
 
   <div id="toast" class="toast" role="status" hidden></div>
 
