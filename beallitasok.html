@@ -18,6 +18,14 @@ function cover(){if(d.getElementById("xfr-cover"))return;var c=d.createElement("
 if(d.body)cover();else d.addEventListener("DOMContentLoaded",cover)})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="i18n-szotar.js"></script>
+<script src="i18n-szotar-2.js"></script>
+<script src="i18n-forditasok.js"></script>
+<script src="i18n.js"></script>
+<link rel="alternate" hreflang="hu" href="beallitasok.html?lang=hu">
+<link rel="alternate" hreflang="en" href="beallitasok.html?lang=en">
+<link rel="alternate" hreflang="de" href="beallitasok.html?lang=de">
+<link rel="alternate" hreflang="x-default" href="beallitasok.html?lang=hu">
 <title>Foglaló beállításai</title>
 <meta name="description" content="Szállásadói felület: a saját foglaló testreszabása (egységek, árazás, szabályok, extrák, fizetés, megjelenés). Teszt-weboldal, kitalált adatokkal.">
 <link rel="stylesheet" href="fonts/betuk-a.css">
@@ -263,7 +271,7 @@ footer .wrap{padding-block:16px 26px}
 <header class="top">
   <div class="wrap">
     <div class="brand"><span class="mono" aria-hidden="true">B</span><span><b>Foglaló beállításai</b><small>Szállásadói felület, teszt. Minden adat kitalált.</small></span></div>
-    <nav class="toplinks" aria-label="Kapcsolódó oldalak"><a href="./" id="to-portal">Szabad Hétvége kereső</a><a href="szallas.html" id="to-site">A szállás oldala</a></nav>
+    <nav class="toplinks" aria-label="Kapcsolódó oldalak"><a href="./" id="to-portal">Szabad Hétvége kereső</a><a href="szallas.html" id="to-site">A szállás oldala</a></nav><span id="lang-slot"></span>
   </div>
 </header>
 
@@ -313,6 +321,7 @@ footer .wrap{padding-block:16px 26px}
 </dialog>
 
 <script src="data.js"></script>
+<script src="vendeguzenet.js"></script>
 <script>
 (function(){
   "use strict";
@@ -324,7 +333,7 @@ footer .wrap{padding-block:16px 26px}
   try { new URLSearchParams(location.search).forEach(function(v,k){ params[k] = v; }); } catch(e) {}
   try { new URLSearchParams(location.hash.replace(/^#/, "")).forEach(function(v,k){ if(!(k in params)) params[k] = v; }); } catch(e) {}
 
-  var TABS = [["egysegek","Egységek"],["arazas","Árazás"],["ellatas","Ellátás"],["szabalyok","Szabályok"],["extrak","Extrák"],["fizetes","Fizetés, lemondás"],["kornyek","Környék, nyelvek"],["kepek","Képek"],["megjelenes","Megjelenés"],["ertekelesek","Értékelések"],["weboldal","Saját weboldal"]];
+  var TABS = [["egysegek","Egységek"],["arazas","Árazás"],["ellatas","Ellátás"],["szabalyok","Szabályok"],["extrak","Extrák"],["fizetes","Fizetés, lemondás"],["kornyek","Környék, nyelvek"],["kepek","Képek"],["megjelenes","Megjelenés"],["ertekelesek","Értékelések"],["weboldal","Saját weboldal"],["forditas","Fordítás"],["uzenetek","Vendégüzenetek"]];
   var propId = S.getDef(params.szallas) ? params.szallas : "bukki-kucko";
   var tab = TABS.some(function(t){ return t[0] === params.ful; }) ? params.ful : "egysegek";
   var D = null, savedJSON = "", pending = null, triedSave = false, CAL = {unit:"", ym:S.TODAY.slice(0,7)};
@@ -338,7 +347,7 @@ footer .wrap{padding-block:16px 26px}
     CAL.unit = D.units[0].id;
     var url = "szallas.html?szallas=" + encodeURIComponent(id);
     $("#to-site").href = url;
-    try { history.replaceState(null, "", "?szallas=" + encodeURIComponent(id)); } catch(e) {}
+    try { history.replaceState(null, "", "?szallas=" + encodeURIComponent(id) + (params.lang && window.I18N && params.lang === window.I18N.lang ? "&lang=" + window.I18N.lang : "")); } catch(e) {}
     renderAll(); preview(true);
   }
   function isDirty(){ return JSON.stringify(D) !== savedJSON; }
@@ -689,7 +698,187 @@ footer .wrap{padding-block:16px 26px}
     renderAll(); var f = document.getElementById(focus); if(f){ if(f.tagName === "ARTICLE") f.setAttribute("tabindex", "-1"); f.focus(); }
     if(res.ok) preview(true);
   });
-  var PANES = {egysegek:pEgysegek, arazas:pArazas, ellatas:pEllatas, szabalyok:pSzabalyok, extrak:pExtrak, fizetes:pFizetes, kornyek:pKornyek, kepek:pKepek, megjelenes:pMegjelenes, ertekelesek:pErtekelesek, weboldal:pWeboldal};
+  /* ---------- v19: fordítás (a szállásadói szövegek angolul és németül). Külön mentődik, nem a fenti Mentés gombbal. ---------- */
+  /* ---------- v20: vendégüzenetek (sablonok, időzítés, előnézet, kiküldési napló). Külön mentődik; DEMÓ: semmi nem megy ki. ---------- */
+  var M = window.SHMSG || null, MSG = { propId: null, s: null, saved: "" };
+  var KIND_TXT = { foglalaskor: "Foglaláskor azonnal", erkezes_elott: "Érkezés előtt", tavozas_utan: "Távozás után" };
+  var ST_TXT = { "elment-volna": "elment volna", "kimenne": "kimenne", "kimarad": "kimarad", "sms-ki": "nem menne ki: az SMS kiegészítő ki van kapcsolva", "kikapcsolva": "kikapcsolt sablon", "lemondva": "lemondott foglalás" };
+  function msgInit(){ if(MSG.propId !== propId){ MSG.propId = propId; MSG.s = M.load(propId); MSG.saved = JSON.stringify(MSG.s); } }
+  function msgDirty(){ return JSON.stringify(MSG.s) !== MSG.saved; }
+  function nowStamp(){ return M.localStamp(new Date()); }
+  function msgBookings(){
+    var own = S.userBookings().filter(function(b){ return b.propId === propId; }).map(function(b){ return { no: b.no || "", name: b.name || "", from: b.from, to: b.to, createdAt: b.createdAt, status: b.status }; });
+    return own.concat(M.demoBookings(S.TODAY));
+  }
+  function sampleCtx(){
+    var def = S.getDef(propId) || {}, b = msgBookings()[0], link = "";
+    try { link = new URL(S.reviewUrl(b.no), location.href).href; } catch(e){ link = S.reviewUrl(b.no); }
+    return { b: b, ctx: { vendeg_neve: b.name || "Vendég", erkezes: b.from, tavozas: b.to, szallas_neve: def.name || "", cim: def.address || "", ertekelo_link: link } };
+  }
+  function smsLine(t, ctx){
+    var full = M.fill(t.body, ctx), i = M.smsInfo(full), j = M.smsInfo(M.stripAccents(full));
+    return '<span data-sms-chars="' + i.chars + '" data-sms-parts="' + i.parts + '" data-sms-enc="' + i.encoding + '">' + i.chars + ' karakter · ' + i.parts + ' SMS</span> <span>' +
+      (i.encoding === "GSM-7" ? '(ékezet nélküli kódolás: 160 karakter egy SMS, összefűzve 153-as szeletek)' : '(ékezetes szöveg: 70 karakter egy SMS, összefűzve 67-es szeletek)') + '</span>' +
+      (j.parts < i.parts ? ' <span data-sms-plain="' + j.parts + '">· ékezetek nélkül ' + j.parts + ' SMS lenne</span>' : '') + ' <span class="hint">A minta-foglalással kitöltve számolva.</span>';
+  }
+  function tplHtml(t, i, ctx){
+    var id = "m-" + t.id, unk = M.unknownPh(t.subject + " " + t.body);
+    return '<article class="mtpl" data-mtpl="' + esc(t.id) + '" style="border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 14px' + (t.on ? '' : ';opacity:.75') + '">' +
+      '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><label class="chk"><input type="checkbox" id="' + id + '-on" data-m="' + i + '.on"' + (t.on ? ' checked' : '') + '> <span>Bekapcsolva</span></label>' +
+      '<span class="pill" data-mch="' + t.channel + '">' + (t.channel === "sms" ? 'SMS (kiegészítő)' : 'E-mail (prémium csomag)') + '</span></div>' +
+      '<div class="grid" style="margin-top:8px"><div class="f"><label for="' + id + '-name">Megnevezés</label><input id="' + id + '-name" data-m="' + i + '.name" maxlength="80" value="' + esc(t.name) + '"></div>' +
+      '<div class="f"><label for="' + id + '-ch">Csatorna</label><select id="' + id + '-ch" data-m="' + i + '.channel"><option value="email"' + (t.channel === "email" ? ' selected' : '') + '>E-mail</option><option value="sms"' + (t.channel === "sms" ? ' selected' : '') + '>SMS</option></select></div>' +
+      '<div class="f"><label for="' + id + '-kind">Időzítés</label><select id="' + id + '-kind" data-m="' + i + '.kind">' + M.KINDS.map(function(k){ return '<option value="' + k + '"' + (t.kind === k ? ' selected' : '') + '>' + KIND_TXT[k] + '</option>'; }).join("") + '</select></div>' +
+      (t.kind === "foglalaskor" ? '' : '<div class="f"><label for="' + id + '-days">Hány nappal ' + (t.kind === "erkezes_elott" ? 'érkezés előtt' : 'távozás után') + '</label><input type="number" min="0" max="365" step="1" id="' + id + '-days" data-m="' + i + '.days" value="' + t.days + '"></div>') +
+      (t.kind === "erkezes_elott" ? '<div class="f"><label for="' + id + '-late">Ha a foglalás ennél később jön létre</label><select id="' + id + '-late" data-m="' + i + '.late"><option value="azonnal"' + (t.late === "azonnal" ? ' selected' : '') + '>a foglaláskor azonnal megy</option><option value="kihagy"' + (t.late === "kihagy" ? ' selected' : '') + '>kimarad</option></select></div>' : '') +
+      '</div>' +
+      (t.channel === "email" ? '<div class="f" style="margin-top:8px"><label for="' + id + '-subj">Tárgy</label><input id="' + id + '-subj" data-m="' + i + '.subject" maxlength="160" value="' + esc(t.subject) + '"></div>' : '') +
+      '<div class="f" style="margin-top:8px"><label for="' + id + '-body">Szöveg</label><textarea id="' + id + '-body" data-m="' + i + '.body" rows="' + (t.channel === "sms" ? 3 : 7) + '" maxlength="2000">' + esc(t.body) + '</textarea></div>' +
+      '<p class="hint" style="margin:6px 0 0">Helyettesítők (kattintásra beszúrja): ' + M.PH.map(function(p){ return '<button type="button" class="btn line small" data-mph="' + p[0] + '" data-mfor="' + id + '-body" title="' + esc(p[1]) + '">{' + p[0] + '}</button>'; }).join(" ") + '</p>' +
+      (unk.length ? '<p class="ferr" data-munk><span>Ismeretlen helyettesítő:</span> <span data-i18n-skip>' + esc(unk.map(function(k){ return "{" + k + "}"; }).join(", ")) + '</span> <span>— így, kitöltetlenül menne ki.</span></p>' : '') +
+      (t.channel === "sms" ? '<p data-msms="' + i + '" style="margin:6px 0 0">' + smsLine(t, ctx) + '</p>' + (MSG.s.smsAddon ? '' : '<p class="ferr" style="margin:4px 0 0">Az SMS kiegészítő nincs bekapcsolva: ez az üzenet nem menne ki.</p>') : '') +
+      '<details class="mpv-wrap" style="margin-top:8px"' + (i === 0 ? ' open' : '') + '><summary>Előnézet a minta-foglalással</summary><div class="mpv" data-mpv="' + i + '" style="white-space:pre-wrap;background:var(--surface-2);border-radius:8px;padding:10px 12px;margin-top:6px">' + pvHtml(t, ctx) + '</div></details>' +
+      '</article>';
+  }
+  function pvHtml(t, ctx){
+    return (t.channel === "email" ? '<b>Tárgy:</b> <span data-mpv-subj data-i18n-skip lang="hu">' + esc(M.fill(t.subject, ctx)) + '</span>\n\n' : '<b>SMS:</b>\n') + '<span data-mpv-body data-i18n-skip lang="hu">' + esc(M.fill(t.body, ctx)) + '</span>';
+  }
+  function logHtml(){
+    var now = nowStamp(), rows = M.schedule(MSG.s, msgBookings(), now);
+    var sent = rows.filter(function(r){ return r.status === "elment-volna"; }).length, next = rows.filter(function(r){ return r.status === "kimenne"; }).length;
+    var price = MSG.s.smsPrice, smsParts = 0;
+    rows.forEach(function(r){ if(r.channel === "sms" && (r.status === "elment-volna" || r.status === "kimenne")){ var t = MSG.s.templates.filter(function(x){ return x.id === r.tplId; })[0], b = msgBookings().filter(function(x){ return x.no === r.no; })[0]; if(t && b) smsParts += M.smsInfo(M.fill(t.body, { vendeg_neve: b.name, erkezes: b.from, tavozas: b.to, szallas_neve: (S.getDef(propId) || {}).name, cim: (S.getDef(propId) || {}).address, ertekelo_link: S.reviewUrl(b.no) })).parts; } });
+    return '<p class="demo-flag" id="m-demo" style="margin:0 0 6px"><b>Demó: valódi üzenet nem megy ki.</b> A napló csak kiszámolja, melyik üzenet mikor menne ki.</p>' +
+      '<p class="hint" style="margin:0 0 8px"><span>Most: ' + esc(now) + ' (helyi idő).</span> <span>Az érkezéshez és távozáshoz kötött üzenetek ' + M.SEND_HOUR + '-kor mennek.</span> <span>Eddig elment volna:</span> <b id="m-sent">' + sent + '</b><span>, ezután menne:</span> <b id="m-next">' + next + '</b>.' +
+      (smsParts ? ' <span id="m-smscost">SMS-darab a naplóban: ' + smsParts + ', költség: ' + (price === "" ? 'ár: később' : esc(String(Math.round(smsParts * price))) + ' Ft (feltételezett darabárral)') + '.</span>' : '') + '</p>' +
+      '<div style="overflow-x:auto"><table class="mlog" id="m-log" style="border-collapse:collapse;width:100%;font-size:.9rem"><thead><tr><th scope="col">Kiküldés ideje</th><th scope="col">Foglalás száma</th><th scope="col">Vendég</th><th scope="col">Üzenet</th><th scope="col">Csatorna</th><th scope="col">Állapot</th></tr></thead><tbody>' +
+      rows.map(function(r){ return '<tr data-mrow data-mst="' + r.status + '" data-mno="' + esc(r.no) + '" data-mtpl="' + esc(r.tplId) + '" data-mat="' + esc(r.at || "") + '"><td>' + esc(r.at || "–") + '</td><td>' + esc(r.no) + '</td><td data-i18n-skip>' + esc(r.guest || "–") + '</td><td data-i18n-skip>' + esc(r.tplName) + '</td><td>' + (r.channel === "sms" ? 'SMS' : 'E-mail') + '</td><td>' + esc(ST_TXT[r.status] || r.status) + (r.why ? ' <span class="hint">(' + esc(r.why) + ')</span>' : '') + '</td></tr>'; }).join("") +
+      '</tbody></table></div>';
+  }
+  function pUzenetek(){
+    if(!M) return '<h2>Vendégüzenetek</h2><p class="hint">A vendeguzenet.js nem töltődött be.</p>';
+    msgInit();
+    var sc = sampleCtx(), s = MSG.s;
+    return '<h2>Vendégüzenetek</h2><p class="hint">Automatikus üzenetek a vendégeidnek a foglalás körül: visszaigazolás, emlékeztető, útvonal, köszönő levél. A sablonokat te írod; a helyettesítők (pl. a vendég neve, az érkezés napja) foglalásonként töltődnek ki. Ez a fül külön mentődik, nem a fenti Mentés gombbal.</p>' +
+      '<div class="mpkg" id="m-pkg" style="border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:10px 0">' +
+      '<p style="margin:0"><b>E-mail:</b> a prémium csomag része, külön díj nélkül.</p>' +
+      '<p style="margin:4px 0 0"><b>SMS:</b> külön kapcsolható kiegészítő; darabonként, felárral továbbszámlázzuk. <span id="m-price-txt">' + (s.smsPrice === "" ? 'Ár: később.' : 'Darabár: ' + esc(String(s.smsPrice)) + ' Ft (feltételezés, demó).') + '</span></p>' +
+      '<div class="grid" style="margin-top:6px"><label class="chk"><input type="checkbox" id="m-sms" data-mset="smsAddon"' + (s.smsAddon ? ' checked' : '') + '> <span>SMS kiegészítő bekapcsolása (demó)</span></label>' +
+      '<div class="f"><label for="m-price">SMS darabár, Ft (feltételezés, demó; üresen: „ár: később”)</label><input type="number" min="0" max="1000" step="1" id="m-price" data-mset="smsPrice" value="' + esc(String(s.smsPrice)) + '"></div></div></div>' +
+      '<p class="hint" style="margin:0 0 10px"><span>Minta-foglalás az előnézethez:</span> <span data-i18n-skip lang="hu">' + esc(sc.b.no) + ', ' + esc(sc.b.name || "Vendég") + ', ' + esc(M.huDate(sc.b.from)) + ' – ' + esc(M.huDate(sc.b.to)) + '.</span></p>' +
+      '<div id="m-tpls">' + s.templates.map(function(t, i){ return tplHtml(t, i, sc.ctx); }).join("") + '</div>' +
+      '<p style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 16px"><button type="button" class="btn" id="m-save" data-mact="save">Üzenetek mentése</button><button type="button" class="btn line small danger" id="m-reset" data-mact="reset">Alap-sablonok visszaállítása</button><span id="m-state" aria-live="polite">' + (msgDirty() ? 'Nem mentett változás' : 'Mentve') + '</span></p>' +
+      '<h3 style="margin:8px 0 6px;font-size:1.05rem">Kiküldési napló</h3><div id="m-logbox">' + logHtml() + '</div>';
+  }
+  function msgRefresh(i){
+    var sc = sampleCtx(), t = MSG.s.templates[i];
+    if(t){ var pv = document.querySelector('[data-mpv="' + i + '"]'); if(pv) pv.innerHTML = pvHtml(t, sc.ctx); var sm = document.querySelector('[data-msms="' + i + '"]'); if(sm) sm.innerHTML = smsLine(t, sc.ctx); }
+    var lb = $("#m-logbox"); if(lb) lb.innerHTML = logHtml();
+    var st = $("#m-state"); if(st) st.textContent = msgDirty() ? "Nem mentett változás" : "Mentve";
+  }
+  function msgSet(el){
+    var a = el.getAttribute("data-m"), dot = a.indexOf("."), i = +a.slice(0, dot), k = a.slice(dot + 1), t = MSG.s.templates[i]; if(!t) return null;
+    var v = el.type === "checkbox" ? el.checked : el.value;
+    if(k === "days") v = Math.max(0, Math.min(365, Math.round(Number(v)) || 0));
+    if(k === "kind" && v === "foglalaskor") t.days = 0;
+    if(k === "kind" && v !== "foglalaskor" && !t.days) t.days = 1;
+    t[k] = v; return i;
+  }
+  document.addEventListener("input", function(e){
+    var el = e.target; if(!M || !el.getAttribute) return;
+    if(el.hasAttribute("data-m") && el.type !== "checkbox" && el.tagName !== "SELECT"){ var i = msgSet(el); if(i != null) msgRefresh(i); }
+    else if(el.getAttribute("data-mset") === "smsPrice"){ var n = el.value.trim() === "" ? "" : Number(el.value); MSG.s.smsPrice = n === "" || (isFinite(n) && n >= 0 && n <= 1000) ? n : MSG.s.smsPrice; var pt = $("#m-price-txt"); if(pt) pt.textContent = MSG.s.smsPrice === "" ? "Ár: később." : "Darabár: " + MSG.s.smsPrice + " Ft (feltételezés, demó)."; msgRefresh(-1); }
+  });
+  document.addEventListener("change", function(e){
+    var el = e.target; if(!M || !el.getAttribute) return;
+    if(el.hasAttribute("data-m") && (el.type === "checkbox" || el.tagName === "SELECT")){ msgSet(el); renderAll(el.id); }
+    else if(el.getAttribute("data-mset") === "smsAddon"){ MSG.s.smsAddon = el.checked; renderAll(el.id); }
+  });
+  document.addEventListener("click", function(e){
+    if(!M) return;
+    var ph = e.target.closest("[data-mph]");
+    if(ph){
+      var ta = document.getElementById(ph.getAttribute("data-mfor")); if(!ta) return;
+      var ins = "{" + ph.getAttribute("data-mph") + "}", a = ta.selectionStart == null ? ta.value.length : ta.selectionStart, b = ta.selectionEnd == null ? a : ta.selectionEnd;
+      ta.value = ta.value.slice(0, a) + ins + ta.value.slice(b); ta.focus(); try { ta.setSelectionRange(a + ins.length, a + ins.length); } catch(er){}
+      ta.dispatchEvent(new Event("input", { bubbles: true })); return;
+    }
+    var b2 = e.target.closest("[data-mact]"); if(!b2) return;
+    if(b2.getAttribute("data-mact") === "save"){
+      var ok = M.save(propId, MSG.s); if(ok){ MSG.s = M.load(propId); MSG.saved = JSON.stringify(MSG.s); }
+      renderAll("m-save"); toast(ok ? "Az üzenet-sablonok elmentve. (Demó: valódi üzenet nem megy ki.)" : "Nem sikerült menteni: ebben a böngészőben nem érhető el a tár.", !ok);
+    } else { MSG.s = M.cleanSettings({ templates: M.defaults(), smsAddon: MSG.s.smsAddon, smsPrice: MSG.s.smsPrice }); renderAll("m-reset"); toast("Az alap-sablonok visszaállítva (még nincs mentve)."); }
+  });
+  var TRS = { propId: null, lang: "en", rows: null, state: "", msg: "" };
+  var TR_LANGS = [["en", "angol"], ["de", "német"]];
+  function trSources(){
+    var out = [], seen = {}, def = S.getDef(propId) || {};
+    function add(x){ if(typeof x === "string" && x.trim() && !seen[x]){ seen[x] = 1; out.push(x); } }
+    var I = window.I18N, b = I ? (I.builtIn(propId, TRS.lang) || {}) : {};
+    Object.keys(b).forEach(add);
+    add(def.short);
+    (D.units || []).forEach(function(u){ add(u.name); add(u.kind); add(u.short); add(u.sleep); (u.extras || []).forEach(function(id){ var e = S.EXTRAS[id]; if(e){ add(e.name); add(e.note); } }); });
+    return out;
+  }
+  function trLive(){ var I = window.I18N; if(!I) return { n: 0, of: 0 }; var m = I.hostMap(propId, TRS.lang), src = trSources(); return { n: src.filter(function(x){ return Object.prototype.hasOwnProperty.call(m, x); }).length, of: src.length }; }
+  function pForditas(){
+    if(TRS.propId !== propId){ TRS.propId = propId; TRS.rows = null; TRS.state = ""; TRS.msg = ""; }
+    var I = window.I18N, live = trLive(), sv = I ? (I.savedHost()[propId] || {}) : {};
+    var h = '<h2>Fordítás</h2><p class="hint">A felület (gombok, menük, szűrők) angolul és németül is megjelenik. A te szövegeidet (leírás, lakóegységek, extrák) gépi fordítással tesszük át; a vendég mindig látja a „Gépi fordítás” jelzést, és ki tudja nyitni a magyar eredetit. Ami nincs lefordítva, az magyarul látszik, „nincs még fordítás” jelzéssel. Ez a fül külön mentődik, nem a fenti Mentés gombbal.</p>' +
+      '<fieldset class="f" style="border:0;padding:0;margin:10px 0 0"><legend>Nyelv</legend><div style="display:flex;gap:14px;flex-wrap:wrap">' +
+      TR_LANGS.map(function(l){ return '<label class="chk"><input type="radio" name="tr-lang" value="' + l[0] + '" data-tr-lang' + (TRS.lang === l[0] ? ' checked' : '') + '> <span>' + esc(l[1]) + '</span></label>'; }).join("") + '</div></fieldset>' +
+      '<p id="tr-live" style="margin:10px 0 0" data-tr-n="' + live.n + '" data-tr-of="' + live.of + '">Most a vendégoldalon: ' + live.n + ' / ' + live.of + ' szöveg lefordítva' + (sv["reviewed_" + TRS.lang] ? ' (átnézve, mentve)' : '') + '.</p>' +
+      '<ol class="tr-steps" style="margin:10px 0 0;padding-left:20px"><li>Fordítás kérése: a szövegeid a gépi fordítóhoz kerülnek.</li><li>Átnézés: minden sort kijavíthatsz.</li><li>Mentés: a vendégek ettől kezdve a fordítást látják, „Gépi fordítás” jelzéssel.</li></ol>' +
+      '<p class="hint" style="margin:6px 0 0">Demó: a kérés nem megy ki sehova, előre elkészített fordítás töltődik be (a demóban két szálláshoz van ilyen).</p>' +
+      '<p style="margin:10px 0 0;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn small" id="tr-request" data-tr="request"' + (TRS.state === "kerve" ? ' disabled' : '') + '>Fordítás kérése</button>' +
+      (sv[TRS.lang] ? '<button type="button" class="btn small line danger" id="tr-drop" data-tr="drop">Mentett fordítás elvetése</button>' : '') + '</p>' +
+      '<p id="tr-msg" role="status" aria-live="polite" style="margin:8px 0 0">' + esc(TRS.state === "kerve" ? "Fordítás folyamatban… (demó: az előre elkészített fordítás töltődik be)" : TRS.msg) + '</p>';
+    if(!TRS.rows) return h;
+    return h + '<div id="tr-rows" style="margin-top:10px">' + TRS.rows.map(function(r, i){
+      return '<div class="f tr-row" data-tr-row="' + i + '" style="margin:0 0 12px"><label for="tr-t' + i + '">Eredeti: <span class="tr-src" data-i18n-skip lang="hu">' + esc(r.src) + '</span></label>' +
+        '<textarea id="tr-t' + i + '" data-tr-i="' + i + '" rows="' + (r.src.length > 90 ? 3 : 1) + '" maxlength="4000" data-i18n-skip lang="' + TRS.lang + '">' + esc(r.tr) + '</textarea>' +
+        (r.tr ? '' : '<span class="hint">Ehhez a sorhoz nincs előre elkészített fordítás: ha üresen hagyod, a vendég a magyar eredetit látja.</span>') + '</div>';
+    }).join("") + '</div><p style="margin:4px 0 0"><button type="button" class="btn" id="tr-save" data-tr="save">Átnéztem, mentés</button></p>';
+  }
+  function trFill(){
+    var I = window.I18N, m = I ? I.hostMap(propId, TRS.lang) : {};
+    TRS.rows = trSources().map(function(src){ return { src: src, tr: Object.prototype.hasOwnProperty.call(m, src) ? m[src] : "" }; });
+    var n = TRS.rows.filter(function(r){ return r.tr; }).length;
+    TRS.state = "kesz";
+    TRS.msg = n ? "Kész: " + n + " sor gépi fordítása betöltve. Nézd át, javítsd, és mentsd el." : "Ehhez a szálláshoz a demóban nincs előre elkészített fordítás. Élesben a gépi fordító készítené el; a sorokat kézzel is kitöltheted.";
+  }
+  document.addEventListener("change", function(e){
+    var r = e.target.closest("[data-tr-lang]"); if(!r || !r.checked) return;
+    TRS.lang = r.value === "de" ? "de" : "en"; TRS.rows = null; TRS.state = ""; TRS.msg = ""; renderAll(r.id || null);
+  });
+  document.addEventListener("input", function(e){
+    var t = e.target; if(!t.hasAttribute || !t.hasAttribute("data-tr-i") || !TRS.rows) return;
+    var r = TRS.rows[+t.getAttribute("data-tr-i")]; if(r) r.tr = String(t.value).slice(0, 4000);
+  });
+  document.addEventListener("click", function(e){
+    var b = e.target.closest("[data-tr]"); if(!b) return;
+    var act = b.getAttribute("data-tr"), I = window.I18N; if(!I) return;
+    if(act === "request"){
+      TRS.state = "kerve"; TRS.rows = null; renderAll("tr-request");
+      setTimeout(function(){ if(TRS.state !== "kerve") return; trFill(); renderAll("tr-msg"); }, 600);
+      return;
+    }
+    var all = I.savedHost();
+    if(act === "save"){
+      var m = {}; (TRS.rows || []).forEach(function(r){ var v = String(r.tr || "").trim(); if(v) m[r.src] = v.slice(0, 4000); });
+      var cur = all[propId] && typeof all[propId] === "object" ? all[propId] : {};
+      cur[TRS.lang] = m; cur["reviewed_" + TRS.lang] = true; all[propId] = cur;
+      var ok = false; try { localStorage.setItem(I.HOST_KEY, JSON.stringify(all)); ok = true; } catch(er){}
+      TRS.msg = ok ? "Mentve: " + Object.keys(m).length + " sor. A vendégoldal ettől kezdve ezt mutatja, „Gépi fordítás” jelzéssel." : "Nem sikerült menteni: ebben a böngészőben nem érhető el a tár.";
+      renderAll("tr-save"); preview(true); toast(TRS.msg, !ok); return;
+    }
+    if(act === "drop"){
+      if(all[propId]){ delete all[propId][TRS.lang]; delete all[propId]["reviewed_" + TRS.lang]; try { localStorage.setItem(I.HOST_KEY, JSON.stringify(all)); } catch(er){} }
+      TRS.rows = null; TRS.state = ""; TRS.msg = "A mentett fordítást elvetettük; a beépített (ha van) vagy a magyar eredeti látszik.";
+      renderAll("tr-request"); preview(true);
+    }
+  });
+  var PANES = {egysegek:pEgysegek, arazas:pArazas, ellatas:pEllatas, szabalyok:pSzabalyok, extrak:pExtrak, fizetes:pFizetes, kornyek:pKornyek, kepek:pKepek, megjelenes:pMegjelenes, ertekelesek:pErtekelesek, weboldal:pWeboldal, forditas:pForditas, uzenetek:pUzenetek};
 
   /* ---------- kirajzolás ---------- */
   function renderAll(focusId){

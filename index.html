@@ -13,6 +13,14 @@ function block(e){var c=d.getElementById("xfr-cover");if(!c||!c.contains(e.targe
 function cover(){if(d.getElementById("xfr-cover"))return;var c=d.createElement("div");c.id="xfr-cover";var p=d.createElement("p");p.textContent="Biztonsági okból ez az oldal más weboldalba ágyazva nem használható.";var a=d.createElement("a");a.href=L.href;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Megnyitás új lapon";c.appendChild(p);c.appendChild(a);d.body.appendChild(c)}
 if(d.body)cover();else d.addEventListener("DOMContentLoaded",cover)})();
 </script>
+<script src="i18n-szotar.js"></script>
+<script src="i18n-szotar-2.js"></script>
+<script src="i18n-forditasok.js"></script>
+<script src="i18n.js"></script>
+<link rel="alternate" hreflang="hu" href="index.html?lang=hu">
+<link rel="alternate" hreflang="en" href="index.html?lang=en">
+<link rel="alternate" hreflang="de" href="index.html?lang=de">
+<link rel="alternate" hreflang="x-default" href="index.html?lang=hu">
 <title>Szabad Hétvége</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="Szabad Hétvége: vidéki szállások keresése. A legtöbb szállás itt is foglalható, a szállás saját foglalójával; a foglalás közvetlenül a szállásadónál jön létre, jutalék nélkül. Teszt-weboldal.">
@@ -301,7 +309,7 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
         <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="var(--accent)"/><path d="M6 24 L13 14 L18 20 L22 15 L28 24Z" fill="var(--brand)"/><circle cx="24" cy="10" r="3" fill="var(--brand)"/></svg>
         Szabad Hétvége
       </a>
-      <span class="brandside"><span class="pill-note">Teszt-weboldal, kitalált szállásokkal</span><a class="hostlink" href="beallitasok.html">Szállásadóknak</a></span>
+      <span class="brandside"><span class="pill-note">Teszt-weboldal, kitalált szállásokkal</span><a class="hostlink" href="beallitasok.html">Szállásadóknak</a><span id="lang-slot"></span></span>
     </div>
     <div class="claim">
       <h1>Hova mennél, és mikor?</h1>
@@ -720,11 +728,19 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
         '<div class="place">'+S.esc(p.village)+', '+S.esc(p.region)+'</div>' +
         '<div class="meta">'+(p.ratingOk ? '<span class="score" data-score="'+p.id+'"><span class="b">'+p.rating.toFixed(1).replace(".",",")+'</span><span class="stars" style="--v:'+(Math.round(p.rating*10)/10)+'" role="img" aria-label="'+p.rating.toFixed(1).replace(".",",")+' / 5 csillag">★★★★★</span><span class="muted">'+p.reviews+' ellenőrzött értékelés</span></span>' : '<span class="score na muted" data-score-na="'+p.id+'">Értékelés nem elérhető (nem nálunk foglalható)</span>') +
         unitMeta+'</div>' +
-        '<p class="desc">'+S.esc(p.short)+'</p><div class="chips">'+amen+'</div>' + unitsHtml(x) + sugg + '</div>' +
+        shortHtml(p) + '<div class="chips">'+amen+'</div>' + unitsHtml(x) + sugg + '</div>' +
       '<div class="side">'+stateHtml(x)+side+S.mealBadge(p)+btn+'</div></article>';
   }
 
   /* v9: érthető jelzés, ha a szállásnak kevesebb babaágya van, mint ahány kell (nem csendes kiesés) */
+  /* v19: a szállás rövid leírása a kártyán: angolul/németül a gépi fordítás (ha van), jelölve; ha nincs, a magyar eredeti */
+  function shortHtml(p){
+    var I = window.I18N;
+    if(!I || I.lang === "hu") return '<p class="desc">'+S.esc(p.short)+'</p>';
+    var h = I.host(p.id), has = Object.prototype.hasOwnProperty.call(h.map, String(p.short));
+    return has ? '<p class="desc" data-i18n-skip data-mt="1">'+S.esc(h.tr(p.short))+' <small class="mt-tag">('+S.esc(I.lang === "de" ? "maschinelle Übersetzung" : "machine translation")+')</small></p>'
+      : '<p class="desc" data-i18n-skip lang="hu" data-mt-none="1">'+S.esc(p.short)+' <small class="mt-tag" lang="'+I.lang+'">('+S.esc(I.lang === "de" ? "noch keine Übersetzung" : "no translation yet")+')</small></p>';
+  }
   function cribShortHtml(x){
     var w = x.p.multi ? " összesen" : "";
     return (x.cribShort ? '<p class="nowin" data-cribshort="'+x.p.id+'">'+S.esc(S.cribShortMsg(x.p.cribs, x.cribNeed, w))+'</p>' : '') +
@@ -751,6 +767,8 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
     if(am.length) add("felszereltseg", am.join(",")); if(ar.length) add("kornyek", ar.join(","));
     /* v17: a demó-kapcsoló és a megadott seed megmarad az URL-ben */
     if(DEMO) add("demo-kiemeles", 1); if(SEED_GIVEN) add("seed", SEED);
+    /* v19: a ?lang= cím megmarad */
+    if(Q0.lang && window.I18N && Q0.lang === window.I18N.lang) add("lang", Q0.lang);
     return q.join("&");
   }
   function saveState(y){

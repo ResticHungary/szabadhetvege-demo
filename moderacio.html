@@ -18,6 +18,14 @@ function cover(){if(d.getElementById("xfr-cover"))return;var c=d.createElement("
 if(d.body)cover();else d.addEventListener("DOMContentLoaded",cover)})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="i18n-szotar.js"></script>
+<script src="i18n-szotar-2.js"></script>
+<script src="i18n-forditasok.js"></script>
+<script src="i18n.js"></script>
+<link rel="alternate" hreflang="hu" href="moderacio.html?lang=hu">
+<link rel="alternate" hreflang="en" href="moderacio.html?lang=en">
+<link rel="alternate" hreflang="de" href="moderacio.html?lang=de">
+<link rel="alternate" hreflang="x-default" href="moderacio.html?lang=hu">
 <title>Értékelés-moderáció</title>
 <meta name="description" content="Szabad Hétvége, belső moderációs felület: a szállásadók bejelentett értékeléseinek elbírálása a kiírt szabályok szerint. Teszt, kitalált adatokkal.">
 <meta name="robots" content="noindex">
@@ -118,7 +126,7 @@ footer.site{border-top:1px solid var(--line);padding-block:18px 28px;font-size:.
 <header class="top">
   <div class="wrap">
     <div class="brand"><span class="mono" aria-hidden="true">SzH</span><span><b>Szabad Hétvége — moderáció (belső)</b><small>Bejelentett értékelések elbírálása. Teszt, kitalált adatokkal.</small></span></div>
-    <nav class="toplinks" aria-label="Kapcsolódó oldalak"><a href="./">Kereső</a><a href="beallitasok.html?ful=ertekelesek">Szállásadói felület</a></nav>
+    <nav class="toplinks" aria-label="Kapcsolódó oldalak"><a href="./">Kereső</a><a href="beallitasok.html?ful=ertekelesek">Szállásadói felület</a></nav><span id="lang-slot"></span>
   </div>
 </header>
 <main class="wrap" id="main">

@@ -19,10 +19,26 @@
   var MON = ["jan.", "febr.", "márc.", "ápr.", "máj.", "jún.", "júl.", "aug.", "szept.", "okt.", "nov.", "dec."];
   var MONFULL = ["január", "február", "március", "április", "május", "június", "július", "augusztus", "szeptember", "október", "november", "december"];
   var DOW = ["v", "h", "k", "sze", "cs", "p", "szo"];
-  function hd(s, noDow) { var d = parse(s); return MON[d.getUTCMonth()] + " " + d.getUTCDate() + "." + (noDow ? "" : " (" + DOW[d.getUTCDay()] + ")"); }
+  /* v19: a nyelvváltó (i18n.js) a data.js előtt beállítja a SH_LANG-ot; angolul és németül a dátum is a nyelv szerint íródik */
+  var LANG = (function () { try { var l = root.SH_LANG; return l === "en" || l === "de" ? l : "hu"; } catch (e) { return "hu"; } })();
+  if (LANG === "en") {
+    MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    MONFULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  } else if (LANG === "de") {
+    MON = ["Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sept.", "Okt.", "Nov.", "Dez."];
+    MONFULL = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+    DOW = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+  }
+  function hd(s, noDow) {
+    var d = parse(s), w = noDow ? "" : " (" + DOW[d.getUTCDay()] + ")";
+    if (LANG === "en") return MON[d.getUTCMonth()] + " " + d.getUTCDate() + w;
+    if (LANG === "de") return d.getUTCDate() + ". " + MON[d.getUTCMonth()] + w;
+    return MON[d.getUTCMonth()] + " " + d.getUTCDate() + "." + w;
+  }
   function hrange(a, b) { return hd(a) + " – " + hd(b); }
   function monthAdd(ym, n) { var y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1 + n; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + "-" + pad(m + 1); }
-  function monthLabel(ym) { return ym.slice(0, 4) + ". " + MONFULL[+ym.slice(5, 7) - 1]; }
+  function monthLabel(ym) { return LANG === "hu" ? ym.slice(0, 4) + ". " + MONFULL[+ym.slice(5, 7) - 1] : MONFULL[+ym.slice(5, 7) - 1] + " " + ym.slice(0, 4); }
   function nextFriday(from) { var d = from || TODAY; var k = (5 - dow(d) + 7) % 7; return addDays(d, k === 0 ? 0 : k); }
 
   /* ---------- pénz ---------- */
@@ -1024,8 +1040,13 @@
       sim: o.sim && typeof o.sim === "object" ? o.sim : {} };
   }
   function revSave(s) { return writeJSON(REV_KEY, s); }
-  function fullDate(s) { var d = parse(s); return d.getUTCFullYear() + ". " + MON[d.getUTCMonth()] + " " + d.getUTCDate() + "."; }
-  function stayLabel(v) { return "Ellenőrzött vendég · " + v.from.slice(0, 4) + ". " + MONFULL[+v.from.slice(5, 7) - 1] + " · " + v.nights + " éj"; }
+  function fullDate(s) { var d = parse(s); return LANG === "en" ? MON[d.getUTCMonth()] + " " + d.getUTCDate() + ", " + d.getUTCFullYear() : LANG === "de" ? d.getUTCDate() + ". " + MONFULL[d.getUTCMonth()] + " " + d.getUTCFullYear() : d.getUTCFullYear() + ". " + MON[d.getUTCMonth()] + " " + d.getUTCDate() + "."; }
+  function stayLabel(v) {
+    var m = MONFULL[+v.from.slice(5, 7) - 1], y = v.from.slice(0, 4), n = v.nights;
+    if (LANG === "en") return "Verified guest · " + m + " " + y + " · " + n + (n === 1 ? " night" : " nights");
+    if (LANG === "de") return "Verifizierter Gast · " + m + " " + y + " · " + n + (n === 1 ? " Nacht" : " Nächte");
+    return "Ellenőrzött vendég · " + y + ". " + m + " · " + n + " éj";
+  }
   /* a megjelenő név: csak keresztnév vagy rövidítés. "Kovács Anna" -> "Anna K.", "Anna K." marad, üres -> "Vendég" */
   function displayName(raw) {
     var w = String(raw == null ? "" : raw).replace(/[^A-Za-zÀ-ÖØ-öø-ſ .\-]/g, " ").split(/\s+/).filter(function (x) { return x.replace(/[.\-]/g, "").length; });
@@ -1604,7 +1625,7 @@
 
   var SH = {
     TODAY: TODAY, pad: pad, iso: iso, parse: parse, addDays: addDays, diffDays: diffDays, dow: dow, isDate: isDate, isWeekendNight: isWeekendNight,
-    hd: hd, hrange: hrange, monthAdd: monthAdd, monthLabel: monthLabel, nextFriday: nextFriday, ft: ft, esc: esc,
+    LANG: LANG, hd: hd, hrange: hrange, monthAdd: monthAdd, monthLabel: monthLabel, nextFriday: nextFriday, ft: ft, esc: esc,
     AMEN: AMEN, FILTER_AMEN: FILTER_AMEN, REGIONS: REGIONS, EXTRAS: EXTRAS, UNIT_TXT: UNIT_TXT, SEASONS: SEASONS, seasonFor: seasonFor,
     PROPS: PROPS, getProp: getProp, bookingsFor: bookingsFor, userBookings: userBookings, nightBooked: nightBooked, rangeFree: rangeFree,
     minNightsFor: minNightsFor, nightPrice: nightPrice, quote: quote, nearestFree: nearestFree, freeWindows: freeWindows,

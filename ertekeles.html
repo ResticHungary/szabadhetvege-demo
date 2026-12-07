@@ -18,6 +18,14 @@ function cover(){if(d.getElementById("xfr-cover"))return;var c=d.createElement("
 if(d.body)cover();else d.addEventListener("DOMContentLoaded",cover)})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="i18n-szotar.js"></script>
+<script src="i18n-szotar-2.js"></script>
+<script src="i18n-forditasok.js"></script>
+<script src="i18n.js"></script>
+<link rel="alternate" hreflang="hu" href="ertekeles.html?lang=hu">
+<link rel="alternate" hreflang="en" href="ertekeles.html?lang=en">
+<link rel="alternate" hreflang="de" href="ertekeles.html?lang=de">
+<link rel="alternate" hreflang="x-default" href="ertekeles.html?lang=hu">
 <title>Értékelés a foglalás után</title>
 <meta name="description" content="Ellenőrzött vendégértékelés a Szabad Hétvége foglalón létrejött, lezárt foglalás után. Teszt-weboldal, kitalált adatokkal.">
 <link rel="stylesheet" href="fonts/betuk-a.css">
@@ -111,7 +119,7 @@ footer.site{border-top:1px solid var(--line);padding-block:18px 28px;font-size:.
 <header class="top">
   <div class="wrap">
     <div class="brand"><span class="mono" aria-hidden="true">SzH</span><span><b>Szabad Hétvége</b><small>Értékelés a foglalás után. Teszt, kitalált adatokkal.</small></span></div>
-    <nav class="toplinks" aria-label="Kapcsolódó oldalak"><a href="./">Kereső</a><a href="ertekeles.html" id="to-mine">Foglalásaim</a></nav>
+    <nav class="toplinks" aria-label="Kapcsolódó oldalak"><a href="./">Kereső</a><a href="ertekeles.html" id="to-mine">Foglalásaim</a></nav><span id="lang-slot"></span>
   </div>
 </header>
 <main class="wrap" id="main" tabindex="-1">

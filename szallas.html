@@ -19,6 +19,14 @@ function cover(){if(d.getElementById("xfr-cover"))return;var c=d.createElement("
 if(d.body)cover();else d.addEventListener("DOMContentLoaded",cover)})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="i18n-szotar.js"></script>
+<script src="i18n-szotar-2.js"></script>
+<script src="i18n-forditasok.js"></script>
+<script src="i18n.js"></script>
+<link rel="alternate" hreflang="hu" href="szallas.html?lang=hu">
+<link rel="alternate" hreflang="en" href="szallas.html?lang=en">
+<link rel="alternate" hreflang="de" href="szallas.html?lang=de">
+<link rel="alternate" hreflang="x-default" href="szallas.html?lang=hu">
 <title>Bükki Kuckó Vendégház</title>
 <meta name="description" content="Egy kitalált vendégház saját honlapja foglalási rendszerrel: lakóegységek, naptár, árak és szimulált fizetés közvetlenül a szállásadónál. A Szabad Hétvége teszt-weboldala.">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -480,6 +488,7 @@ html.embed .booking{margin-top:14px}
       <li><a href="#rolunk">Rólunk</a></li><li><a href="#szobak" id="nav-szobak">Szobák</a></li><li><a href="#galeria">Galéria</a></li>
       <li><a href="#ertekelesek">Értékelések</a></li><li><a href="#terkep">Térkép</a></li><li><a href="#hazirend">Házirend</a></li><li><a href="#elerhetoseg">Elérhetőség</a></li><li><a class="cta" href="#foglalas">Foglalás</a></li>
     </ul></nav>
+    <span id="lang-slot"></span>
   </div>
 </header>
 
@@ -672,6 +681,19 @@ html.embed .booking{margin-top:14px}
     };
   }
   var site = siteFor(p);
+  /* v19: a szállásadói szövegek gépi fordítása, csak a megjelenítésben (a tárolt beállítás magyar marad). A kulcs a pontos
+     magyar eredeti; ha nincs hozzá fordítás, az eredeti látszik „nincs még fordítás” jelzéssel. Minden szöveg escape-elve megy ki. */
+  var HT = window.I18N ? window.I18N.host(p.id) : null, HL = HT ? HT.lang : "hu";
+  var HORIG = { lead: site.lead, about: site.about.slice(), units: {} };
+  function htr(x){ return HT ? HT.tr(x) : x; }
+  function htHas(orig){ return !!HT && Object.prototype.hasOwnProperty.call(HT.map, String(orig)); }
+  function hattr(orig){ return HL === "hu" ? "" : ' data-i18n-skip' + (htHas(orig) ? '' : ' lang="hu"'); }
+  if(HT && HL !== "hu"){
+    p.units.forEach(function(u){ HORIG.units[u.id] = { name: u.name, kind: u.kind, short: u.short, sleep: u.sleep }; ["name", "kind", "short", "sleep"].forEach(function(k){ if(u[k]) u[k] = htr(u[k]); }); });
+    var ex2 = {}; Object.keys(p.EX).forEach(function(id){ var e = p.EX[id]; ex2[id] = Object.assign({}, e, { name: htr(e.name), note: e.note ? htr(e.note) : e.note }); }); p.EX = ex2;
+    site = { lead: htr(site.lead), about: site.about.map(htr), rooms: site.rooms, ntak: site.ntak };
+  }
+  function uo(u, k){ var o = HORIG.units[u.id]; return o ? o[k] : u[k]; }
   var mono = p.name.split(/\s+/).slice(0,2).map(function(w){ return w.charAt(0); }).join("");
   var email = "foglalas@" + p.id + ".example";
 
@@ -735,9 +757,11 @@ html.embed .booking{margin-top:14px}
   $("#hero-price").innerHTML = '<span class="hp"><b>' + ft(p.basePrice) + (p.multi ? '-tól' : '') + '</b> / éj</span>' + S.mealBadge(p, "hero-meal");
   $("#hero-place").textContent = p.village + ", " + p.region;
   $("#hero-title").textContent = p.name; $("#hero-lead").textContent = site.lead;
+  if(HL !== "hu"){ var hlEl = $("#hero-lead"); hlEl.setAttribute("data-i18n-skip", ""); if(!htHas(HORIG.lead)) hlEl.setAttribute("lang", "hu"); }
   $("#hero-facts").innerHTML = (p.multi ? "<span>" + p.units.length + " lakóegység, összesen " + p.maxGuests + " fő</span>" : "<span>Legfeljebb " + p.maxGuests + " fő</span>") +
     "<span>" + p.rooms + " hálószoba, " + p.baths + " fürdő</span>" + (p.adultsOnly ? '<span class="adultbadge" id="hero-adult">Csak felnőtteknek, gyerekkel nem foglalható</span>' : (p.cribs ? '<span id="hero-cribs">' + p.cribs + ' babaágy</span>' : '') + (p.kidBeds ? '<span id="hero-kidbeds">' + p.kidBeds + ' gyerekágy</span>' : '')) + (p.ratingOk ? "<span id=\"hero-rating\">" + starsHtml(Math.round(p.rating * 10) / 10) + " " + p.rating.toFixed(1).replace(".",",") + " / 5, " + p.reviews + " ellenőrzött vendégvélemény</span>" : "<span id=\"hero-rating\">Értékelés nem elérhető (nem nálunk foglalható)</span>");
-  $("#about").innerHTML = (unknownId ? '<p class="msg warn">A keresett szállás nem található, ezért a bemutató szállást mutatjuk.</p>' : "") + site.about.map(function(t){ return "<p>" + esc(t) + "</p>"; }).join("");
+  $("#about").innerHTML = (unknownId ? '<p class="msg warn">A keresett szállás nem található, ezért a bemutató szállást mutatjuk.</p>' : "") + site.about.map(function(t, i){ return "<p" + hattr(HORIG.about[i]) + ">" + esc(t) + "</p>"; }).join("") +
+    (HT && HL !== "hu" ? window.I18N.mtNote(HT, [HORIG.lead].concat(HORIG.about)) : "");
   $("#host-av").textContent = p.host.charAt(0); $("#host-name").textContent = p.host;
   var wkLs = []; p.units.forEach(function(u){ var l = S.wkLabel(u); if(wkLs.indexOf(l) < 0) wkLs.push(l); });
   var wkTxt = wkLs.length > 2 ? wkLs[0] + " …" : wkLs.join(" / ");
@@ -752,11 +776,12 @@ html.embed .booking{margin-top:14px}
     $("#units").innerHTML = p.units.map(function(u){
       var pic = u.img ? S.photo(u.img, p.name + ": " + u.name, p, u.illus || "kulso") : S.illus(p, u.illus || "kulso");
       return '<article class="unit" data-unit-card="' + u.id + '"><div class="pic">' + pic + '</div><div class="in">' +
-        '<span class="kind">' + esc(u.kind) + '</span><h3>' + esc(u.name) + '</h3>' +
+        '<span class="kind"' + hattr(uo(u, "kind")) + '>' + esc(u.kind) + '</span><h3' + hattr(uo(u, "name")) + '>' + esc(u.name) + '</h3>' +
         '<p class="ufacts"><span>' + capTxt(u) + '</span><span>' + roomTxt(u) + '</span></p>' +
-        '<p>' + esc(u.short) + '</p>' + (u.sleep ? '<p class="hint" style="margin:0">Ágyak: ' + esc(u.sleep) + '</p>' : '') +
+        '<p' + hattr(uo(u, "short")) + '>' + esc(u.short) + '</p>' + (u.sleep ? '<p class="hint" style="margin:0">Ágyak: <span' + hattr(uo(u, "sleep")) + '>' + esc(u.sleep) + '</span></p>' : '') +
+        (HT && HT.has && HL !== "hu" && HORIG.units[u.id] ? window.I18N.mtNote(HT, [uo(u, "name"), uo(u, "kind"), uo(u, "short"), uo(u, "sleep")]) : '') +
         '<div class="tags">' + amenTags(u) + '</div>' +
-        (u.extras.length ? '<p class="hint" style="margin:0">Kérhető: ' + esc(u.extras.map(function(id){ return p.EX[id].name; }).join(", ")) + '</p>' : '') +
+        (u.extras.length ? '<p class="hint" style="margin:0">Kérhető: <span' + (HL === "hu" ? '' : ' data-i18n-skip') + '>' + esc(u.extras.map(function(id){ return p.EX[id].name; }).join(", ")) + '</span></p>' : '') +
         '<div class="ufoot"><span class="from"><b>' + ft(u.basePrice) + '</b>-tól / éj</span><button type="button" class="btn small" data-choose="' + u.id + '">Ezt választom</button></div>' +
         '</div></article>';
     }).join("");
