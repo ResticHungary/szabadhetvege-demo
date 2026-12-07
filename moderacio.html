@@ -2,13 +2,26 @@
 <html lang="hu">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org https://cdnjs.cloudflare.com; media-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; worker-src 'none'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<script>
+/* keretezés elleni védelem (kattintás-eltérítés ellen): idegen eredetű keretben az oldal nem kattintható, csak egy
+   „Megnyitás új lapon” link látszik. A saját eredetű keret (a beállító felület előnézete) szabad. GitHub Pages-en
+   fejléc (frame-ancestors, X-Frame-Options) nem adható, a frame-ancestors meta-ban nem hat, ezért JS. */
+(function(){var w=window,d=document,L=location,ok=true;if(L.protocol==="file:")return;
+try{if(w.top!==w.self){ok=w.top.location.origin===L.origin&&w.parent.location.origin===L.origin;var ao=L.ancestorOrigins;if(ao)for(var i=0;i<ao.length;i++)if(ao[i]!==L.origin)ok=false}}catch(e){ok=false}
+if(ok)return;d.documentElement.classList.add("xfr");
+var s=d.createElement("style");s.textContent="html.xfr body>*:not(#xfr-cover){visibility:hidden!important}html.xfr body{overflow:hidden!important}#xfr-cover{position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;background:#fff;color:#17221D;font:16px/1.4 system-ui,sans-serif;text-align:center}#xfr-cover a{color:#1D4A42;font-weight:700}";(d.head||d.documentElement).appendChild(s);
+function block(e){var c=d.getElementById("xfr-cover");if(!c||!c.contains(e.target)){e.preventDefault();e.stopImmediatePropagation()}}
+["click","dblclick","auxclick","contextmenu","mousedown","mouseup","pointerdown","pointerup","touchstart","touchend","keydown","keypress","submit","input","change"].forEach(function(t){w.addEventListener(t,block,{capture:true,passive:false})});
+function cover(){if(d.getElementById("xfr-cover"))return;var c=d.createElement("div");c.id="xfr-cover";var p=d.createElement("p");p.textContent="Biztonsági okból ez az oldal más weboldalba ágyazva nem használható.";var a=d.createElement("a");a.href=L.href;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Megnyitás új lapon";c.appendChild(p);c.appendChild(a);d.body.appendChild(c)}
+if(d.body)cover();else d.addEventListener("DOMContentLoaded",cover)})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Értékelés-moderáció</title>
 <meta name="description" content="Szabad Hétvége, belső moderációs felület: a szállásadók bejelentett értékeléseinek elbírálása a kiírt szabályok szerint. Teszt, kitalált adatokkal.">
 <meta name="robots" content="noindex">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Karla:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="fonts/betuk-a.css">
 <style>
 [hidden]{display:none!important}
 :root{
@@ -60,6 +73,8 @@ main{padding-block:24px 40px}
 .msg.warn{background:var(--warn-bg);border:1px solid var(--warn)}
 .msg.bad{background:var(--busy-bg);border:1px solid var(--busy)}
 .msg.ok{background:var(--free-bg);border:1px solid var(--free)}
+.demoband{background:var(--warn-bg);color:var(--warn);border-bottom:2px solid var(--warn);font-size:.95rem}
+.demoband .wrap{padding-block:10px}
 .testflag{display:inline-block;background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn);font-weight:700;font-size:.8rem;letter-spacing:.04em;text-transform:uppercase;border-radius:6px;padding:2px 8px}
 .kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;font-size:.95rem;margin:10px 0 0}
 .kv dt{color:var(--muted)}
@@ -99,6 +114,7 @@ footer.site{border-top:1px solid var(--line);padding-block:18px 28px;font-size:.
 </style>
 </head>
 <body>
+<div class="demoband" id="demo-band" role="note"><div class="wrap"><b>Demó:</b> ez a moderációs oldal itt bárki számára elérhető, és az értékelő link tokenje kiszámítható. Élesben bejelentkezés (moderátor szerepkör) és szerveren generált, egyszer használható token kell.</div></div>
 <header class="top">
   <div class="wrap">
     <div class="brand"><span class="mono" aria-hidden="true">SzH</span><span><b>Szabad Hétvége — moderáció (belső)</b><small>Bejelentett értékelések elbírálása. Teszt, kitalált adatokkal.</small></span></div>
@@ -126,17 +142,17 @@ footer.site{border-top:1px solid var(--line);padding-block:18px 28px;font-size:.
   var S = window.SH, $ = function(s){ return document.querySelector(s); };
   if(!S){ document.getElementById("open").textContent = "A data.js nem töltődött be."; return; }
   var esc = S.esc, ERR = {}, DRAFT = {};
-  function stars(v){ return '<span class="stars" style="--v:' + v + '" role="img" aria-label="' + String(v).replace(".", ",") + ' / 5 csillag">★★★★★</span>'; }
+  function stars(v){ v = Number(v) || 0; return '<span class="stars" style="--v:' + v + '" role="img" aria-label="' + esc(String(v).replace(".", ",")) + ' / 5 csillag">★★★★★</span>'; }
   function guestHtml(r){
     var bk = r.seed ? null : S.bookingByNo(r.bookingNo);
     var ver = r.seed ? "igen (kitalált demó-foglalás)" : bk ? "igen, a Szabad Hétvége foglalóján jött létre" : "a foglalás ebben a böngészőben már nem található";
-    return '<dl class="kv"><dt>Foglalás</dt><dd>' + esc(r.bookingNo) + '</dd><dt>Időpont</dt><dd>' + S.hrange(r.from, r.to) + '</dd><dt>Éjszakák</dt><dd>' + r.nights + ' éj</dd><dt>Ellenőrzött vendég</dt><dd data-verified>' + esc(ver) + '</dd><dt>Beküldve</dt><dd>' + esc(S.fullDate(r.at)) + (r.simulated ? ' (szimulált dátum)' : '') + '</dd><dt>Megjelenő név</dt><dd>' + esc(r.who) + '</dd></dl>';
+    return '<dl class="kv"><dt>Foglalás</dt><dd>' + esc(r.bookingNo) + '</dd><dt>Időpont</dt><dd>' + S.hrange(r.from, r.to) + '</dd><dt>Éjszakák</dt><dd>' + esc(r.nights) + ' éj</dd><dt>Ellenőrzött vendég</dt><dd data-verified>' + esc(ver) + '</dd><dt>Beküldve</dt><dd>' + esc(S.fullDate(r.at)) + (r.simulated ? ' (szimulált dátum)' : '') + '</dd><dt>Megjelenő név</dt><dd>' + esc(r.who) + '</dd></dl>';
   }
   function reviewHtml(x){
     var r = x.review;
     return '<h3>' + esc(x.prop.name) + '</h3><p class="hint" style="margin:2px 0 0">' + esc(x.prop.village + ", " + x.prop.region) + '</p>' +
-      '<div class="grid2"><div><p class="sub">Az értékelés</p><div>' + stars(r.score) + ' <b>' + r.score.toFixed(1).replace(".", ",") + '</b></div><blockquote>„' + esc(r.text) + '”</blockquote>' +
-      '<ul class="cats">' + S.REVIEW_CATS.map(function(c){ return '<li>' + esc(c[1]) + ': ' + r.cats[c[0]] + '</li>'; }).join("") + '</ul></div>' +
+      '<div class="grid2"><div><p class="sub">Az értékelés</p><div>' + stars(r.score) + ' <b>' + (Number(r.score) || 0).toFixed(1).replace(".", ",") + '</b></div><blockquote>„' + esc(r.text) + '”</blockquote>' +
+      '<ul class="cats">' + S.REVIEW_CATS.map(function(c){ return '<li>' + esc(c[1]) + ': ' + esc(r.cats[c[0]]) + '</li>'; }).join("") + '</ul></div>' +
       '<div><p class="sub">A vendég foglalása</p>' + guestHtml(r) + '</div></div>' +
       '<p class="sub">A szállásadó bejelentése</p><div class="rep"><b>' + esc(S.pairLabel(S.REPORT_REASONS, r.report.reason)) + '</b> <span class="hint">(' + esc(S.fullDate(r.report.at)) + ')</span>' + (r.report.note ? '<p style="margin:4px 0 0">„' + esc(r.report.note) + '”</p>' : '<p class="hint" style="margin:4px 0 0">Indoklás nélkül.</p>') + '</div>' +
       (r.reply ? '<p class="sub">A szállásadó nyilvános válasza</p><div class="reply"><p>' + esc(r.reply.text) + '</p></div>' : '');

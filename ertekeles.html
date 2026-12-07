@@ -2,12 +2,25 @@
 <html lang="hu">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org https://cdnjs.cloudflare.com; media-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; worker-src 'none'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<script>
+/* keretezés elleni védelem (kattintás-eltérítés ellen): idegen eredetű keretben az oldal nem kattintható, csak egy
+   „Megnyitás új lapon” link látszik. A saját eredetű keret (a beállító felület előnézete) szabad. GitHub Pages-en
+   fejléc (frame-ancestors, X-Frame-Options) nem adható, a frame-ancestors meta-ban nem hat, ezért JS. */
+(function(){var w=window,d=document,L=location,ok=true;if(L.protocol==="file:")return;
+try{if(w.top!==w.self){ok=w.top.location.origin===L.origin&&w.parent.location.origin===L.origin;var ao=L.ancestorOrigins;if(ao)for(var i=0;i<ao.length;i++)if(ao[i]!==L.origin)ok=false}}catch(e){ok=false}
+if(ok)return;d.documentElement.classList.add("xfr");
+var s=d.createElement("style");s.textContent="html.xfr body>*:not(#xfr-cover){visibility:hidden!important}html.xfr body{overflow:hidden!important}#xfr-cover{position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;background:#fff;color:#17221D;font:16px/1.4 system-ui,sans-serif;text-align:center}#xfr-cover a{color:#1D4A42;font-weight:700}";(d.head||d.documentElement).appendChild(s);
+function block(e){var c=d.getElementById("xfr-cover");if(!c||!c.contains(e.target)){e.preventDefault();e.stopImmediatePropagation()}}
+["click","dblclick","auxclick","contextmenu","mousedown","mouseup","pointerdown","pointerup","touchstart","touchend","keydown","keypress","submit","input","change"].forEach(function(t){w.addEventListener(t,block,{capture:true,passive:false})});
+function cover(){if(d.getElementById("xfr-cover"))return;var c=d.createElement("div");c.id="xfr-cover";var p=d.createElement("p");p.textContent="Biztonsági okból ez az oldal más weboldalba ágyazva nem használható.";var a=d.createElement("a");a.href=L.href;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Megnyitás új lapon";c.appendChild(p);c.appendChild(a);d.body.appendChild(c)}
+if(d.body)cover();else d.addEventListener("DOMContentLoaded",cover)})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Értékelés a foglalás után</title>
 <meta name="description" content="Ellenőrzött vendégértékelés a Szabad Hétvége foglalón létrejött, lezárt foglalás után. Teszt-weboldal, kitalált adatokkal.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Karla:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="fonts/betuk-a.css">
 <style>
 [hidden]{display:none!important}
 :root{
@@ -118,7 +131,7 @@ footer.site{border-top:1px solid var(--line);padding-block:18px 28px;font-size:.
   try { new URLSearchParams(location.search).forEach(function(v,k){ params[k] = v; }); } catch(e) {}
   var no = params.foglalas || "", token = params.token || "";
   var F = {cats:{}, text:"", name:""}, ERR = {}, sent = false;
-  function stars(v){ return '<span class="stars" style="--v:' + v + '" role="img" aria-label="' + String(v).replace(".", ",") + ' / 5 csillag">★★★★★</span>'; }
+  function stars(v){ v = Number(v) || 0; return '<span class="stars" style="--v:' + v + '" role="img" aria-label="' + esc(String(v).replace(".", ",")) + ' / 5 csillag">★★★★★</span>'; }
   var ST = {visszaigazolt:"visszaigazolt", "fizetesre-var":"fizetésre vár"};
 
   /* ---------- Foglalásaim (link nélkül) ---------- */
@@ -143,9 +156,9 @@ footer.site{border-top:1px solid var(--line);padding-block:18px 28px;font-size:.
     return h + '</span>' + (er ? '<p class="ferr" id="e-' + k + '">' + esc(er) + '</p>' : '') + '</fieldset>';
   }
   function reviewCard(r){
-    return '<article class="box" id="my-review" data-rev="' + esc(r.id) + '"><div>' + stars(r.score) + ' <b>' + r.score.toFixed(1).replace(".", ",") + '</b></div><blockquote>„' + esc(r.text) + '”</blockquote>' +
+    return '<article class="box" id="my-review" data-rev="' + esc(r.id) + '"><div>' + stars(r.score) + ' <b>' + (Number(r.score) || 0).toFixed(1).replace(".", ",") + '</b></div><blockquote>„' + esc(r.text) + '”</blockquote>' +
       '<p class="hint" style="margin:8px 0 0"><b style="color:var(--ink)">' + esc(r.who) + '</b><br><span class="verified">✓ ' + esc(S.stayLabel(r)) + '</span></p>' +
-      '<ul class="hint" style="margin:8px 0 0;padding-left:18px">' + S.REVIEW_CATS.map(function(c){ return '<li>' + esc(c[1]) + ': ' + r.cats[c[0]] + ' / 5</li>'; }).join("") + '</ul>' +
+      '<ul class="hint" style="margin:8px 0 0;padding-left:18px">' + S.REVIEW_CATS.map(function(c){ return '<li>' + esc(c[1]) + ': ' + esc(r.cats[c[0]]) + ' / 5</li>'; }).join("") + '</ul>' +
       (r.reply ? '<div class="reply"><b>A szállásadó válasza</b> <span class="muted">(' + esc(S.fullDate(r.reply.at)) + ')</span><p>' + esc(r.reply.text) + '</p></div>' : '') +
       (r.removed ? '<p class="msg warn">Ezt az értékelést a Szabad Hétvége eltávolította: ' + esc(S.pairLabel(S.REMOVE_REASONS, r.report.decision.reason)) + '.</p>' : '') + '</article>';
   }

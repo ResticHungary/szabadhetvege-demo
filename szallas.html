@@ -2,13 +2,27 @@
 <html lang="hu">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org https://cdnjs.cloudflare.com; media-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; worker-src 'none'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<script>
+/* keretezés elleni védelem (kattintás-eltérítés ellen): idegen eredetű keretben az oldal nem kattintható, csak egy
+   „Megnyitás új lapon” link látszik. A saját eredetű keret (a beállító felület előnézete) szabad. GitHub Pages-en
+   fejléc (frame-ancestors, X-Frame-Options) nem adható, a frame-ancestors meta-ban nem hat, ezért JS.
+   A beágyazott mód (?embed=1 / ?beagyazott=1) SZÁNDÉKOSAN keretezhető: ezt illeszti be a szállásadó a saját weboldalára. */
+(function(){var w=window,d=document,L=location,ok=true;if(/[?&](beagyazott|embed)=1(&|$)/.test(L.search))return;if(L.protocol==="file:")return;
+try{if(w.top!==w.self){ok=w.top.location.origin===L.origin&&w.parent.location.origin===L.origin;var ao=L.ancestorOrigins;if(ao)for(var i=0;i<ao.length;i++)if(ao[i]!==L.origin)ok=false}}catch(e){ok=false}
+if(ok)return;d.documentElement.classList.add("xfr");
+var s=d.createElement("style");s.textContent="html.xfr body>*:not(#xfr-cover){visibility:hidden!important}html.xfr body{overflow:hidden!important}#xfr-cover{position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;background:#fff;color:#17221D;font:16px/1.4 system-ui,sans-serif;text-align:center}#xfr-cover a{color:#1D4A42;font-weight:700}";(d.head||d.documentElement).appendChild(s);
+function block(e){var c=d.getElementById("xfr-cover");if(!c||!c.contains(e.target)){e.preventDefault();e.stopImmediatePropagation()}}
+["click","dblclick","auxclick","contextmenu","mousedown","mouseup","pointerdown","pointerup","touchstart","touchend","keydown","keypress","submit","input","change"].forEach(function(t){w.addEventListener(t,block,{capture:true,passive:false})});
+function cover(){if(d.getElementById("xfr-cover"))return;var c=d.createElement("div");c.id="xfr-cover";var p=d.createElement("p");p.textContent="Biztonsági okból ez az oldal más weboldalba ágyazva nem használható.";var a=d.createElement("a");a.href=L.href;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Megnyitás új lapon";c.appendChild(p);c.appendChild(a);d.body.appendChild(c)}
+if(d.body)cover();else d.addEventListener("DOMContentLoaded",cover)})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bükki Kuckó Vendégház</title>
 <meta name="description" content="Egy kitalált vendégház saját honlapja foglalási rendszerrel: lakóegységek, naptár, árak és szimulált fizetés közvetlenül a szállásadónál. A Szabad Hétvége teszt-weboldala.">
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Karla:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="fonts/betuk-a.css">
 <script>
 /* beágyazott mód (a Szabad Hétvége kereső párbeszédablakában): már a kirajzolás előtt, hogy a teljes oldal ne villanjon fel */
 (function(){try{var q=location.search,d=document.documentElement;if(/[?&](beagyazott|embed)=1(&|$)/.test(q)){d.classList.add("embed");var m=q.match(/[?&]tema=(dark|light)(&|$)/);if(m)d.setAttribute("data-theme",m[1])}}catch(e){}})();
@@ -368,7 +382,7 @@ html.adatlap body{padding-bottom:72px}
 @media (max-width: 400px){ .dbar #dbar-ext{padding-inline:14px;font-size:.9rem} }
 .hero .art{overflow:hidden}
 .hero .art>svg,.hero .art>.ph:not(video){transform-origin:65% 55%;animation:kb 28s ease-in-out infinite alternate}
-/* 12-07 Robi: a videó nem kap ráközelítést (remegett tőle), a fejléc a 16:9-hez igazodik, az átmenet csak a szöveg mögött sötétít */
+/* a videó nem kap ráközelítést (remegett tőle), a fejléc a 16:9-hez igazodik, az átmenet csak a szöveg mögött sötétít */
 .hero[data-hero="video"]{min-height:min(56.25vw, 88vh)}
 .hero[data-hero="video"]::after{background:linear-gradient(90deg, rgba(18,28,20,.72) 0%, rgba(18,28,20,.4) 32%, rgba(18,28,20,0) 58%)}
 .hero .wrap>*{animation:rise .8s ease backwards}
@@ -674,7 +688,7 @@ html.embed .booking{margin-top:14px}
   function reveal(el){ if(io && el){ el.classList.add("rv"); io.observe(el); } }
 
   /* csillagok: a kitöltés aránya a pontszám, a felolvasó a számot hallja */
-  function starsHtml(v){ return '<span class="stars" style="--v:' + v + '" role="img" aria-label="' + String(v).replace(".", ",") + ' / 5 csillag">★★★★★</span>'; }
+  function starsHtml(v){ v = Number(v) || 0; return '<span class="stars" style="--v:' + v + '" role="img" aria-label="' + esc(String(v).replace(".", ",")) + ' / 5 csillag">★★★★★</span>'; }
   /* egység-segédek */
   function capTxt(u){ return u.beds + " fő" + (u.extraBeds ? " + " + u.extraBeds + " pótágy" : ""); }
   function roomTxt(u){ return (u.rooms ? u.rooms + " hálószoba" : "stúdió") + ", " + u.baths + " fürdő"; }
@@ -810,7 +824,7 @@ html.embed .booking{margin-top:14px}
     $("#revcats").innerHTML = RS.cats.map(function(c){ return '<li data-cat="' + c.key + '"><span>' + esc(c.name) + '</span><b>' + c.score.toFixed(1).replace(".", ",") + '</b><span class="bar" aria-hidden="true"><i style="width:' + (c.score / 5 * 100) + '%"></i></span></li>'; }).join("");
     $("#revs").innerHTML = S.reviewList(p).map(function(r){
       if(r.removed) return '<p class="rev removed" data-removed="' + esc(r.id) + '">' + esc(S.removedLine(r)) + '</p>';
-      return '<article class="rev" data-rev="' + esc(r.id) + '">' + starsHtml(r.score) + '<span class="sc">' + r.score.toFixed(1).replace(".", ",") + '</span><p>„' + esc(r.text) + '”</p>' +
+      return '<article class="rev" data-rev="' + esc(r.id) + '">' + starsHtml(r.score) + '<span class="sc">' + (Number(r.score) || 0).toFixed(1).replace(".", ",") + '</span><p>„' + esc(r.text) + '”</p>' +
         '<footer><span class="who">' + esc(r.who) + '</span>' + (r.type ? ', ' + esc(r.type.toLowerCase()) : '') + '<br><span class="verified" data-verified><span aria-hidden="true">✓</span> ' + esc(S.stayLabel(r)) + '</span></footer>' +
         (r.reply ? '<div class="reply" data-reply><b>A szállásadó válasza</b> <span class="muted">(' + esc(S.fullDate(r.reply.at)) + ')</span><p>' + esc(r.reply.text) + '</p></div>' : '') + '</article>';
     }).join("");
@@ -824,8 +838,8 @@ html.embed .booking{margin-top:14px}
   function mapFail(msg){ var n = $("#mapnote"); if(n){ n.hidden = false; n.textContent = msg; } }
   function loadLeaflet(cb){
     if(window.L) return cb(true);
-    var css = document.createElement("link"); css.rel = "stylesheet"; css.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.appendChild(css);
-    var js = document.createElement("script"); js.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js";
+    var css = document.createElement("link"); css.rel = "stylesheet"; css.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; css.integrity = "sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw=="; css.crossOrigin = "anonymous"; css.referrerPolicy = "no-referrer"; document.head.appendChild(css);
+    var js = document.createElement("script"); js.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"; js.integrity = "sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g=="; js.crossOrigin = "anonymous"; js.referrerPolicy = "no-referrer";
     js.onload = function(){ cb(!!window.L); }; js.onerror = function(){ cb(false); }; document.head.appendChild(js);
   }
   function initMap(){
@@ -1416,6 +1430,7 @@ html.embed .booking{margin-top:14px}
       ? 'A távozás után (' + S.hd(r.to) + ') e-mailben egyszeri értékelő linket küldünk. A távozást követő ' + S.REV_DAYS + ' napban, ' + S.hd(S.addDays(r.to, S.REV_DAYS)) + '-ig értékelhetitek a szállást, foglalásonként egyszer.'
       : 'Értékelni a visszaigazolt foglalás után, a távozást követő ' + S.REV_DAYS + ' napban lehet.') + '</p><p><a href="' + esc(S.reviewUrl(r.no)) + '" target="_top" id="conf-rev-link">Az értékelő link megnyitása (teszt)</a></p></div>';
     if(!r.saved) h += '<div class="msg warn">A böngésző nem engedi a mentést (például privát ablakban), ezért ez a tesztfoglalás az oldal bezárásakor elvész.</div>';
+    if(r.saved) h += '<div class="msg" id="pii-box"><p style="margin:0">A nevedet és az e-mail-címedet ez a böngésző legfeljebb ' + S.PII_DAYS + ' napig őrzi a foglalás mellett, utána magától törli. Közös gépen most is törölheted.</p><p style="margin:8px 0 0"><button type="button" class="btn line small" id="forget-me">Adataim törlése ebből a böngészőből</button></p></div>';
     h += '<div class="actions"><button type="button" class="btn line" id="new-booking">Új foglalás</button>' + (fromPortal ? '<a class="btn" href="./" id="to-portal">' + (embed ? 'Vissza a találatokhoz' : 'Vissza a Szabad Hétvége keresőbe') + '</a>' : '') + '</div>';
     return h;
   }
@@ -1474,6 +1489,7 @@ html.embed .booking{margin-top:14px}
       case "to-transfer": finalize("utalas", false); break;
       case "to-onsite": finalize("helyszin", false); break;
       case "s-go": B.smart.open = true; smartRun(); render(B.smart.res && B.smart.res.length ? "#s-res .alt" : "#s-go"); break;
+      case "forget-me": { var nf = S.forgetGuestData(true); if(B.result){ delete B.result.name; delete B.result.email; } if(B.info){ B.info.name = ""; B.info.email = ""; } var pb = $("#pii-box"); if(pb){ pb.textContent = nf ? "Töröltük a nevedet és az e-mail-címedet ebből a böngészőből (" + nf + " foglalásból). A foglalás dátuma a teszt-naptárban megmarad." : "Ebben a böngészőben nincs tárolt név vagy e-mail-cím."; pb.setAttribute("role", "status"); } return; }
       case "new-booking": B = Object.assign(B, {step:1, from:"", to:"", dog:false, extras:{}, result:null, notice:"", gate:false, cribFor:[], kidFor:[]}); fixAges(); B.info.accept = false; showErr = false; render("#b-from"); break;
     }
   });

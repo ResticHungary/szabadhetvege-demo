@@ -623,6 +623,7 @@
   /* tárolt foglalás ellenőrzése: ami nem ilyen alakú, azt figyelmen kívül hagyjuk (régi vagy sérült adat nem töri el az oldalt) */
   function validRec(b) {
     return !!b && typeof b === "object" && typeof b.propId === "string" && isDate(b.from) && isDate(b.to) && b.from < b.to &&
+      (b.no == null || (typeof b.no === "string" && b.no.length <= 60)) && (b.status == null || typeof b.status === "string") &&
       (b.units == null || (Array.isArray(b.units) && b.units.length > 0 && b.units.every(function (x) { return typeof x === "string"; })));
   }
   function parseList(raw) { if (!raw) return []; try { var a = JSON.parse(raw); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
@@ -687,6 +688,26 @@
     var a = parseList(readRaw(KEY2 + ":foglalasok")).filter(validRec);
     a.push(b); var ok = writeJSON(KEY2 + ":foglalasok", a); UB.raw = undefined; return ok;
   }
+  /* vendég személyes adata (név, e-mail) a böngészőben: legfeljebb PII_DAYS napig (a createdAt bélyeg szerint), utána
+     automatikusan töröljük; a foglalás többi része (dátum, egység) a teszt-naptárhoz megmarad. forgetGuestData(true): azonnal,
+     mindenhonnan ("adataim törlése ebből a böngészőből"). Visszaadja, hány foglalásból törölt. */
+  var PII_DAYS = 30;
+  function forgetGuestData(all) {
+    var n = 0, now = Date.now(), lim = PII_DAYS * 86400000;
+    [KEY, KEY2].forEach(function (k) {
+      var raw = readRaw(k + ":foglalasok"); if (!raw) return;
+      var a = parseList(raw), ch = false;
+      a.forEach(function (b) {
+        if (!b || typeof b !== "object" || (b.name == null && b.email == null)) return;
+        var at = Date.parse(b.createdAt);
+        if (all || !isFinite(at) || now - at > lim || at - now > 86400000) { delete b.name; delete b.email; b.piiDeletedAt = new Date(now).toISOString(); ch = true; n++; }
+      });
+      if (ch) writeJSON(k + ":foglalasok", a);
+    });
+    UB.raw = undefined;
+    return n;
+  }
+  try { forgetGuestData(false); } catch (e) { /* nincs tár */ }
   function storageWorks() { var ok = writeJSON(KEY2 + ":proba", 1); removeKey(KEY2 + ":proba"); return ok; }
   function resetAll() { [KEY, KEY2].forEach(function (k) { removeKey(k + ":foglalasok"); removeKey(k + ":atadas"); }); removeKey(KEY2 + ":ertekelesek"); SEEDED = {}; UB.raw = undefined; }
   function bookingNo(p) {
@@ -843,7 +864,7 @@
     for (var i = 0; i < ks.length; i++) if (on(ks[i])) return ks[i];
     return null;
   }
-  /* v13 (Robi, 12-07): „benne van-e az árban az étkezés” mindig látszódjon, szűrés nélkül is.
+  /* v13: „benne van-e az árban az étkezés” mindig látszódjon, szűrés nélkül is.
      arban: van az árban lévő étkezés (a legmagasabb számít; a 0 Ft-os feláras is az árban van);
      felar: nincs az árban, de felárral kérhető; onellato: csak önellátó. */
   var MEAL_SHORT = { reggeli: "Reggeli", felpanzio: "Félpanzió", allinclusive: "Teljes ellátás" };
@@ -866,7 +887,7 @@
     return open + '<b>Önellátó, étkezés nincs</b></div>';
   }
 
-  /* ---------- fizetési ütemterv (Robi, TG 38290) ----------
+  /* ---------- fizetési ütemterv ----------
      1. részlet: az előleg (% vagy fix), foglaláskor (0 nap) vagy a foglalástól számított X napon belül;
      2. részlet: nincs / további % / a teljes hátralék, az érkezés előtt Z nappal; a maradék a helyszínen.
      A határidő mindig valós naptári nap; ha már elmúlt volna (vagy az érkezés közelebb van), azonnal esedékes.
@@ -977,9 +998,28 @@
   var REPORT_NOTE_REQ = { valotlan: 1, egyeb: 1 };
   var REMOVE_REASONS = [["serto", "sértő vagy gyűlöletkeltő volt"], ["szemelyes", "személyes adatot tartalmazott"], ["nemszallas", "nem a szállásról szólt"], ["valotlan", "bizonyíthatóan nem volt igaz"]];
   function pairLabel(list, k) { for (var i = 0; i < list.length; i++) if (list[i][0] === k) return list[i][1]; return ""; }
+  /* tárolt vendég-értékelés típus-szűrése: a számmezők számmá kényszerítve és tartományba szorítva, a szövegmezők szöveggé;
+     a csillag nélküli (vagy nem szám csillagú) rekord nem javítható, azt eldobjuk. Élesben ugyanez a szerveren, sémával. */
+  function revNum(v, lo, hi, whole) {
+    v = typeof v === "number" ? v : (typeof v === "string" && /^\s*\d+(\.\d+)?\s*$/.test(v) ? +v : NaN);
+    if (!isFinite(v)) return NaN; if (whole) v = Math.round(v); return Math.min(hi, Math.max(lo, v));
+  }
+  function cleanRev(x) {
+    if (!x || typeof x !== "object" || typeof x.id !== "string" || typeof x.propId !== "string" || !isDate(x.from) || !isDate(x.to)) return null;
+    var src = x.cats && typeof x.cats === "object" ? x.cats : {}, cats = {}, bad = false;
+    REVIEW_CATS.forEach(function (c) { var v = revNum(src[c[0]], 1, 5, true); if (v !== v) bad = true; else cats[c[0]] = v; });
+    if (bad) return null;
+    var o = {}; for (var k in x) if (Object.prototype.hasOwnProperty.call(x, k)) o[k] = x[k];
+    var sc = revNum(x.score, 1, 5, false), n = revNum(x.nights, 1, 365, true);
+    o.cats = cats; o.score = sc === sc ? sc : meanCats(cats);
+    o.nights = n === n ? n : Math.min(365, Math.max(1, diffDays(x.from, x.to)));
+    o.who = String(x.who == null ? "" : x.who); o.text = String(x.text == null ? "" : x.text);
+    o.bookingNo = String(x.bookingNo == null ? "" : x.bookingNo); if (!isDate(o.at)) o.at = x.to;
+    return o;
+  }
   function revState() {
     var o = readJSON(REV_KEY, null); if (!o || typeof o !== "object" || Array.isArray(o)) o = {};
-    return { user: Array.isArray(o.user) ? o.user.filter(function (x) { return x && typeof x.id === "string" && typeof x.propId === "string" && isDate(x.from) && isDate(x.to); }) : [],
+    return { user: Array.isArray(o.user) ? o.user.map(cleanRev).filter(Boolean) : [],
       replies: o.replies && typeof o.replies === "object" ? o.replies : {}, reports: o.reports && typeof o.reports === "object" ? o.reports : {},
       sim: o.sim && typeof o.sim === "object" ? o.sim : {} };
   }
@@ -1338,7 +1378,7 @@
   }
 
   /* ---------- v13: kiemelt szállások (fizetett kiemelés: fogyasztóvédelmi okból mindenhol „Kiemelt” jelölést kap) ----------
-     v17 (Robi 12-07: „legyen így”): (1) a főoldalon egyszerre FEAT_HOME (6) kiemelt, oldalbetöltésenként véletlen
+     v17: (1) a főoldalon egyszerre FEAT_HOME (6) kiemelt, oldalbetöltésenként véletlen
      kiválasztással ÉS sorrenddel a teljes aktív kiemelt-készletből, hogy hosszú távon mindenki egyenlően kerüljön elő;
      (2) a keresésben a kiemelt csak akkor kerül előre, ha illeszkedik (szűrők + elérhetőség), legfeljebb FEAT_SEARCH_TOP (3),
      véletlen forgással, a többi kiemelt a szokásos helyén, de jelölve; (3) régiónként legfeljebb FEAT_REGION_CAP aktív
@@ -1573,7 +1613,7 @@
     DOW: DOW, DEF_SEASONS: DEF_SEASONS, wkNight: wkNight, arrivalOk: arrivalOk, departureOk: departureOk, firstBookable: firstBookable, lastBookable: lastBookable,
     depositFor: depositFor, depositText: depositText, isPreview: isPreview, DEFS: DEFS, getDef: getDef, defaultCfgFor: defaultCfgFor, effectiveCfg: effectiveCfg,
     storedCfg: storedCfg, hasSavedCfg: hasSavedCfg, saveCfg: saveCfg, clearCfg: clearCfg, saveDraft: saveDraft, previewProp: previewProp, mergeCfg: mergeCfg, clone: clone,
-    saveBooking: saveBooking, storageWorks: storageWorks, resetAll: resetAll, bookingNo: bookingNo,
+    saveBooking: saveBooking, forgetGuestData: forgetGuestData, PII_DAYS: PII_DAYS, storageWorks: storageWorks, resetAll: resetAll, bookingNo: bookingNo,
     bookingUrl: bookingUrl, saveHandoff: saveHandoff, takeHandoff: takeHandoff, calendarHtml: calendarHtml, illus: illus, photo: photo,
     AMEN_GROUPS: AMEN_GROUPS, DERIVED_AMEN: DERIVED_AMEN, BABY_AMEN: BABY_AMEN, parseCribs: parseCribs, cribCount: cribCount, cribsOf: cribsOf, cribShortMsg: cribShortMsg, kidBedsOf: kidBedsOf, kidBedShortMsg: kidBedShortMsg, parseKidBeds: parseKidBeds, isKidBedAge: isKidBedAge, KID_BED_MAX_AGE: KID_BED_MAX_AGE, MEALS: MEALS, MEAL_KEYS: MEAL_KEYS, MEAL_PRICED: MEAL_PRICED, MEAL_INCL: MEAL_INCL, MEAL_INCL_KEYS: MEAL_INCL_KEYS, MEAL_FILTERS: MEAL_FILTERS, mealFor: mealFor, AREA: AREA, LANGS: LANGS, PAYM: PAYM, PAYM_MANUAL: PAYM_MANUAL,
     REVIEW_CATS: REVIEW_CATS, wkLabel: wkLabel, defaultMeal: defaultMeal, mealPriceTxt: mealPriceTxt, paySchedule: paySchedule, dueTxt: dueTxt, onsiteOnly: onsiteOnly,

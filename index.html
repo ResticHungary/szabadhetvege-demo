@@ -1,9 +1,22 @@
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org https://cdnjs.cloudflare.com; media-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; worker-src 'none'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<script>
+/* keretezés elleni védelem (kattintás-eltérítés ellen): idegen eredetű keretben az oldal nem kattintható, csak egy
+   „Megnyitás új lapon” link látszik. A saját eredetű keret (a beállító felület előnézete) szabad. GitHub Pages-en
+   fejléc (frame-ancestors, X-Frame-Options) nem adható, a frame-ancestors meta-ban nem hat, ezért JS. */
+(function(){var w=window,d=document,L=location,ok=true;if(L.protocol==="file:")return;
+try{if(w.top!==w.self){ok=w.top.location.origin===L.origin&&w.parent.location.origin===L.origin;var ao=L.ancestorOrigins;if(ao)for(var i=0;i<ao.length;i++)if(ao[i]!==L.origin)ok=false}}catch(e){ok=false}
+if(ok)return;d.documentElement.classList.add("xfr");
+var s=d.createElement("style");s.textContent="html.xfr body>*:not(#xfr-cover){visibility:hidden!important}html.xfr body{overflow:hidden!important}#xfr-cover{position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;background:#fff;color:#17221D;font:16px/1.4 system-ui,sans-serif;text-align:center}#xfr-cover a{color:#1D4A42;font-weight:700}";(d.head||d.documentElement).appendChild(s);
+function block(e){var c=d.getElementById("xfr-cover");if(!c||!c.contains(e.target)){e.preventDefault();e.stopImmediatePropagation()}}
+["click","dblclick","auxclick","contextmenu","mousedown","mouseup","pointerdown","pointerup","touchstart","touchend","keydown","keypress","submit","input","change"].forEach(function(t){w.addEventListener(t,block,{capture:true,passive:false})});
+function cover(){if(d.getElementById("xfr-cover"))return;var c=d.createElement("div");c.id="xfr-cover";var p=d.createElement("p");p.textContent="Biztonsági okból ez az oldal más weboldalba ágyazva nem használható.";var a=d.createElement("a");a.href=L.href;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Megnyitás új lapon";c.appendChild(p);c.appendChild(a);d.body.appendChild(c)}
+if(d.body)cover();else d.addEventListener("DOMContentLoaded",cover)})();
+</script>
 <title>Szabad Hétvége</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="Szabad Hétvége: vidéki szállások keresése. A legtöbb szállás itt is foglalható, a szállás saját foglalójával; a foglalás közvetlenül a szállásadónál jön létre, jutalék nélkül. Teszt-weboldal.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Source+Sans+3:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="fonts/betuk-b.css">
 <script>
 /* animációk csak akkor, ha az IntersectionObserver létezik és nincs reduced-motion; különben a tartalom végig látszik */
 (function(){try{var d=document.documentElement;if("IntersectionObserver" in window&&!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)){d.classList.add("js-anim");setTimeout(function(){if(!window.__rvReady)d.classList.add("rv-done")},4000)}}catch(e){}})();
@@ -242,7 +255,7 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
 .top{position:relative;overflow:hidden}
 .top .heroart{position:absolute;inset:0;z-index:0}
 .top .heroart img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:70% 50%;display:block;animation:kb 26s ease-in-out infinite alternate;transform-origin:70% 60%}
-/* 12-07 Robi: főoldali háttérvideó (demó: a Kuckó videója), ráközelítés nélkül; csökkentett mozgásnál marad a kép */
+/* főoldali háttérvideó (demó: a Kuckó videója), ráközelítés nélkül; csökkentett mozgásnál marad a kép */
 .top.has-video{min-height:min(56.25vw, 88vh)}
 .top .heroart video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;display:block}
 .top .heroart::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg, rgba(10,28,24,.9) 0%, rgba(10,28,24,.68) 42%, rgba(10,28,24,.12) 100%), linear-gradient(0deg, rgba(10,28,24,.45) 0%, rgba(10,28,24,0) 40%)}
@@ -834,8 +847,8 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
   var lastXs = [], LM = null, LG = null;
   function loadLeaflet(cb){
     if(window.L) return cb(true);
-    var css = document.createElement("link"); css.rel = "stylesheet"; css.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.appendChild(css);
-    var js = document.createElement("script"); js.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js";
+    var css = document.createElement("link"); css.rel = "stylesheet"; css.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; css.integrity = "sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw=="; css.crossOrigin = "anonymous"; css.referrerPolicy = "no-referrer"; document.head.appendChild(css);
+    var js = document.createElement("script"); js.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"; js.integrity = "sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g=="; js.crossOrigin = "anonymous"; js.referrerPolicy = "no-referrer";
     js.onload = function(){ cb(!!window.L); }; js.onerror = function(){ cb(false); }; document.head.appendChild(js);
   }
   function drawMap(){
