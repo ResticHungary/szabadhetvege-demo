@@ -242,6 +242,9 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
 .top{position:relative;overflow:hidden}
 .top .heroart{position:absolute;inset:0;z-index:0}
 .top .heroart img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:70% 50%;display:block;animation:kb 26s ease-in-out infinite alternate;transform-origin:70% 60%}
+/* 12-07 Robi: főoldali háttérvideó (demó: a Kuckó videója), ráközelítés nélkül; csökkentett mozgásnál marad a kép */
+.top.has-video{min-height:min(56.25vw, 88vh)}
+.top .heroart video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;display:block}
 .top .heroart::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg, rgba(10,28,24,.9) 0%, rgba(10,28,24,.68) 42%, rgba(10,28,24,.12) 100%), linear-gradient(0deg, rgba(10,28,24,.45) 0%, rgba(10,28,24,0) 40%)}
 .top .wrap{position:relative;z-index:1}
 .search{position:relative;z-index:2;animation:rise .8s ease .3s backwards}
@@ -262,6 +265,18 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
 
 <header class="top">
   <div class="heroart"><img src="img/hero-portal.jpg" alt="Vidéki vendégházak a dombok és erdők között" loading="eager" fetchpriority="high" decoding="async" onerror="this.parentNode.remove()"></div>
+  <script>
+  (function(){ var art = document.querySelector(".top .heroart"); if(!art) return;
+    try { if(matchMedia("(prefers-reduced-motion: reduce)").matches) return; } catch(e) {}
+    var v = document.createElement("video"); v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true; v.setAttribute("muted", ""); v.setAttribute("playsinline", "");
+    v.preload = "metadata"; v.poster = "img/hero-portal.jpg"; v.setAttribute("aria-hidden", "true"); v.id = "top-video";
+    v.addEventListener("error", function(){ v.remove(); art.parentNode.classList.remove("has-video"); }, true);
+    var s = document.createElement("source"); s.src = "img/videok/bukki-kucko.mp4"; s.type = "video/mp4";
+    s.addEventListener("error", function(){ v.remove(); art.parentNode.classList.remove("has-video"); });
+    v.appendChild(s); art.appendChild(v); art.parentNode.classList.add("has-video");
+    var pr = v.play && v.play(); if(pr && pr.catch) pr.catch(function(){});
+  })();
+  </script>
   <div class="wrap">
     <div class="brandrow">
       <a class="logo" href="./" id="logo-link">

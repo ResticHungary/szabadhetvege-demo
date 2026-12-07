@@ -136,11 +136,40 @@ legend{font-size:.82rem;font-weight:700;padding:0;margin-bottom:4px}
 .swatch i{width:24px;height:24px;border-radius:50%;display:block}
 .swatch[aria-pressed="true"]{outline:3px solid var(--ink);outline-offset:1px}
 .lays{display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 160px), 1fr));gap:8px;margin-top:6px}
-.lays label{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;gap:8px;align-items:flex-start;cursor:pointer;background:var(--paper)}
+.lays .lay-card{border:1px solid var(--line);border-radius:10px;background:var(--paper);display:flex;flex-direction:column;min-width:0}
+.lays label{padding:8px 10px 6px;display:flex;gap:8px;align-items:flex-start;cursor:pointer;flex:1 1 auto}
 .lays input{margin-top:3px}
 .lays .lay-in{display:flex;flex-direction:column;gap:2px;min-width:0}
+.lays .lay-prev{display:block;cursor:zoom-in}
 .lays .lay-prev svg{display:block;width:100%;max-width:150px;height:auto;margin-bottom:4px}
-.lays label:has(input:checked){border-color:var(--honey);box-shadow:0 0 0 2px var(--honey)}
+.lays .lay-card:has(input:checked){border-color:var(--honey);box-shadow:0 0 0 2px var(--honey)}
+.lays .lay-big{margin:0 10px 10px;align-self:flex-start}
+/* v16: nagy sablon-előnézet modális ablakban (a szállás élő oldala, a mentetlen beállításokkal) */
+html.big-open{overflow:hidden}
+.bigpv{width:92vw;height:92vh;max-width:none;max-height:none;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.bigpv[open]{display:flex;flex-direction:column}
+.bigpv::backdrop{background:rgba(16,20,14,.62)}
+.bigpv .bh{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 14px;border-bottom:1px solid var(--line);flex:none}
+.bigpv .bh h2{font-size:1.15rem;margin:0;flex:1 1 auto;min-width:0}
+.bigpv .bh .cnt{color:var(--muted);font-size:.88rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bigpv .seg{display:inline-flex;border:1.5px solid var(--line);border-radius:999px;overflow:hidden}
+.bigpv .seg button{font:inherit;font-size:.86rem;font-weight:700;border:0;background:transparent;color:var(--ink);padding:5px 12px;min-height:34px;cursor:pointer}
+.bigpv .seg button[aria-pressed="true"]{background:var(--pine);color:var(--pine-ink)}
+.bigpv .bdesc{margin:0;padding:6px 14px;font-size:.86rem;color:var(--muted);border-bottom:1px solid var(--line);flex:none}
+.bigpv .stage{position:relative;flex:1 1 auto;min-height:0;overflow:hidden;background:var(--surface-2)}
+.bigpv .stage iframe{position:absolute;top:0;left:0;border:0;background:var(--paper);transform-origin:0 0}
+.bigpv .stage.mob iframe{box-shadow:0 0 0 1px var(--line), 0 8px 30px rgba(0,0,0,.18)}
+.bigpv .bf{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid var(--line);flex:none}
+.bigpv .bf .sp{flex:1 1 auto}
+@media (max-width: 600px){
+  .bigpv{width:100vw;height:100vh;height:100dvh;border-radius:0;border:0;margin:0}
+  .bigpv .bh{padding:8px 10px}
+  .bigpv .bdesc{display:none}
+  .bigpv .bf{padding:8px 10px;gap:6px}
+  .bigpv .bf .sp{display:none}
+  .bigpv .bf .btn{flex:1 1 0;padding:5px 8px;min-height:40px;font-size:.88rem}
+  .bigpv .bf #big-pick{flex-basis:100%}
+}
 .lp-bg{fill:var(--surface-2)} .lp-img{fill:#8DA37E} .lp-txt{fill:var(--line)} .lp-acc{fill:var(--honey)} .lp-card{fill:var(--paper);stroke:var(--line);stroke-width:1} .lp-book{fill:var(--paper);stroke:var(--honey);stroke-width:2}
 .errs{background:var(--busy-bg);border:1px solid var(--busy);border-radius:10px;padding:10px 14px;margin:0 0 14px;font-size:.92rem}
 .errs ul{margin:4px 0 0;padding-left:18px}
@@ -249,6 +278,22 @@ footer .wrap{padding-block:16px 26px}
 
 <footer><div class="wrap">Szabad Hétvége, teszt-weboldal. A beállítások ebben a böngészőben tárolódnak; a fizetési fiók és a számlaszám kitalált, szimulált.</div></footer>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<dialog class="bigpv" id="big" role="dialog" aria-modal="true" aria-labelledby="big-t" aria-describedby="big-d">
+  <div class="bh">
+    <h2 id="big-t">Nagy előnézet</h2>
+    <span class="cnt" id="big-n" aria-live="polite"></span>
+    <span class="seg" role="group" aria-label="Nézet"><button type="button" id="big-desk" aria-pressed="true">Asztali</button><button type="button" id="big-mob" aria-pressed="false">Mobil</button></span>
+    <button type="button" class="btn line small" id="big-x">Bezárás</button>
+  </div>
+  <p class="bdesc" id="big-d">A szállásod élő oldala ebben a sablonban, a még NEM mentett beállításaiddal. A választás itt nem ment: a Mentés gombbal véglegesíted.</p>
+  <div class="stage" id="big-stage"><iframe id="big-fr" title="A szállásoldal nagy előnézete"></iframe></div>
+  <div class="bf">
+    <button type="button" class="btn line small" id="big-prev">‹ Előző sablon</button>
+    <button type="button" class="btn line small" id="big-next">Következő sablon ›</button>
+    <span class="sp"></span>
+    <button type="button" class="btn" id="big-pick">Ezt választom</button>
+  </div>
+</dialog>
 
 <script src="data.js"></script>
 <script>
@@ -510,8 +555,9 @@ footer .wrap{padding-block:16px 26px}
       '<div class="vidslot" id="video-slot" data-video-slot>' + videoSlotHtml() + '</div></fieldset>' +
       '<fieldset><legend>Sablon' + badge("pro") + '</legend><div class="lays" id="look-layout">' +
         LAY_OPTS.map(function(o){
-          var id = fid("look.layout") + "-" + o[0]; return '<label for="' + id + '" data-lay="' + o[0] + '"><input type="radio" name="' + fid("look.layout") + '" id="' + id + '" data-k="look.layout" data-t="str" value="' + o[0] + '"' + (L.layout === o[0] ? " checked" : "") + '>' +
-            '<span class="lay-in"><span class="lay-prev" aria-hidden="true">' + layPreview(o[0]) + '</span><b>' + o[1] + '</b><span class="hint">' + o[2] + '</span></span></label>'; }).join("") +
+          var id = fid("look.layout") + "-" + o[0]; return '<div class="lay-card" data-lay-card="' + o[0] + '"><label for="' + id + '" data-lay="' + o[0] + '"><input type="radio" name="' + fid("look.layout") + '" id="' + id + '" data-k="look.layout" data-t="str" value="' + o[0] + '"' + (L.layout === o[0] ? " checked" : "") + '>' +
+            '<span class="lay-in"><span class="lay-prev" aria-hidden="true" data-big-prev="' + o[0] + '" title="Kattints a nagy előnézethez">' + layPreview(o[0]) + '</span><b>' + o[1] + '</b><span class="hint">' + o[2] + '</span></span></label>' +
+            '<button type="button" class="btn line small lay-big" data-big="' + o[0] + '" id="big-open-' + o[0] + '" aria-haspopup="dialog" aria-label="Nagy előnézet: ' + o[1] + '">Nagy előnézet</button></div>'; }).join("") +
       '</div></fieldset>';
   }
   function pMegjelenes(){
@@ -742,15 +788,79 @@ footer .wrap{padding-block:16px 26px}
   }
 
   /* ---------- előnézet (mentetlen vázlatból) ---------- */
-  var pvT = null, pvN = 0;
+  var pvT = null, pvN = 0, BIG = null;
+  function pvUrl(){ return "szallas.html?szallas=" + encodeURIComponent(propId) + "&elonezet=1&v=" + (++pvN); }
   function preview(now){
     clearTimeout(pvT);
     pvT = setTimeout(function(){
+      if(BIG) return;   /* amíg a nagy előnézet nyitva van, a vázlatot az írja (a lapozott sablonnal); bezáráskor visszaáll */
       S.saveDraft(propId, D);
-      var u = "szallas.html?szallas=" + encodeURIComponent(propId) + "&elonezet=1&v=" + (++pvN);
+      var u = pvUrl();
       $("#pv").src = u + "#foglalas"; $("#pv-open").href = u;
     }, now ? 0 : 700);
   }
+
+  /* ---------- v16: nagy sablon-előnézet (ugyanaz az elonezet=1 vázlat-út, a lapozott sablonnal) ---------- */
+  var bigDlg = $("#big"), bigFr = $("#big-fr"), bigStage = $("#big-stage");
+  function layIdx(k){ for(var i = 0; i < LAY_OPTS.length; i++) if(LAY_OPTS[i][0] === k) return i; return 0; }
+  function bigFit(){
+    if(!BIG) return;
+    var w = bigStage.clientWidth, h = bigStage.clientHeight, st = bigFr.style;
+    bigStage.classList.toggle("mob", BIG.mode === "mob");
+    if(BIG.mode === "mob"){
+      var mw = Math.min(390, w); st.transform = "none"; st.width = mw + "px"; st.height = h + "px"; st.left = Math.max(0, Math.round((w - mw) / 2)) + "px";
+    } else {
+      var sc = Math.min(1, w / 1280); st.width = "1280px"; st.height = Math.ceil(h / sc) + "px"; st.transform = sc < 1 ? "scale(" + sc + ")" : "none"; st.left = Math.max(0, Math.round((w - 1280) / 2)) + "px";
+    }
+    $("#big-desk").setAttribute("aria-pressed", String(BIG.mode !== "mob")); $("#big-mob").setAttribute("aria-pressed", String(BIG.mode === "mob"));
+  }
+  function bigShow(i){
+    var n = LAY_OPTS.length; i = (i + n) % n; BIG.i = i;
+    var o = LAY_OPTS[i], c = S.clone(D); c.look.layout = o[0];
+    clearTimeout(pvT); S.saveDraft(propId, c);
+    $("#big-t").textContent = "Nagy előnézet: " + o[1] + (D.look.layout === o[0] ? " (most ez van kiválasztva)" : "");
+    $("#big-n").textContent = (i + 1) + " / " + n;
+    bigFr.title = "A szállásoldal nagy előnézete, " + o[1] + " sablon, a mentetlen beállításokkal";
+    bigFr.setAttribute("data-lay", o[0]);
+    $("#big-pick").setAttribute("aria-label", "Ezt választom: " + o[1]);
+    bigFr.src = pvUrl();
+    bigFit();
+  }
+  function bigOpen(k, back){
+    if(BIG || !bigDlg || typeof bigDlg.showModal !== "function") return;
+    BIG = {i:layIdx(k), back:back, mode:(window.innerWidth >= 700 ? "desk" : "mob")};
+    document.documentElement.classList.add("big-open");
+    bigDlg.showModal(); bigShow(BIG.i); $("#big-next").focus();
+  }
+  function bigClose(){ if(bigDlg.open) bigDlg.close(); }
+  bigDlg.addEventListener("close", function(){
+    if(!BIG) return;
+    var back = BIG.back; BIG = null;
+    document.documentElement.classList.remove("big-open");
+    bigFr.src = "about:blank"; S.saveDraft(propId, D);   /* a vázlat újra a szerkesztett állapot */
+    var f = back && document.querySelector(back); if(f) f.focus();
+  });
+  bigDlg.addEventListener("click", function(e){ if(e.target === bigDlg) bigClose(); });   /* a háttérre (a keret mellé) kattintás zár */
+  $("#big-x").addEventListener("click", bigClose);
+  $("#big-prev").addEventListener("click", function(){ bigShow(BIG.i - 1); });
+  $("#big-next").addEventListener("click", function(){ bigShow(BIG.i + 1); });
+  $("#big-desk").addEventListener("click", function(){ BIG.mode = "desk"; bigFit(); });
+  $("#big-mob").addEventListener("click", function(){ BIG.mode = "mob"; bigFit(); });
+  $("#big-pick").addEventListener("click", function(){
+    var k = LAY_OPTS[BIG.i][0], nm = LAY_OPTS[BIG.i][1];
+    BIG.back = "#" + fid("look.layout") + "-" + k;
+    if(D.look.layout !== k){ D.look.layout = k; renderAll(); }
+    bigClose(); preview(true);
+    toast("Kiválasztva: " + nm + ". A vendégek a Mentés után látják.");
+  });
+  window.addEventListener("resize", bigFit);
+  document.addEventListener("click", function(e){
+    var b = e.target.closest("[data-big]");
+    if(b){ bigOpen(b.getAttribute("data-big"), "#big-open-" + b.getAttribute("data-big")); return; }
+    var sk = e.target.closest("[data-big-prev]");
+    /* a vázlatra kattintás a rádiót is kiválasztja (a címke dolga); a nagy előnézet a kiválasztás és az újrarajzolás UTÁN nyílik */
+    if(sk){ var k = sk.getAttribute("data-big-prev"); setTimeout(function(){ bigOpen(k, "#" + fid("look.layout") + "-" + k); }, 0); }
+  });
 
   /* ---------- változások ---------- */
   function changed(rerender){ if(rerender) renderAll(); else afterRender(); preview(); }

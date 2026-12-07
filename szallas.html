@@ -367,7 +367,10 @@ legend{font-family:var(--f-display);font-size:1.1rem;padding:0;margin-bottom:6px
 html.adatlap body{padding-bottom:72px}
 @media (max-width: 400px){ .dbar #dbar-ext{padding-inline:14px;font-size:.9rem} }
 .hero .art{overflow:hidden}
-.hero .art>svg,.hero .art>.ph{transform-origin:65% 55%;animation:kb 28s ease-in-out infinite alternate}
+.hero .art>svg,.hero .art>.ph:not(video){transform-origin:65% 55%;animation:kb 28s ease-in-out infinite alternate}
+/* 12-07 Robi: a videó nem kap ráközelítést (remegett tőle), a fejléc a 16:9-hez igazodik, az átmenet csak a szöveg mögött sötétít */
+.hero[data-hero="video"]{min-height:min(56.25vw, 88vh)}
+.hero[data-hero="video"]::after{background:linear-gradient(90deg, rgba(18,28,20,.72) 0%, rgba(18,28,20,.4) 32%, rgba(18,28,20,0) 58%)}
 .hero .wrap>*{animation:rise .8s ease backwards}
 .hero .wrap>*:nth-child(1){animation-delay:.05s}.hero .wrap>*:nth-child(2){animation-delay:.15s}.hero .wrap>*:nth-child(3){animation-delay:.25s}.hero .wrap>*:nth-child(4){animation-delay:.35s}.hero .wrap>*:nth-child(5){animation-delay:.45s}
 .portal:not([hidden]){animation:slideDown .55s ease backwards}
