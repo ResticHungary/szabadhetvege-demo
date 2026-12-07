@@ -738,7 +738,7 @@
     return l[0] || null;
   }
 
-  /* =================== több lovarda, admin, meghívó (megrendelő =================== */
+  /* =================== több lovarda, admin, meghívó (megrendelő) =================== */
   /* Tároló: { verzio, aktiv, kovId, lovardak: [{ id, nev, adat }], szemelyek: [{ id, nev, email, telefon,
      tagsagok: [{ lovardaId, szerep, ref }] }], meghivok: [...] }. Egy lovarda adata = egy mintaAdat-alakú objektum,
      ezért a lovardák adatai fizikailag külön élnek. */
@@ -978,6 +978,18 @@
     if (!f.fizetesIgazolas.megkapta) f.fizetesIgazolas.megkapta = most;
     return { ok: true, rendezes: oraRendezes(S, f, most) };
   }
+  /* Lemondás: CSAK az óra kezdete előtt. Elkezdett vagy lezajlott órát nem lehet lemondani, csak rendezni
+     (igazolás, fizetés) — különben a lemondás eltüntetné a függő állapotot. */
+  function lemondhatoE(f, most) {
+    return !!f && f.allapot !== 'lemondva' && mostPerc(most) < oraKezdetPerc(f);
+  }
+  function foglalasLemond(S, fid, most) {
+    var f = keres(S.foglalasok, fid);
+    if (!f || f.allapot === 'lemondva') return { ok: false, hiba: 'Nincs ilyen (aktív) óra ebben a lovardában.' };
+    if (!lemondhatoE(f, most)) return { ok: false, hiba: 'Az óra már elkezdődött vagy lezajlott: nem mondható le, csak rendezhető (igazolás, fizetés).' };
+    f.allapot = 'lemondva'; f.lemondva = most;
+    return { ok: true };
+  }
   function tanuloRendezetlenOrai(S, tid, most) {
     return (S.foglalasok || []).filter(function (f) { return f.tanuloId === tid && f.allapot !== 'lemondva' && oraRendezes(S, f, most).rendezetlen; })
       .sort(function (a, b) { return oraKezdetPerc(a) - oraKezdetPerc(b); });
@@ -1102,8 +1114,14 @@
     for (var i = 0; i < 7; i++) { var d = napHozzaad(h, i); if (loNapiPerc(S, loId, d, kiveveId) > 0) ki.push(d); }
     return ki;
   }
+  /* A heti nap-keret: 0 = a ló nem dolgozik (minden napon piros). Csak a hiányzó érték (régi adat) számít korlátlannak (7). */
+  function hetiMaxNapja(lo) {
+    var x = lo ? lo.hetiMaxNap : null, n = Number(x);
+    return (x == null || x === '' || !isFinite(n)) ? 7 : Math.max(0, Math.min(7, Math.floor(n)));
+  }
   function hetiNapKeretHiba(S, lo, datum, kiveveId) {
-    var max = +lo.hetiMaxNap || 7;
+    var max = hetiMaxNapja(lo);
+    if (max <= 0) return lo.nev + ' heti nap-kerete 0 nap: ezen a héten nem dolgozik.';
     var napok = loHetiMunkanapjai(S, lo.id, datum, kiveveId);
     if (napok.indexOf(datum) < 0 && napok.length >= max) return lo.nev + ' heti nap-keretét túllépné: ezen a héten már ' + napok.length + ' napon dolgozik, a maximum ' + max + ' nap.';
     return null;
@@ -1113,7 +1131,8 @@
     if (!lo) return h;
     if ((lo.pihenonapok || []).indexOf(datum) >= 0) h.push(lo.nev + ' ezen a napon pihenőnapos.');
     var max = (+lo.maxNapiOra || 0) * 60, eddig = loNapiPerc(S, loId, datum, kiveveId);
-    if (eddig + perc > max) h.push(lo.nev + ' napi keretét túllépné: ' + (eddig / 60) + ' óra már foglalt, a maximum ' + (+lo.maxNapiOra || 0) + ' óra.');
+    if (max <= 0) h.push(lo.nev + ': nincs napi keret beállítva (0 óra), így nem mehet órára.');
+    else if (eddig + perc > max) h.push(lo.nev + ' napi keretét túllépné: ' + (eddig / 60) + ' óra már foglalt, a maximum ' + (+lo.maxNapiOra || 0) + ' óra.');
     var hk = hetiNapKeretHiba(S, lo, datum, kiveveId);
     if (hk) h.push(hk);
     return h;
@@ -1126,12 +1145,14 @@
     if (!lo) return null;
     perc = +perc || 60;
     var max = (+lo.maxNapiOra || 0) * 60, eddig = loNapiPerc(S, loId, datum, kiveveId);
-    var napok = loHetiMunkanapjai(S, loId, datum, kiveveId), hetiMax = +lo.hetiMaxNap || 7;
+    var napok = loHetiMunkanapjai(S, loId, datum, kiveveId), hetiMax = hetiMaxNapja(lo);
     var ki = { eddigPerc: eddig, maxPerc: max, hetiNap: napok.length + (napok.indexOf(datum) < 0 && eddig > 0 ? 1 : 0), hetiMax: hetiMax, ok: '' };
     function v(kod, ok) { ki.kod = kod; ki.ok = ok || TERHELES_SZOVEG[kod]; ki.szoveg = TERHELES_SZOVEG[kod]; return ki; }
     if ((lo.pihenonapok || []).indexOf(datum) >= 0) return v('piros', 'pihenőnap');
+    if (hetiMax <= 0) return v('piros', 'heti 0 nap: a ló nem dolgozik');
     if (napok.indexOf(datum) < 0 && napok.length >= hetiMax) return v('piros', 'a heti nap-keret elfogyott (' + napok.length + ' / ' + hetiMax + ' nap)');
-    if (max <= 0 || eddig >= max) return v('piros', 'a napi keret betelt');
+    if (max <= 0) return v('piros', 'nincs napi keret beállítva');
+    if (eddig >= max) return v('piros', 'a napi keret betelt');
     if (eddig + perc > max) return v('piros', 'ez az óra már nem fér bele');
     if (max - eddig <= 60) return v('narancs');
     var a = eddig / max;
@@ -1177,7 +1198,7 @@
         napok.push({ datum: d, perc: p, pihenonap: (l.pihenonapok || []).indexOf(d) >= 0, szin: terhelesSzin(S, l.id, d, 60) });
       }
       return { lo: l, napok: napok, hetiOra: ossz / 60, munkanap: napok.filter(function (x) { return x.perc > 0; }).length,
-               hetiMaxNap: +l.hetiMaxNap || 7, maxNapiOra: +l.maxNapiOra || 0 };
+               hetiMaxNap: hetiMaxNapja(l), maxNapiOra: +l.maxNapiOra || 0 };
     });
   }
 
@@ -1297,11 +1318,12 @@
   /* ---------- lovász napi lista: alaplista a tartásmód szerint, SABLON (nap / hét), egyszeri eltérés ---------- */
   var ALAPLISTA = {
     // javaslat a tartalomra; a sorrend-szabály döntés: előbb kiengedés a karámba, utána almolás
-    boxos: [['06:30', 'Reggeli etetés (boxban)'], ['07:00', 'Itatók ellenőrzése'], ['07:30', 'Lovak ki a karámba'], ['08:00', 'Kitrágyázás, almozás'],
+    // a reggeli etetés után, a kiengedés előtt: egészségügyi átnézés
+    boxos: [['06:30', 'Reggeli etetés (boxban)'], ['06:45', 'Lovak átnézése (étvágy, ivás, trágya, sérülés, sántaság)'], ['07:00', 'Itatók ellenőrzése'], ['07:30', 'Lovak ki a karámba'], ['08:00', 'Kitrágyázás, almozás'],
             ['12:00', 'Déli etetés'], ['16:30', 'Lovak be a boxba'], ['18:00', 'Esti etetés'], ['19:30', 'Istálló zárás, körbenézés']],
-    felrideg: [['06:30', 'Reggeli etetés'], ['07:00', 'Itatók ellenőrzése (télen jégtörés)'], ['07:30', 'Lovak ki a karámba'], ['08:00', 'Kitrágyázás, almozás'],
+    felrideg: [['06:30', 'Reggeli etetés'], ['06:45', 'Lovak átnézése (étvágy, ivás, trágya, sérülés, sántaság)'], ['07:00', 'Itatók ellenőrzése (télen jégtörés)'], ['07:30', 'Lovak ki a karámba'], ['08:00', 'Kitrágyázás, almozás'],
                ['10:00', 'Karám-ellenőrzés (kerítés, sár)'], ['12:00', 'Déli etetés a karámban'], ['17:00', 'Lovak be éjszakára'], ['18:00', 'Esti etetés'], ['19:30', 'Zárás, körbenézés']],
-    rideg: [['07:00', 'Etetés a karámban'], ['07:30', 'Itatók ellenőrzése, télen jégtörés'], ['09:00', 'Karám-ellenőrzés (kerítés, sár)'],
+    rideg: [['07:00', 'Etetés a karámban'], ['07:15', 'Lovak átnézése (étvágy, ivás, trágya, sérülés, sántaság)'], ['07:30', 'Itatók ellenőrzése, télen jégtörés'], ['09:00', 'Karám-ellenőrzés (kerítés, sár)'],
             ['10:00', 'Menedék almozása'], ['13:00', 'Széna utántöltése'], ['17:30', 'Esti etetés a karámban'], ['19:00', 'Körbenézés, létszám']]
   };
   function alaplista(S, tartasmod) {
@@ -1769,6 +1791,7 @@
     ERTESITES_ELSO_PERC: ERTESITES_ELSO_PERC, ERTESITES_ISMETLES_PERC: ERTESITES_ISMETLES_PERC,
     datumE: datumE, idoE: idoE, egeszE: egeszE, mostPerc: mostPerc, percIdopont: percIdopont, oraVegePerc: oraVegePerc,
     tanuloKiskoru: tanuloKiskoru, fizetoKulcs: fizetoKulcs, atvevoKulcs: atvevoKulcs, oraRendezes: oraRendezes, oraIgazol: oraIgazol,
+    lemondhatoE: lemondhatoE, foglalasLemond: foglalasLemond, hetiMaxNapja: hetiMaxNapja,
     oraFizetve: oraFizetve, oraMegkaptam: oraMegkaptam, tanuloRendezetlenOrai: tanuloRendezetlenOrai, foglalasFuggo: foglalasFuggo,
     kovetkezoOra: kovetkezoOra, ertesitesek: ertesitesek, ertesitesekNekem: ertesitesekNekem,
     berletTipusEllenorzes: berletTipusEllenorzes, berletTipusMent: berletTipusMent, berletTipusTorol: berletTipusTorol, berletKiad: berletKiad,
