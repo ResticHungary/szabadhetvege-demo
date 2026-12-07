@@ -256,6 +256,11 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
 .card{transition:transform .28s ease, box-shadow .28s ease}
 .card .pic{overflow:hidden}
 .card .pic .illus,.card .pic .ph{transition:transform .7s ease}
+/* v17: videós főkép a keresési kártyán (a képsor első tétele a videó) */
+.card .pic video.ph{background:#1a221c}
+.card .pic-v .vplay{z-index:1}
+.feat-cap{margin:6px 0 0;font-size:.82rem;color:var(--muted)}
+.feat-demo{font-size:.82rem}
 @media (hover:hover){
   .card:hover{transform:translateY(-3px);box-shadow:var(--shadow)}
   .card:hover .pic .illus,.card:hover .pic .ph{transform:scale(1.06)}
@@ -338,7 +343,7 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
 
 <section class="wrap feat" id="feat" aria-labelledby="feat-t">
   <div class="feat-head">
-    <div><h2 id="feat-t">Kiemelt szállások</h2><p id="feat-note">A „Kiemelt” jelölésű szállások fizetett kiemelést kaptak; a találati lista sorrendjét ez nem befolyásolja.</p></div>
+    <div><h2 id="feat-t">Kiemelt szállások</h2><p id="feat-note">A „Kiemelt” jelölésű szállások fizetett kiemelést kaptak. Itt minden betöltéskor más kiemeltek, más sorrendben látszanak. A találati listában („Ajánlott” sorrendnél) legfeljebb 3, a keresésnek megfelelő és szabad kiemelt kerül felülre; a többi a szokásos helyén marad, jelölve.</p><p class="feat-cap" id="feat-cap" hidden></p></div>
     <div class="feat-nav"><button type="button" class="btn ghost" id="feat-prev" aria-label="Előző kiemelt szállás" aria-controls="feat-row">‹</button><button type="button" class="btn ghost" id="feat-next" aria-label="Következő kiemelt szállás" aria-controls="feat-row">›</button></div>
   </div>
   <div class="feat-row" id="feat-row" role="list"></div>
@@ -440,6 +445,12 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
   function reveal(el){ if(io && el){ el.classList.add("rv"); io.observe(el); } }
   var animNext = true; /* az első kirajzolásnál, kereséskor és módváltáskor animálunk, szűrőnél nem */
   var WIN_LIMIT = 6;   /* a "Mikor tudok menni?" módban ennyi időpontot mutatunk szállásonként; ha ennyi van, "6+" a felirat */
+  /* v17: a kiemelés véletlenje: ?seed=<szám> esetén determinisztikus (mérhető), egyébként betöltésenként új;
+     ?demo-kiemeles=1: a 20 kitalált demó-kiemelt szállás is megjelenik (főoldali sáv + keresés) */
+  var Q0 = {}; try { new URLSearchParams(location.search).forEach(function(v, k){ Q0[k] = v; }); } catch(e){}
+  var DEMO = S.demoMode(), SEED_GIVEN = /^\d{1,10}$/.test(Q0.seed || ""), SEED = SEED_GIVEN ? (+Q0.seed) >>> 0 : S.newSeed();
+  document.documentElement.setAttribute("data-feat-seed", String(SEED));
+  if(DEMO) document.documentElement.setAttribute("data-demo-kiemeles", "1");
   var st = { mode:"datum", region:"", from:"", to:"", adults:2, children:0, nights:2, mmode:"hetvege", weeks:8, flex:0, ages:[], cribFor:[], kidFor:[], picks:{}, upick:{} };
   var BABY_AGE = 3; /* a keresőben ennyi év alatt (0-2 évesek) jelölhető a babaágy (a szállásoldalon a szállásadó beállítása dönt) */
 
@@ -685,8 +696,12 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
     var dhref = S.esc(S.detailUrl(p, dt && dt.from, dt && dt.to, st.adults, st.children, dt && dt.units, curX()));
     var ddata = p.id+'|'+(dt ? dt.from+'|'+dt.to+'|'+(dt.units||[]).join(",") : '||');
     var unitMeta = p.multi ? '<span>'+p.units.length+' lakóegység</span><span>összesen legfeljebb '+p.maxGuests+' fő</span>' : '<span>Legfeljebb '+p.maxGuests+' fő</span><span>'+p.rooms+' hálószoba</span>';
-    return '<article class="card" aria-labelledby="t-'+p.id+'" data-prop="'+p.id+'">' +
-      '<a class="pic" href="'+dhref+'" data-detail="'+ddata+'" tabindex="-1" aria-hidden="true">'+S.photo('img/'+p.id+'.jpg', p.name+', '+p.village+': a szállás borítóképe', p)+'<span class="pic-more">Adatlap</span></a>' +
+    /* v17: ha a szállásadó a videót a képsor első helyére tette, a kártya főképe a videó (állókép + lejátszás-jel) */
+    var seq0 = S.lookSeq(p)[0], vpic = seq0 && typeof seq0 === "object" && seq0.video;
+    var picIn = vpic ? '<video class="ph cardv" muted loop playsinline preload="none" poster="'+S.esc(seq0.poster)+'" data-src="'+S.esc(seq0.video)+'"></video><span class="vplay" aria-hidden="true"></span>'
+      : S.photo(p.cover || 'img/'+p.id+'.jpg', p.name+', '+p.village+': a szállás borítóképe', p);
+    return '<article class="card" aria-labelledby="t-'+p.id+'" data-prop="'+p.id+'"'+(x.top ? ' data-feat-top="1"' : '')+(p.demo ? ' data-demo="1"' : '')+'>' +
+      '<a class="pic'+(vpic ? ' pic-v' : '')+'" href="'+dhref+'" data-detail="'+ddata+'" tabindex="-1" aria-hidden="true"'+(vpic ? ' data-vcard="1"' : '')+'>'+picIn+'<span class="pic-more">Adatlap</span></a>' +
       '<div class="body"><h3 id="t-'+p.id+'"><a class="dlink" href="'+dhref+'" data-detail="'+ddata+'">'+S.esc(p.name)+'</a></h3>' +
         (S.isFeatured(p) ? '<div class="chips" style="margin:4px 0 2px"><span class="chip feat" data-featured="'+p.id+'" title="Fizetett kiemelés">Kiemelt<span class="sr"> (fizetett kiemelés)</span></span></div>' : '') +
         '<div class="place">'+S.esc(p.village)+', '+S.esc(p.region)+'</div>' +
@@ -721,6 +736,8 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
     [["szabad","#f-free"],["itt","#f-here"],["lemondas","#f-cancel"],["eloleg","#f-nodep"]].forEach(function(f){ if($(f[1]).checked) add(f[0], 1); });
     var am = checkedKeys("data-amen"), ar = checkedKeys("data-area");
     if(am.length) add("felszereltseg", am.join(",")); if(ar.length) add("kornyek", ar.join(","));
+    /* v17: a demó-kapcsoló és a megadott seed megmarad az URL-ben */
+    if(DEMO) add("demo-kiemeles", 1); if(SEED_GIVEN) add("seed", SEED);
     return q.join("&");
   }
   function saveState(y){
@@ -770,7 +787,7 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
     var nAct = needList().length + area.length + [minR, meal, fInc, fCancel, fNodep, fPaym, fLang, maxP, onlyFree, fHere].filter(Boolean).length;
     $("#f-count").textContent = nAct ? nAct + " aktív" : "";
     var adultHidden = [];
-    var xs = S.PROPS.filter(function(p){ return !st.region || p.region===st.region; })
+    var xs = S.PROPS.concat(DEMO ? S.DEMO_PROPS : []).filter(function(p){ return !st.region || p.region===st.region; })
       /* v7: a nem nálunk foglalható szállásnak nincs ellenőrzött értékelése, ezért csillag-minimumra szűrve kimarad (a „Bármennyi” mutatja) */
       .filter(function(p){ return (p.ratingOk ? p.rating >= minR : !minR) && (!meal || S.mealFor(p, meal)) && (!fInc || S.mealSummary(p).kind === fInc) && area.every(function(k){ return p.area.indexOf(k)>=0; }) &&
         (!fCancel || p.cancel.free) && (!fNodep || p.onsiteOnly) && (!fPaym || p.paym.indexOf(fPaym)>=0) && (!fLang || p.langs.indexOf(fLang)>=0) && (!fHere || p.sajatFoglalo); })
@@ -786,6 +803,15 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
       if(sort==="ertekeles") return rt(b.p)-rt(a.p);
       return (b.ok-a.ok) || (rt(b.p)-rt(a.p));
     });
+    /* v17: „Ajánlott” sorrendnél a keresésnek megfelelő ÉS szabad kiemeltekből legfeljebb 3 kerül felülre, véletlen forgással;
+       a többi kiemelt a szokásos helyén marad (jelölve). Ár vagy értékelés szerinti rendezést a kiemelés nem írja felül. */
+    xs.forEach(function(x){ x.top = false; });
+    if(sort==="ajanlott"){
+      var topIds = S.featuredTop(xs.filter(function(x){ return x.ok && S.isFeatured(x.p); }).map(function(x){ return x.p.id; }), SEED);
+      var tops = topIds.map(function(id){ for(var i = 0; i < xs.length; i++) if(xs[i].p.id === id) return xs[i]; }).filter(Boolean);
+      tops.forEach(function(x){ x.top = true; });
+      xs = tops.concat(xs.filter(function(x){ return !x.top; }));
+    }
     var free = xs.filter(function(x){ return x.ok; }).length;
     $("#res-title").textContent = xs.length + " szállás, ebből " + free + (st.mode==="datum" ? " szabad" : " ahol van szabad időpont");
     var pp = st.adults + " felnőtt" + (st.children ? ", " + st.children + " gyerek" : "");
@@ -796,6 +822,7 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
     ra.textContent = an ? (an === 1 ? "1 szállás" : an + " szállás") + " csak felnőtteket fogad, " + (an === 1 ? "ezt" : "ezeket") + " elrejtettük, mert a keresésben gyerek is van" + (an <= 3 ? " (" + adultHidden.map(function(p){ return p.name; }).join(", ") + ")" : "") + "." : "";
     $("#list").innerHTML = xs.length ? xs.map(cardHtml).join("") : '<div class="empty">Ezekkel a szűrőkkel nincs találat. Próbáld meg kevesebb szűrővel vagy másik régióval.</div>';
     var list = $("#list");
+    Array.prototype.forEach.call(list.querySelectorAll(".pic[data-vcard]"), S.mountCardVideo);
     if(animNext){ list.classList.remove("swap"); void list.offsetWidth; list.classList.add("swap"); }
     if(animNext && io){ Array.prototype.forEach.call(list.querySelectorAll(".card"), reveal); }
     animNext = false;
@@ -946,16 +973,24 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
 
   /* ---------- v13: kiemelt szállások sávja (fizetett kiemelés, jelölve); a kártyák képvetítéssel ---------- */
   (function(){
-    var row = $("#feat-row"), fs = S.FEATURED.map(S.getProp).filter(Boolean);
+    /* v17: egyszerre legfeljebb 6, a teljes aktív kiemelt-készletből véletlen kiválasztással és sorrenddel (seedelhető) */
+    var row = $("#feat-row"), fs = S.featuredHome(SEED, DEMO).map(S.getProp).filter(Boolean);
     if(!fs.length){ $("#feat").hidden = true; return; }
+    /* régiónkénti korlát: a fölöttiek várólistán (nem jelennek meg kiemeltként); demó-módban látszik a magyarázat */
+    var stats = S.featRegionStats(DEMO), wait = Object.keys(stats).filter(function(r){ return stats[r].varolista; }), cap = $("#feat-cap");
+    cap.hidden = false;
+    cap.innerHTML = 'Régiónként legfeljebb ' + S.FEAT_REGION_CAP + ' kiemelt hely van; a fölötte jelentkezők várólistára kerülnek, és addig nem jelennek meg kiemeltként.' +
+      (wait.length ? ' <span data-feat-wait="' + wait.map(function(r){ return stats[r].varolista; }).reduce(function(a, b){ return a + b; }, 0) + '">Most várólistán: ' + wait.map(function(r){ return S.esc(r) + ' ' + stats[r].varolista; }).join(", ") + '.</span>' : '') +
+      (DEMO ? ' <span data-demo-note>Bemutató: a kitalált minta-szállások (20 db) csak ebben a nézetben látszanak.</span> <a class="feat-demo" href="index.html">Vissza a normál nézethez</a>'
+            : ' <a class="feat-demo" href="index.html?demo-kiemeles=1" data-demo-link>Bemutató: forgás 20 kitalált minta-szállással</a>');
     row.innerHTML = fs.map(function(p){
-      var srcs = (p.cfg.look.slides && p.cfg.look.slides.length ? p.cfg.look.slides : ["img/" + p.id + ".jpg"]).slice(0, 8), href = S.esc(S.detailUrl(p, null, null, 2, 0));
-      return '<article class="fcard" role="listitem" data-feat="'+p.id+'" aria-labelledby="ft-'+p.id+'"><div class="sw" role="group" aria-roledescription="képvetítés" aria-label="'+S.esc(p.name)+' képei">' +
+      var srcs = S.lookSeq(p).slice(0, 9), href = S.esc(S.detailUrl(p, null, null, 2, 0));
+      return '<article class="fcard" role="listitem" data-feat="'+p.id+'"'+(p.demo ? ' data-demo="1"' : '')+' aria-labelledby="ft-'+p.id+'"><div class="sw" role="group" aria-roledescription="képvetítés" aria-label="'+S.esc(p.name)+' képei">' +
         '<span class="featlbl" data-featured="'+p.id+'">Kiemelt<span class="sr"> (fizetett kiemelés)</span></span>' + S.slidesHtml(srcs, p.name + ", " + p.village) + S.slideCtrls(srcs.length) + '</div>' +
         '<div class="fb"><h3 id="ft-'+p.id+'"><a href="'+href+'">'+S.esc(p.name)+'</a></h3><span class="fplace">'+S.esc(p.village)+', '+S.esc(p.region)+'</span>' +
         '<span class="fprice">'+S.ft(p.basePrice)+'-tól / éj</span>' + S.mealBadge(p) + '</div></article>';
     }).join("");
-    Array.prototype.forEach.call(row.querySelectorAll(".fcard .sw"), function(el, i){ S.initSlides(el, {delay: 5000 + i * 700}); });
+    Array.prototype.forEach.call(row.querySelectorAll(".fcard .sw"), function(el, i){ S.initSlides(el, {delay: 5000 + i * 700, video: "hover"}); });
     function step(d){ var c = row.querySelector(".fcard"); if(!c) return; var w = c.getBoundingClientRect().width + 14; row.scrollBy({left: d * w, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}); }
     $("#feat-prev").addEventListener("click", function(){ step(-1); });
     $("#feat-next").addEventListener("click", function(){ step(1); });

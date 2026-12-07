@@ -687,18 +687,21 @@ html.embed .booking{margin-top:14px}
       (u.amen.indexOf("kutya") < 0 ? '<span class="tag no">Kisállat nem jöhet</span>' : '');
   }
 
-  var heroSrc = p.id === "bukki-kucko" ? "img/kucko-hero.jpg" : "img/" + p.id + ".jpg";
+  var heroSrc = p.id === "bukki-kucko" ? "img/kucko-hero.jpg" : (p.cover || "img/" + p.id + ".jpg");
   /* v13: a fejléc típusa a szállásadói Megjelenés beállításból: egy kép, képvetítés vagy videó (ha a videó nem tölthető be, vetítés) */
   var LOOK = C.look, heroEl = document.querySelector(".hero"), heroMode = embed ? "kep" : LOOK.header;
   var slideSrcs = LOOK.slides && LOOK.slides.length ? LOOK.slides : [heroSrc];
   function heroSlides(fromVideo){
     var old = $("#hero-ctl"); if(old) old.remove();
-    $("#hero-art").innerHTML = S.slidesHtml(slideSrcs, p.name + ", " + p.village, true);
-    heroEl.insertAdjacentHTML("beforeend", '<div class="sw-ctl" id="hero-ctl">' + S.slideCtrls(slideSrcs.length) + '</div>');
-    heroEl.classList.toggle("has-sw", slideSrcs.length > 1);
+    /* v17: a vetítésben a videó-tétel (ha a szállásadó betette) a megadott helyén videóként játszódik; ha a videó-fejléc
+       azért esett vissza vetítésre, mert a videó nem tölthető be, a videó-tétel is kimarad */
+    var seq = S.lookSeq(p, {noVideo: !!fromVideo});
+    $("#hero-art").innerHTML = S.slidesHtml(seq, p.name + ", " + p.village, true);
+    heroEl.insertAdjacentHTML("beforeend", '<div class="sw-ctl" id="hero-ctl">' + S.slideCtrls(seq.length) + '</div>');
+    heroEl.classList.toggle("has-sw", seq.length > 1);
     heroEl.setAttribute("data-hero", "vetites"); heroEl.setAttribute("aria-roledescription", "képvetítés");
     if(fromVideo) heroEl.setAttribute("data-video-fallback", "1");
-    S.initSlides(heroEl, {delay:5000});
+    S.initSlides(heroEl, {delay:5000, video:"auto"});
   }
   function heroVideo(){
     var src = S.videoSrc(LOOK.video); if(!src){ heroSlides(true); return; }

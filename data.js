@@ -144,7 +144,7 @@
       pay: { depositDays: 0, second: { mode: "teljes", pct: 30, days: 7 } },
       pics: { meals: { reggeli: "img/kucko-konyha.jpg" }, amen: { dezsa: "img/kucko-dezsa.jpg", kandallo: "img/kucko-nappali.jpg", kert: "img/kucko-kilatas.jpg" } },
       /* v13: a minta-szállás: képvetítéses fejléc a kuckó-képekből; a videó helye előre kitöltve (a fájl még nincs feltöltve) */
-      look: { header: "video", video: "bukki-kucko.mp4" },
+      look: { header: "video", video: "bukki-kucko.mp4", videoAt: 0 },  /* v17: a videó a képsor első tétele is (a kártyákon főkép) */
       /* három külön lakóegység, különböző felszereltséggel; mindegyiknek saját ára, minimuma és naptára van */
       units: [
         {
@@ -282,7 +282,9 @@
       pics: { amen: { kandallo: "img/matrai-menedek-2-nappali.jpg" } }
     }
   ];
-  function getProp(id) { for (var i = 0; i < PROPS.length; i++) if (PROPS[i].id === id) return PROPS[i]; return null; }
+  var DEMO_PROPS = [], DEMO_PHOTOS = {};  /* v17: a lenti demó-blokk tölti fel */
+  /* v17: a demó-kiemelt szállások (DEMO_PROPS) is elérhetők id alapján, hogy a kártyájuk adatlapja megnyíljon */
+  function getProp(id) { for (var i = 0; i < PROPS.length; i++) if (PROPS[i].id === id) return PROPS[i]; for (var j = 0; j < DEMO_PROPS.length; j++) if (DEMO_PROPS[j].id === id) return DEMO_PROPS[j]; return null; }
 
   /* ---------- lakóegységek ----------
      Minden szállás egységekből áll. Az egy-egységes szállás egyetlen alapértelmezett egységet kap a saját adataiból,
@@ -313,7 +315,7 @@
       beds: p.inclGuests, extraBeds: Math.max(0, p.maxGuests - p.inclGuests), rooms: p.rooms, baths: p.baths,
       basePrice: p.basePrice, weekendPct: p.weekendPct, weekendMode: p.weekendMode === "ft" ? "ft" : "pct", weekendFt: p.weekendFt || 0,
       minNights: p.minNights, minWeekend: p.minWeekend, extraGuestFee: p.extraGuestFee, cleaning: p.cleaning, dogFee: p.dogFee, amen: p.amen.slice(), extras: p.extras.slice(), cribs: cribsOf(p), kidBeds: kidBedsOf(p),
-      img: "img/" + p.id + ".jpg", illus: null
+      img: p.cover || "img/" + p.id + ".jpg", illus: null
     };
   }
 
@@ -348,7 +350,9 @@
         card: { on: true, provider: "Barion", account: "" },
         transfer: { on: true, holder: d.host, account: "00000000-00000000-00000000", days: 3 }, cancelText: d.cancel ? cancelSummary(cancel) : DEF_CANCEL },
       look: { accent: "", welcome: "", billingRequired: true, phoneRequired: true, showNote: true,
-        header: d.look && HEADER_TYPES[d.look.header] ? d.look.header : "kep", slides: defGallery(d), video: d.look && videoOk(d.look.video) ? d.look.video : "", layout: "klasszikus" },
+        header: d.look && HEADER_TYPES[d.look.header] ? d.look.header : "kep", slides: defGallery(d), video: d.look && videoOk(d.look.video) ? d.look.video : "", layout: "klasszikus",
+        /* v17: a videó mint tétel a képsorban: hányadik helyen áll (-1 = nincs a képsorban); független a fejléc-típustól */
+        videoAt: d.look && typeof d.look.videoAt === "number" ? d.look.videoAt : -1 },
       portal: { own: d.sajatFoglalo !== false, url: urlOk(d.kulsoUrl) ? d.kulsoUrl : "" }
     };
   }
@@ -401,11 +405,13 @@
   Object.keys(PHOTO_SETS).forEach(function (id) { PHOTO_SETS[id].forEach(function (x) { IMG_INFO["img/" + x[0] + ".jpg"] = { kind: x[1], cap: x[2], alt: x[3], prop: id }; }); });
   /* egy kép magyar alt-szövege (ismeretlen vagy feltöltött képnél a megadott tartalék) */
   function imgAlt(src, fallback) { var i = IMG_INFO[src]; return i ? i.alt : (fallback || "A szállás képe"); }
-  function photoSet(id) { return (PHOTO_SETS[id] || [[id, "kulso", "A ház", "A szállás borítóképe"]]).map(function (x) { return { src: "img/" + x[0] + ".jpg", kind: x[1], cap: x[2], alt: x[3] }; }); }
+  function photoSet(id) { if (DEMO_PHOTOS[id]) return DEMO_PHOTOS[id].map(function (src) { var i = IMG_INFO[src] || {}; return { src: src, kind: i.kind || "kulso", cap: i.cap || "A ház", alt: i.alt || "A szállás képe" }; });
+    return (PHOTO_SETS[id] || [[id, "kulso", "A ház", "A szállás borítóképe"]]).map(function (x) { return { src: "img/" + x[0] + ".jpg", kind: x[1], cap: x[2], alt: x[3] }; }); }
   var KUCKO_GALLERY = photoSet("bukki-kucko").map(function (x) { return x.src; });
   /* a vetítés alapsora: a szállás saját képei (fő kép + 3 új); más szállás képe nem kerül bele */
   function defGallery(d) {
     if (d.id === "bukki-kucko") return KUCKO_GALLERY.slice();
+    if (DEMO_PHOTOS[d.id]) return DEMO_PHOTOS[d.id].slice();
     return uniq(photoSet(d.id).map(function (x) { return x.src; }).filter(function (x) { return IMG_RE.test(x); }));
   }
   function picMap(v, keys) { var o = {}; if (v && typeof v === "object" && !Array.isArray(v)) Object.keys(v).forEach(function (k) { if (keys.hasOwnProperty(k) && imgOk(v[k])) o[k] = v[k]; }); return o; }
@@ -488,7 +494,9 @@
         billingRequired: bool(sl.billingRequired, true), phoneRequired: bool(sl.phoneRequired, true), showNote: bool(sl.showNote, true),
         /* v13: fejléc (egy kép / vetítés / videó), a vetítés képsorrendje, a videó fájlneve, az elrendezés-sablon; a régi mentésből az alapérték */
         header: HEADER_TYPES[sl.header] ? sl.header : dl.header, slides: sls && sls.length ? sls : dl.slides,
-        video: videoOk(sl.video) ? sl.video : (sl.video === "" ? "" : dl.video), layout: LAYOUTS[sl.layout] ? sl.layout : dl.layout
+        video: videoOk(sl.video) ? sl.video : (sl.video === "" ? "" : dl.video), layout: LAYOUTS[sl.layout] ? sl.layout : dl.layout,
+        /* v17: a régi (v17 előtti) mentésben nincs videoAt: ott az alapérték (a Kuckónál az első hely) */
+        videoAt: typeof sl.videoAt === "number" && isFinite(sl.videoAt) ? Math.max(-1, Math.min(20, Math.round(sl.videoAt))) : dl.videoAt
       };
     }
     var so = sv.portal;
@@ -1329,9 +1337,41 @@
     return svg + '<img class="ph" src="' + esc(src) + '" alt="' + esc(alt) + '" ' + (eager ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"') + ' decoding="async" onerror="this.remove()">';
   }
 
-  /* ---------- v13: kiemelt szállások (fizetett kiemelés: fogyasztóvédelmi okból mindenhol „Kiemelt” jelölést kap) ---------- */
-  var FEATURED = ["bukki-kucko", "tokaji-kuria", "preshaz-a-hegyen"];
-  function isFeatured(p) { return FEATURED.indexOf(p && p.id) >= 0; }
+  /* ---------- v13: kiemelt szállások (fizetett kiemelés: fogyasztóvédelmi okból mindenhol „Kiemelt” jelölést kap) ----------
+     v17 (Robi 12-07: „legyen így”): (1) a főoldalon egyszerre FEAT_HOME (6) kiemelt, oldalbetöltésenként véletlen
+     kiválasztással ÉS sorrenddel a teljes aktív kiemelt-készletből, hogy hosszú távon mindenki egyenlően kerüljön elő;
+     (2) a keresésben a kiemelt csak akkor kerül előre, ha illeszkedik (szűrők + elérhetőség), legfeljebb FEAT_SEARCH_TOP (3),
+     véletlen forgással, a többi kiemelt a szokásos helyén, de jelölve; (3) régiónként legfeljebb FEAT_REGION_CAP aktív
+     kiemelt hely; a fölöttiek (a jelentkezés sorrendjében a későbbiek) várólistán vannak, és NEM jelennek meg kiemeltként.
+     A véletlen seedelhető (?seed=<szám> a főoldalon), így determinisztikusan mérhető. */
+  var FEAT_HOME = 6, FEAT_SEARCH_TOP = 3, FEAT_REGION_CAP = 10;
+  /* a jelentkezés napja dönt a várólistáról: aki előbb kérte, az előbb kap helyet */
+  var FEATURED_REAL = [["bukki-kucko", "2026-09-01"], ["tokaji-kuria", "2026-09-02"], ["preshaz-a-hegyen", "2026-09-03"]];
+  var FEATURED_DEMO = [];  /* a lenti demó-blokk tölti fel */
+  function demoMode() { try { var l = root.location; return !!l && /(^|[?&])demo-kiemeles=1(&|$)/.test(String(l.search)); } catch (e) { return false; } }
+  /* a kiemelt-készlet a demó-kapcsolóval vagy nélküle: [{id, since, region, status: "aktiv" | "varolista", rank}] */
+  function featPool(withDemo) {
+    var all = FEATURED_REAL.concat(withDemo ? FEATURED_DEMO : []).map(function (x, i) { var p = getProp(x[0]); return p ? { id: x[0], since: x[1], region: p.region, n: i } : null; }).filter(Boolean);
+    var byReg = {};
+    all.slice().sort(function (a, b) { return a.since < b.since ? -1 : a.since > b.since ? 1 : a.n - b.n; }).forEach(function (x) {
+      byReg[x.region] = (byReg[x.region] || 0) + 1; x.rank = byReg[x.region]; x.status = x.rank <= FEAT_REGION_CAP ? "aktiv" : "varolista";
+    });
+    return all;
+  }
+  function featActiveIds(withDemo) { return featPool(withDemo).filter(function (x) { return x.status === "aktiv"; }).map(function (x) { return x.id; }); }
+  /* régiónkénti összesítés a magyarázó sorhoz: {régió: {aktiv, varolista}} */
+  function featRegionStats(withDemo) { var o = {}; featPool(withDemo).forEach(function (x) { var r = o[x.region] || (o[x.region] = { aktiv: 0, varolista: 0, cap: FEAT_REGION_CAP }); r[x.status]++; }); return o; }
+  function featStatus(id, withDemo) { var x = featPool(withDemo == null ? demoMode() : withDemo).filter(function (y) { return y.id === id; })[0]; return x ? x.status : null; }
+  /* kiemeltként jelölendő: aktív kiemelt (a várólistás NEM); a demó-szállás csak demó-módban */
+  function isFeatured(p) { return !!p && featStatus(p.id, demoMode() || !!p.demo) === "aktiv"; }
+  var FEATURED = featActiveIds(false);  /* a régi felület kedvéért: a valódi aktív kiemeltek (a demó-blokk után frissül) */
+  /* seedelt keverés (Fisher-Yates a mulberry32-vel); seed nélkül valódi véletlen */
+  function newSeed() { return Math.floor(Math.random() * 4294967296) >>> 0; }
+  function shuffleSeeded(a, seed) { var r = rng(seed >>> 0), o = a.slice(); for (var i = o.length - 1; i > 0; i--) { var j = Math.floor(r() * (i + 1)), t = o[i]; o[i] = o[j]; o[j] = t; } return o; }
+  /* a főoldali sáv: n darab a teljes aktív készletből, véletlen kiválasztással és sorrenddel */
+  function featuredHome(seed, withDemo, n) { return shuffleSeeded(featActiveIds(withDemo), seed).slice(0, n || FEAT_HOME); }
+  /* keresés: az illeszkedő (és elérhető) kiemeltek közül legfeljebb FEAT_SEARCH_TOP kerül felülre, véletlen forgással */
+  function featuredTop(ids, seed, n) { return shuffleSeeded(ids.slice(), (seed ^ 0x5bd1e995) >>> 0).slice(0, n == null ? FEAT_SEARCH_TOP : n); }
 
   /* ---------- v13: képvetítés (adatlap-fejléc, kiemelt kártyák): áttűnés, nyilak, pöttyök, érintés, szünet hoverre,
      prefers-reduced-motion alatt nincs automatikus lapozás ---------- */
@@ -1343,11 +1383,29 @@
     ".sw-dots button{pointer-events:auto;width:24px;height:24px;min-height:0;padding:0;border:0;background:transparent;cursor:pointer;display:grid;place-items:center}" +
     ".sw-dots button::before{content:'';width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 0 0 1px rgba(0,0,0,.35)}" +
     ".sw-dots button[aria-current=true]::before{background:#fff;width:11px;height:11px}" +
-    "@media (prefers-reduced-motion: reduce){.sw-s{transition:none}}";
+    /* v17: videó-tétel a képsorban: állókép (poster) + lejátszás-jel; lejátszáskor a jel eltűnik */
+    ".sw-v video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;background:#1a221c}" +
+    ".vplay{position:absolute;left:50%;top:50%;z-index:2;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(15,20,16,.6);box-shadow:0 0 0 2px rgba(255,255,255,.85);pointer-events:none;transition:opacity .25s}" +
+    ".vplay::before{content:'';position:absolute;left:23px;top:17px;border-style:solid;border-width:12px 0 12px 19px;border-color:transparent transparent transparent #fff}" +
+    ".playing>.vplay,.playing .vplay{opacity:0}" +
+    "@media (prefers-reduced-motion: reduce){.sw-s{transition:none}.vplay{transition:none}}";
   function swCss(doc) { if (!doc || doc.getElementById("sw-css")) return; var st = doc.createElement("style"); st.id = "sw-css"; st.textContent = SW_CSS; doc.head.appendChild(st); }
+  /* v17: a szállás képsora a beállításból: képek (útvonal) és, ha a szállásadó betette, a videó-tétel ({video, poster}) a
+     megadott helyen. A poster a sorban következő kép (ha a videó az utolsó, az első kép = a fejléc-kép). o.noVideo: csak képek. */
+  function lookSeq(p, o) {
+    o = o || {}; var L = (p && p.cfg && p.cfg.look) || {}, imgs = (L.slides && L.slides.length ? L.slides : [p.cover || (p.id === "bukki-kucko" ? "img/kucko-hero.jpg" : "img/" + p.id + ".jpg")]).slice();
+    var vs = videoSrc(L.video);
+    if (o.noVideo || !vs || !(L.videoAt >= 0)) return imgs;
+    var at = Math.min(L.videoAt, imgs.length), out = imgs.slice();
+    out.splice(at, 0, { video: vs, poster: imgs[at] || imgs[0] || "" });
+    return out;
+  }
   function slidesHtml(srcs, alt, eager) {
     var n = srcs.length;
     return srcs.map(function (s, i) {
+      if (s && typeof s === "object" && s.video) return '<figure class="sw-s sw-v' + (i ? '' : ' on') + '" data-sw-i="' + i + '" data-sw-video="1"' + (i ? ' aria-hidden="true"' : '') + '>' +
+        '<video class="swv" muted loop playsinline preload="none" poster="' + esc(s.poster) + '" data-src="' + esc(s.video) + '" aria-label="' + esc(alt + ": bemutató videó" + (n > 1 ? " (" + (i + 1) + ". tétel / " + n + ")" : "")) + '"></video>' +
+        '<span class="vplay" aria-hidden="true"></span></figure>';
       var a = IMG_INFO[s] ? alt + ": " + IMG_INFO[s].alt.charAt(0).toLowerCase() + IMG_INFO[s].alt.slice(1) : alt;
       return '<figure class="sw-s' + (i ? '' : ' on') + '" data-sw-i="' + i + '"' + (i ? ' aria-hidden="true"' : '') + '><img src="' + esc(s) + '" alt="' + esc(a + (n > 1 ? " (" + (i + 1) + ". kép / " + n + ")" : "")) + '" ' +
         (i === 0 && eager ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"') + ' decoding="async"></figure>';
@@ -1364,16 +1422,43 @@
     var doc = rootEl.ownerDocument, win = doc.defaultView; swCss(doc);
     var slides = rootEl.querySelectorAll(".sw-s"), dots = rootEl.querySelectorAll("[data-sw-dot]"), n = slides.length, at = 0, timer = null, hold = 0;
     var reduce = !!(win.matchMedia && win.matchMedia("(prefers-reduced-motion: reduce)").matches), delay = o.delay || 5000;
+    /* v17: videó-tétel. o.video = "auto" (szállásoldal: ha sorra kerül, lejátssza egyszer, utána lapoz) vagy "hover" (kártya:
+       egér fölötte / koppintás => játszik, elhagyva megáll, ismételve). Csökkentett mozgásnál nincs automatikus lejátszás. */
+    var vmode = o.video === "auto" ? "auto" : "hover", hovering = false;
+    function vAt(j) { var f = slides[j]; return f && f.classList.contains("sw-v") ? f.querySelector("video") : null; }
+    function vPlay(v, restart) {
+      if (!v) return; if (!v.getAttribute("src")) v.src = v.getAttribute("data-src");
+      v.muted = true; v.loop = vmode !== "auto" || n < 2; if (restart) { try { v.currentTime = 0; } catch (e) { } }
+      var pr = v.play(); if (pr && pr.catch) pr.catch(function () { });
+      v.parentNode.classList.add("playing"); rootEl.setAttribute("data-sw-vplay", "1");
+    }
+    function vStop(v) { if (!v) return; try { v.pause(); } catch (e) { } v.parentNode.classList.remove("playing"); rootEl.setAttribute("data-sw-vplay", "0"); }
+    function vidOn() { var v = vAt(at); return !!v && !v.paused; }
+    Array.prototype.forEach.call(rootEl.querySelectorAll(".sw-v video"), function (v) {
+      if (reduce && vmode === "auto") v.setAttribute("controls", "");
+      v.addEventListener("ended", function () { if (vmode === "auto" && n > 1) { vStop(v); go(at + 1); arm(); } });
+      v.addEventListener("error", function () { var f = v.parentNode; f.setAttribute("data-sw-bad", "1"); vStop(v); if (f.classList.contains("on") && n > 1) { go(at + 1); arm(); } }, true);
+      /* koppintás / kattintás a videó-tételen: indít vagy megállít (kifejezett kérés, csökkentett mozgásnál is) */
+      v.parentNode.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("button")) return; if (v.paused) { vPlay(v); hold |= 4; } else { vStop(v); hold &= ~4; } arm(); });
+    });
     function go(k) {
+      var vOld = vAt(at); if (vOld) { vStop(vOld); hold &= ~4; }
       at = ((k % n) + n) % n;
+      for (var g = 0; g < n && slides[at].getAttribute("data-sw-bad") === "1"; g++) at = (at + 1) % n;
       Array.prototype.forEach.call(slides, function (s, j) { s.classList.toggle("on", j === at); if (j === at) s.removeAttribute("aria-hidden"); else s.setAttribute("aria-hidden", "true"); });
       Array.prototype.forEach.call(dots, function (d, j) { d.setAttribute("aria-current", j === at ? "true" : "false"); });
       rootEl.setAttribute("data-sw-at", at);
+      var vNew = vAt(at); if (vNew && !reduce && ((vmode === "auto" && o.auto !== false) || (vmode === "hover" && hovering))) vPlay(vNew, vmode === "auto");
     }
-    function arm() { if (timer) win.clearInterval(timer); timer = null; if (n > 1 && !reduce && o.auto !== false && !hold && !doc.hidden && rootEl.isConnected) timer = win.setInterval(function () { if (!rootEl.isConnected) { win.clearInterval(timer); return; } go(at + 1); }, delay); rootEl.setAttribute("data-sw-auto", timer ? "1" : "0"); }
+    function arm() { if (timer) win.clearInterval(timer); timer = null; if (n > 1 && !reduce && o.auto !== false && !hold && !vidOn() && !doc.hidden && rootEl.isConnected) timer = win.setInterval(function () { if (!rootEl.isConnected) { win.clearInterval(timer); return; } go(at + 1); }, delay); rootEl.setAttribute("data-sw-auto", timer ? "1" : "0"); }
     var ctl = { go: function (k) { go(k); arm(); }, next: function () { go(at + 1); arm(); }, prev: function () { go(at - 1); arm(); }, at: function () { return at; }, n: n, reduce: reduce };
     rootEl.__sw = ctl; rootEl.setAttribute("data-sw-n", n); rootEl.setAttribute("data-sw-at", 0);
-    if (n < 2) { rootEl.setAttribute("data-sw-auto", "0"); return ctl; }
+    /* hover-mód: az egér a kártyán => az aktív videó-tétel játszik; elhagyva megáll */
+    if (vmode === "hover") {
+      rootEl.addEventListener("mouseenter", function () { hovering = true; var v = vAt(at); if (v && !reduce) vPlay(v); arm(); });
+      rootEl.addEventListener("mouseleave", function () { hovering = false; var v = vAt(at); if (v) vStop(v); hold &= ~4; arm(); });
+    }
+    if (n < 2) { rootEl.setAttribute("data-sw-auto", "0"); if (vmode === "auto" && !reduce && o.auto !== false && vAt(0)) vPlay(vAt(0), true); return ctl; }
     rootEl.addEventListener("click", function (e) {
       var b = e.target.closest && e.target.closest("[data-sw-prev],[data-sw-next],[data-sw-dot]"); if (!b || !rootEl.contains(b)) return;
       e.preventDefault(); e.stopPropagation();
@@ -1390,8 +1475,25 @@
     rootEl.addEventListener("focusin", function (e) { var fv = false; try { fv = e.target.matches(":focus-visible"); } catch (er) { fv = true; } if (fv) { hold |= 2; arm(); } });
     rootEl.addEventListener("focusout", function (e) { if (!rootEl.contains(e.relatedTarget)) { hold &= ~2; arm(); } });
     doc.addEventListener("visibilitychange", arm);
+    /* szállásoldal: ha a videó-tétel az első, induláskor lejátszódik (csökkentett mozgásnál nem) */
+    if (vmode === "auto" && !reduce && o.auto !== false && vAt(0)) vPlay(vAt(0), true);
     arm();
     return ctl;
+  }
+  /* v17: a keresési kártya videós főképe (a képsor első tétele a videó): állókép + lejátszás-jel; egér fölötte => játszik
+     (némítva, ismételve), elhagyva megáll; érintésnél az első koppintás indítja (a második visz az adatlapra).
+     Csökkentett mozgásnál az egér nem indítja; koppintásra (kifejezett kérés) igen. */
+  function mountCardVideo(el) {
+    var win = el.ownerDocument.defaultView, v = el.querySelector("video"); if (!v || el.__cv) return; el.__cv = 1;
+    var reduce = !!(win.matchMedia && win.matchMedia("(prefers-reduced-motion: reduce)").matches), touched = false;
+    function play() { if (!v.getAttribute("src")) v.src = v.getAttribute("data-src"); v.muted = true; v.loop = true; var pr = v.play(); if (pr && pr.catch) pr.catch(function () { }); el.classList.add("playing"); el.setAttribute("data-vplay", "1"); }
+    function stop() { try { v.pause(); } catch (e) { } el.classList.remove("playing"); el.setAttribute("data-vplay", "0"); }
+    el.addEventListener("mouseenter", function () { if (!reduce && !touched) play(); });
+    el.addEventListener("mouseleave", function () { if (!touched) stop(); });
+    el.addEventListener("touchstart", function () { touched = true; }, { passive: true });
+    el.addEventListener("click", function (e) { if (touched && v.paused) { e.preventDefault(); e.stopPropagation(); play(); } });
+    v.addEventListener("error", function () { el.setAttribute("data-vbad", "1"); stop(); }, true);
+    el.setAttribute("data-vplay", "0");
   }
 
   /* a meglévő képek (a szállásadó ezekből választhat, vagy feltölthet sajátot) */
@@ -1399,8 +1501,66 @@
   /* a díjmentes lemondás utolsó napja egy adott érkezéshez; null, ha nincs díjmentes lemondás */
   function cancelDeadline(p, from) { var c = p.cfg.cancel; if (!c.free || !isDate(from)) return null; return addDays(from, -c.days); }
 
+  /* ---------- v17: 20 KITALÁLT demó-kiemelt szállás (demo: true), hogy a kiemelés forgása látszódjon ----------
+     Csak a főoldali kiemelt sávban és a keresésben jelennek meg, és MINDKETTŐBEN csak demó-módban (?demo-kiemeles=1).
+     A meglévő képeket használják újra (új kép nincs); kapacitásuk, áruk, naptáruk van, a foglaló kezeli őket.
+     A meglévő 8 szállás adatait, listáját és viselkedését nem érintik (SH.PROPS, DEFS változatlan). */
+  var DEMO_IMG = {
+    "Bükk": [["somfa-lak", "somfa-lak-2-nappali", "somfa-lak-3-haloszoba", "somfa-lak-4-terasz"], ["patakparti-pajta", "patakparti-pajta-2-belso", "patakparti-pajta-3-haloszoba", "patakparti-pajta-4-patak"],
+      ["matrai-menedek", "matrai-menedek-2-nappali", "matrai-menedek-3-szauna", "matrai-menedek-4-kilatas"]],
+    "Balaton-felvidék": [["bazaltkert", "bazaltkert-2-medence", "bazaltkert-3-konyha", "bazaltkert-4-haloszoba"], ["preshaz-a-hegyen", "preshaz-a-hegyen-3-nappali", "preshaz-a-hegyen-4-kilatas", "preshaz-a-hegyen-2-borospince"]],
+    "Zemplén": [["tokaji-kuria", "tokaji-kuria-2-etterem", "tokaji-kuria-3-lakosztaly", "tokaji-kuria-4-szolo"]],
+    "Őrség": [["orsegi-porta", "orsegi-porta-2-szoba", "orsegi-porta-3-tornac", "orsegi-porta-4-kert"]],
+    "Mátra": [["matrai-menedek", "matrai-menedek-2-nappali", "matrai-menedek-3-szauna", "matrai-menedek-4-kilatas"]]
+  };
+  var DEMO_GEO = { "Bükk": [48.06, 20.45], "Balaton-felvidék": [46.90, 17.60], "Zemplén": [48.30, 21.35], "Őrség": [46.85, 16.36], "Mátra": [47.88, 19.95] };
+  /* [id, név, település, régió, ár/éj, férőhely, hálószoba, étkezés, jelentkezés napja] */
+  var DEMO_ROWS = [
+    ["demo-bukkalja-lak", "Bükkalja Lak", "Cserépfalu", "Bükk", 29000, 4, 2, "onellato", "2026-10-01"],
+    ["demo-szarvaskoi-haziko", "Szarvaskői Házikó", "Szarvaskő", "Bükk", 24000, 2, 1, "reggeliar", "2026-10-02"],
+    ["demo-ozlaki-tanya", "Őzlaki Tanya", "Répáshuta", "Bükk", 41000, 6, 3, "felpanzio", "2026-10-03"],
+    ["demo-kaptarko-vendeghaz", "Kaptárkő Vendégház", "Cserépváralja", "Bükk", 33000, 5, 2, "reggeli", "2026-10-04"],
+    ["demo-feketesas-kunyho", "Feketesas Kunyhó", "Bükkszentkereszt", "Bükk", 27000, 2, 1, "onellato", "2026-10-05"],
+    ["demo-lillafuredi-villa", "Lillafüredi Villa", "Lillafüred", "Bükk", 58000, 8, 4, "felpanzioar", "2026-10-06"],
+    ["demo-hamori-csonak", "Hámori Csónakház", "Miskolc-Hámor", "Bükk", 36000, 4, 2, "reggeliar", "2026-10-07"],
+    ["demo-bukkszek-porta", "Bükkszéki Porta", "Bükkszék", "Bükk", 31000, 4, 2, "reggeli", "2026-10-08"],
+    ["demo-saskoi-menedek", "Saskői Menedék", "Felsőtárkány", "Bükk", 38000, 5, 2, "onellato", "2026-10-09"],
+    ["demo-tardonai-kuria", "Tardonai Kúria", "Tardona", "Bükk", 52000, 8, 4, "allinclusivear", "2026-10-10"],
+    ["demo-bervai-hazak", "Bervai Házak", "Eger-Berva", "Bükk", 30000, 3, 1, "reggeliar", "2026-10-11"],
+    ["demo-kali-kohaz", "Káli Kőház", "Szentbékkálla", "Balaton-felvidék", 44000, 4, 2, "reggeliar", "2026-10-12"],
+    ["demo-badacsonyi-tanya", "Badacsonyi Szőlőtanya", "Badacsonytördemic", "Balaton-felvidék", 49000, 6, 3, "felpanzio", "2026-10-13"],
+    ["demo-monoszlo-lak", "Monoszlói Lak", "Monoszló", "Balaton-felvidék", 35000, 2, 1, "onellato", "2026-10-14"],
+    ["demo-madi-pincelak", "Mádi Pincelak", "Mád", "Zemplén", 39000, 4, 2, "reggeli", "2026-10-15"],
+    ["demo-sarospataki-porta", "Sárospataki Porta", "Sárospatak", "Zemplén", 34000, 5, 2, "felpanzioar", "2026-10-16"],
+    ["demo-pityerszeri-lak", "Pityerszeri Lak", "Szalafő-Pityerszer", "Őrség", 28000, 4, 2, "reggeliar", "2026-10-17"],
+    ["demo-oriszentpeteri-szerhaz", "Őriszentpéteri Szerház", "Őriszentpéter", "Őrség", 32000, 6, 3, "onellato", "2026-10-18"],
+    ["demo-galyateto-kunyho", "Galyatetői Kunyhó", "Galyatető", "Mátra", 37000, 4, 2, "reggeli", "2026-10-19"],
+    ["demo-matrahazi-villa", "Mátraházi Villa", "Mátraháza", "Mátra", 46000, 7, 3, "felpanzio", "2026-10-20"]
+  ];
+  var DEMO_AMEN = [["wifi", "parkolas", "kert", "kandallo"], ["wifi", "dezsa", "kutya", "parkolas"], ["wifi", "finnszauna", "kert", "gyerek"], ["parkolas", "jakuzzi", "kandallo", "kert"], ["wifi", "medence", "parkolas", "legkondi"]];
+  var DEMO_MEAL_PRICE = { reggeli: 3200, felpanzio: 7800, allinclusive: 12000 };
+  var DEMO_DEFS = DEMO_ROWS.map(function (r, i) {
+    var reg = r[3], sets = DEMO_IMG[reg], set = sets[i % sets.length], rot = i % 4, imgs = set.slice(rot).concat(set.slice(0, rot)).map(function (x) { return "img/" + x + ".jpg"; });
+    var g = DEMO_GEO[reg], meals = {}; meals[r[7]] = { on: true, price: DEMO_MEAL_PRICE[r[7]] || 0 };
+    DEMO_PHOTOS[r[0]] = imgs;
+    return {
+      id: r[0], name: r[1], village: r[2], region: reg, hue: [(i * 37) % 360, 26], demo: true, cover: imgs[0],
+      rating: Math.round((4.3 + (i % 7) * 0.1) * 10) / 10, reviews: 8 + i * 3, maxGuests: r[5], rooms: r[6], baths: Math.max(1, r[6] - 1), basePrice: r[4], weekendPct: 15, minNights: 2, minWeekend: 2,
+      inclGuests: Math.min(r[5], 2 + (r[5] > 3 ? 2 : 0)), extraGuestFee: 3500, cleaning: 8000, ifa: 450, dogFee: 0, depositPct: 30,
+      amen: DEMO_AMEN[i % DEMO_AMEN.length].slice(), extras: ["tuzifa", "kesoi"],
+      short: "Demó-szállás a kiemelés forgásának bemutatására (kitalált adat, a képek más demó-szállásokéi).", host: "Demó szállásadó",
+      address: r[2] + " (kitalált demó-cím)", geo: [g[0] + (i % 5) * 0.03 - 0.06, g[1] + (i % 3) * 0.05 - 0.05],
+      meals: meals, area: [["erdei"], ["kilatas"], ["vizparti"], ["csaladbarat"]][i % 4], langs: ["hu", "en"], paym: ["keszpenz", "kartya"],
+      cancel: { free: true, days: 14, fee: "eloleg", feePct: 50 }, pay: { depositDays: 0, second: { mode: "nincs", pct: 0, days: 2 } }
+    };
+  });
+  FEATURED_DEMO = DEMO_DEFS.map(function (d, i) { return [d.id, DEMO_ROWS[i][8]]; });
+
   /* a futó szállások: minden definíció után épülnek (a seedelt értékelésekhez a fenti táblák kellenek) */
   PROPS = DEFS.map(function (d) { try { return buildProp(d, mergeCfg(d, savedCfgRaw(d.id))); } catch (e) { return buildProp(d, defaultCfg(d)); } });
+  /* v17: a demó-szállásoknak nincs szállásadói beállítása: mindig az alapértékből épülnek */
+  DEMO_DEFS.forEach(function (d) { DEMO_PROPS.push(buildProp(d, defaultCfg(d))); });
+  FEATURED = featActiveIds(false);
 
   var SH = {
     TODAY: TODAY, pad: pad, iso: iso, parse: parse, addDays: addDays, diffDays: diffDays, dow: dow, isDate: isDate, isWeekendNight: isWeekendNight,
@@ -1423,7 +1583,9 @@
     replyToReview: replyToReview, reportReview: reportReview, decideReport: decideReport, allReports: allReports, removedLine: removedLine, reviewToken: reviewToken,
     mealSummary: mealSummary, mealBadge: mealBadge, MEAL_SHORT: MEAL_SHORT, MEAL_INC_FILTERS: MEAL_INC_FILTERS,
     HEADER_TYPES: HEADER_TYPES, LAYOUTS: LAYOUTS, PHOTO_SETS: PHOTO_SETS, IMG_INFO: IMG_INFO, imgAlt: imgAlt, photoSet: photoSet, ACCENTS: ACCENTS, videoOk: videoOk, videoSrc: videoSrc, defGallery: defGallery,
-    FEATURED: FEATURED, isFeatured: isFeatured, slidesHtml: slidesHtml, slideCtrls: slideCtrls, initSlides: initSlides,
+    FEATURED: FEATURED, isFeatured: isFeatured, DEMO_PROPS: DEMO_PROPS, demoMode: demoMode, featPool: featPool, featActiveIds: featActiveIds, featStatus: featStatus,
+    featRegionStats: featRegionStats, featuredHome: featuredHome, featuredTop: featuredTop, shuffleSeeded: shuffleSeeded, newSeed: newSeed,
+    FEAT_HOME: FEAT_HOME, FEAT_SEARCH_TOP: FEAT_SEARCH_TOP, FEAT_REGION_CAP: FEAT_REGION_CAP, lookSeq: lookSeq, mountCardVideo: mountCardVideo, slidesHtml: slidesHtml, slideCtrls: slideCtrls, initSlides: initSlides,
     reviewUrl: reviewUrl, simToday: simToday, setSimToday: setSimToday, displayName: displayName, stayLabel: stayLabel, fullDate: fullDate, bookingByNo: bookingByNo
   };
   if (typeof module !== "undefined" && module.exports) module.exports = SH; else root.SH = SH;

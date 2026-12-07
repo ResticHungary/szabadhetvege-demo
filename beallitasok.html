@@ -130,6 +130,10 @@ legend{font-size:.82rem;font-weight:700;padding:0;margin-bottom:4px}
 .vidslot{margin-top:10px;border:2px dashed var(--line);border-radius:12px;padding:14px;background:repeating-linear-gradient(135deg, var(--paper) 0 12px, var(--surface-2) 12px 24px);display:flex;flex-direction:column;gap:4px;min-width:0}
 .vidslot .vt{font-weight:700;font-size:1rem}
 .vidslot code{word-break:break-all}
+/* v17: a videó mint tétel a képsorban */
+.slist li.sl-video{border-style:dashed}
+.slist .vthumb{width:72px;height:46px;border-radius:6px;flex:none;background:#1a221c;display:grid;place-items:center;color:#fff;font-size:1.1rem}
+.slist .vmain{font-size:.78rem;color:var(--muted);white-space:nowrap}
 .vwarn{margin:8px 0 0;padding:8px 10px;border-radius:8px;background:#F5E7C6;color:#5C3D05;font-size:.88rem}
 .swatches{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .swatch{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 10px 4px 4px;background:var(--surface);cursor:pointer;font:inherit;font-size:.88rem;color:var(--ink);min-height:36px}
@@ -536,20 +540,36 @@ footer .wrap{padding-block:16px 26px}
   }
   function badge(kind){ return kind === "pro" ? ' <span class="badge pro" title="A Pro csomag része">Pro</span>' : ' <span class="badge felar" title="Felár ellenében">Felár</span>'; }
   function videoSlotHtml(){
-    var v = String(D.look.video || "").trim(), ok = S.videoOk(v);
+    var v = String(D.look.video || "").trim(), ok = S.videoOk(v), inSeq = ok && D.look.videoAt >= 0;
     return '<span class="lbl">Videó helye</span><span class="vt">' + (ok ? 'Ide kerül: <code>img/videok/' + esc(v) + '</code>' : 'Még nincs videó megadva') + '</span>' +
-      '<span class="hint">A fejléc-videó itt jelenik meg a szállásoldal tetején, hang nélkül, ismétlődve. Amíg a fájl nincs fent (vagy nem tölthető be), a vendég a képvetítést látja.</span>';
+      '<span class="hint">A fejléc-videó itt jelenik meg a szállásoldal tetején, hang nélkül, ismétlődve. Amíg a fájl nincs fent (vagy nem tölthető be), a vendég a képvetítést látja.</span>' +
+      (ok ? '<span><button type="button" class="btn line small" data-act="vid-seq" aria-pressed="' + (inSeq ? 'true' : 'false') + '">' + (inSeq ? 'Videó kivétele a képsorból' : 'Videó betétele a képsorba') + '</button></span>' +
+        '<span class="hint">A képsorban a videó egy tétel a képek között: a nyilakkal oda teheted, ahová akarod. Ha az első helyen áll, ő a főkép a keresőben és a kiemelt sávban (állókép + lejátszás-jel, egér fölötte elindul).</span>' : '');
+  }
+  /* v17: a képsor tételei a megjelenítéshez: képek (útvonal) + a videó-tétel ({video:true}) a helyén, ha be van téve */
+  function seqItems(){
+    var L = D.look, sl = (L.slides || []).slice(), ok = S.videoOk(String(L.video || "").trim());
+    if(ok && L.videoAt >= 0) sl.splice(Math.min(L.videoAt, sl.length), 0, {video:true});
+    return sl;
+  }
+  function slideLis(){ var L = D.look, sl = seqItems();
+    return sl.map(function(src, i){
+        if(src && src.video){ var vn = "videó: " + String(L.video).trim();
+          return '<li data-slide="video" class="sl-video"><span class="vthumb" aria-hidden="true">▶</span><span class="nm">' + (i + 1) + '. ' + esc(vn) + (i === 0 ? ' <span class="vmain">(főkép a kártyákon)</span>' : '') + '</span>' +
+            '<button type="button" class="btn line small" data-act="sl-up" data-i="' + i + '" aria-label="Feljebb: ' + esc(vn) + '"' + (i ? '' : ' disabled') + '>↑</button>' +
+            '<button type="button" class="btn line small" data-act="sl-down" data-i="' + i + '" aria-label="Lejjebb: ' + esc(vn) + '"' + (i < sl.length - 1 ? '' : ' disabled') + '>↓</button></li>'; }
+        var nm = /^data:/.test(src) ? "saját feltöltés" : src.replace(/^img\//, "");
+        return '<li data-slide="' + esc(/^data:/.test(src) ? "data" : src) + '"><img src="' + esc(src) + '" alt="' + esc(S.imgAlt(src, "Saját feltöltött kép")) + '" loading="lazy"><span class="nm">' + (i + 1) + '. ' + esc(nm) + '</span>' +
+          '<button type="button" class="btn line small" data-act="sl-up" data-i="' + i + '" aria-label="Feljebb: ' + esc(nm) + '"' + (i ? '' : ' disabled') + '>↑</button>' +
+          '<button type="button" class="btn line small" data-act="sl-down" data-i="' + i + '" aria-label="Lejjebb: ' + esc(nm) + '"' + (i < sl.length - 1 ? '' : ' disabled') + '>↓</button></li>'; }).join("");
   }
   function looksHtml(){
-    var L = D.look, sl = L.slides || [];
+    var L = D.look, sl = seqItems();
     return '<hr class="sep"><h3 style="font-size:1.1rem;margin-top:14px">Fejléc és sablon</h3>' +
       '<p class="hint">A szállásoldal teteje. A demóban minden kipróbálható; élesben a képvetítés és a sablon a Pro csomag része, a videós fejléc felár ellenében kérhető.</p>' +
       '<fieldset><legend>Fejléc típusa</legend><div class="chks" id="look-header">' + radio("look.header", "kep", "Egy kép") + radio("look.header", "vetites", "Képvetítés", badge("pro")) + radio("look.header", "video", "Videó", badge("felar")) + '</div></fieldset>' +
-      '<fieldset><legend>A vetítés képei, sorrendben' + badge("pro") + '</legend><p class="hint" style="margin:0">Kb. 5 másodpercenként lapoz (aki a rendszerében a mozgáscsökkentést kérte, annak nem automatikusan). A nyilakkal állíthatod a sorrendet; az első kép a videó állóképe is.</p>' +
-      '<ol class="slist" id="slide-list">' + sl.map(function(src, i){ var nm = /^data:/.test(src) ? "saját feltöltés" : src.replace(/^img\//, "");
-        return '<li data-slide="' + esc(/^data:/.test(src) ? "data" : src) + '"><img src="' + esc(src) + '" alt="' + esc(S.imgAlt(src, "Saját feltöltött kép")) + '" loading="lazy"><span class="nm">' + (i + 1) + '. ' + esc(nm) + '</span>' +
-          '<button type="button" class="btn line small" data-act="sl-up" data-i="' + i + '" aria-label="Feljebb: ' + esc(nm) + '"' + (i ? '' : ' disabled') + '>↑</button>' +
-          '<button type="button" class="btn line small" data-act="sl-down" data-i="' + i + '" aria-label="Lejjebb: ' + esc(nm) + '"' + (i < sl.length - 1 ? '' : ' disabled') + '>↓</button></li>'; }).join("") + '</ol></fieldset>' +
+      '<fieldset><legend>A vetítés képei, sorrendben' + badge("pro") + '</legend><p class="hint" style="margin:0">Kb. 5 másodpercenként lapoz (aki a rendszerében a mozgáscsökkentést kérte, annak nem automatikusan). A nyilakkal állíthatod a sorrendet; az első kép a videó állóképe is. A videó tételként is betehető a sorba (lent, a Videó résznél), és ugyanígy mozgatható.</p>' +
+      '<ol class="slist" id="slide-list">' + slideLis() + '</ol></fieldset>' +
       '<fieldset><legend>Videó' + badge("felar") + '</legend><div class="grid">' + inp("look.video", "Videó fájlneve (.mp4 vagy .webm)", "text", {wide:true, hint:"Csak a fájl neve, például " + esc(propId) + ".mp4 (helye: img/videok/)."}) + '</div>' +
       '<p class="vwarn" role="note">Demó: itt csak a fájlnevet adod meg. Éles rendszerben ezen a helyen töltöd fel a videót.</p>' +
       '<div class="vidslot" id="video-slot" data-video-slot>' + videoSlotHtml() + '</div></fieldset>' +
@@ -666,7 +686,7 @@ footer .wrap{padding-block:16px 26px}
     afterRender();
     if(keep){ var f = document.getElementById(keep); if(f && !f.closest("[hidden]")) f.focus({preventScroll:true}); }
   }
-  function afterRender(){ calcs(); accentSample(); schedSample(); var vs = $("#video-slot"); if(vs) vs.innerHTML = videoSlotHtml(); showState(); showErrs(); }
+  function afterRender(){ calcs(); accentSample(); schedSample(); var vs = $("#video-slot"); if(vs) vs.innerHTML = videoSlotHtml(); var slx = $("#slide-list"); if(slx && !slx.contains(document.activeElement)) slx.innerHTML = slideLis(); showState(); showErrs(); }
   function calcs(){
     Array.prototype.forEach.call(document.querySelectorAll("[data-calc]"), function(el){
       var u = getAt(el.getAttribute("data-calc")); var b = +u.basePrice, w = u.weekendMode === "ft" ? +u.weekendFt : +u.weekendPct;
@@ -957,8 +977,14 @@ footer .wrap{padding-block:16px 26px}
       case "acc-reset": D.look.accent = ""; f = "#f-look-accent"; break;
       case "acc-preset": D.look.accent = b.getAttribute("data-v"); f = '[data-act="acc-preset"][data-v="' + D.look.accent + '"]'; break;
       case "sl-up": case "sl-down":
-        var sl = D.look.slides, k = act === "sl-up" ? i - 1 : i + 1; if(k < 0 || k >= sl.length) return;
-        var tsl = sl[i]; sl[i] = sl[k]; sl[k] = tsl; f = '[data-act="' + act + '"][data-i="' + k + '"]'; break;
+        /* v17: a csere a képsor tételein történik (a videó-tétel is egy tétel), utána szétválik képekre és a videó helyére */
+        var sl = seqItems(), k = act === "sl-up" ? i - 1 : i + 1; if(k < 0 || k >= sl.length) return;
+        var tsl = sl[i]; sl[i] = sl[k]; sl[k] = tsl;
+        D.look.slides = sl.filter(function(x){ return typeof x === "string"; });
+        var vi = -1; sl.forEach(function(x, j){ if(x && x.video) vi = j; }); if(vi >= 0) D.look.videoAt = vi;
+        f = '[data-act="' + act + '"][data-i="' + k + '"]'; break;
+      case "vid-seq":
+        D.look.videoAt = D.look.videoAt >= 0 ? -1 : 0; f = '[data-act="vid-seq"]'; break;
       case "cancel-text": D.payment.cancelText = S.cancelSummary(D.cancel); f = "#f-payment-cancelText"; break;
       case "cal-prev": CAL.ym = S.monthAdd(CAL.ym, -1); $("#calbox").innerHTML = calHtml(); var cp = document.querySelector('[data-act="cal-prev"]'); if(cp && !cp.disabled) cp.focus(); else $("#cl-unit").focus(); return;
       case "cal-next": CAL.ym = S.monthAdd(CAL.ym, 1); $("#calbox").innerHTML = calHtml(); document.querySelector('[data-act="cal-next"]').focus(); return;
