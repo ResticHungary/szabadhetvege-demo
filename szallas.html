@@ -76,6 +76,25 @@ nav a.cta{background:var(--honey);color:var(--honey-ink);padding:4px 12px;border
 .hero h1{font-size:clamp(2.2rem, 6vw, 3.8rem);max-width:14ch;color:#F6F4EC}
 .hero p{max-width:44ch;font-size:1.1rem;color:#E4E8DD;margin:14px 0 22px}
 .hero .facts{display:flex;gap:8px 20px;flex-wrap:wrap;font-size:.95rem;color:#E4E8DD;margin-top:22px}
+/* v13: ár + étkezés-jelölés a fejlécben; vetítés / videó fejléc; elrendezés-sablonok */
+.hero-price{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:18px}
+.hero-price .hp{font-size:1rem;color:#F6F4EC}
+.hero-price .hp b{font-family:var(--f-display);font-weight:400;font-size:1.45rem}
+.mealbadge{display:inline-block;max-width:100%;border-radius:8px;padding:6px 10px;font-size:.92rem;line-height:1.35;border:1px solid transparent}
+.mealbadge b{font-weight:700}
+.hero .mealbadge.arban{background:#DCEBD8;color:#1F5A2E;border-color:#2F6E3E}
+.hero .mealbadge.felar{background:rgba(251,251,247,.94);color:#20271F}
+.hero .mealbadge.felar small{color:#454D3E;font-size:.88rem}
+.hero .mealbadge.arban small{color:#2B4A33;font-size:.88rem}
+.hero .mealbadge.onellato{background:rgba(226,230,218,.9);color:#3B4236;border-style:dashed;border-color:#59614F}
+.hero.has-sw .wrap{padding-bottom:92px}
+.hero .sw-btn{top:auto;bottom:18px;transform:none}
+.hero .sw-prev{left:auto;right:66px}
+.hero .sw-next{right:16px}
+.hero .sw-dots{bottom:26px;left:16px;right:auto;justify-content:flex-start}
+.lay-nagy .hero{min-height:min(86vh, 780px);display:flex;align-items:flex-end}
+.lay-nagy .hero .wrap{width:100%}
+.lay-nagy .hero h1{font-size:clamp(2.5rem, 7.5vw, 4.8rem)}
 .btn{font:inherit;font-weight:700;border:0;border-radius:999px;padding:11px 22px;min-height:44px;cursor:pointer;background:var(--honey);color:var(--honey-ink);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .btn:hover{filter:brightness(1.06)}
 .btn[disabled]{opacity:.45;cursor:not-allowed;filter:none}
@@ -423,6 +442,7 @@ html.embed .booking{margin-top:14px}
       <p id="hero-lead"></p>
       <a class="btn" href="#foglalas">Szabad időpontok és foglalás</a>
       <div class="facts" id="hero-facts"></div>
+      <div class="hero-price" id="hero-price"></div>
     </div>
   </section>
 
@@ -621,7 +641,34 @@ html.embed .booking{margin-top:14px}
   }
 
   var heroSrc = p.id === "bukki-kucko" ? "img/kucko-hero.jpg" : "img/" + p.id + ".jpg";
-  $("#hero-art").innerHTML = S.photo(heroSrc, p.name + ", " + p.village + ": a ház és környéke", p, null, true);
+  /* v13: a fejléc típusa a szállásadói Megjelenés beállításból: egy kép, képvetítés vagy videó (ha a videó nem tölthető be, vetítés) */
+  var LOOK = C.look, heroEl = document.querySelector(".hero"), heroMode = embed ? "kep" : LOOK.header;
+  var slideSrcs = LOOK.slides && LOOK.slides.length ? LOOK.slides : [heroSrc];
+  function heroSlides(fromVideo){
+    var old = $("#hero-ctl"); if(old) old.remove();
+    $("#hero-art").innerHTML = S.slidesHtml(slideSrcs, p.name + ", " + p.village, true);
+    heroEl.insertAdjacentHTML("beforeend", '<div class="sw-ctl" id="hero-ctl">' + S.slideCtrls(slideSrcs.length) + '</div>');
+    heroEl.classList.toggle("has-sw", slideSrcs.length > 1);
+    heroEl.setAttribute("data-hero", "vetites"); heroEl.setAttribute("aria-roledescription", "képvetítés");
+    if(fromVideo) heroEl.setAttribute("data-video-fallback", "1");
+    S.initSlides(heroEl, {delay:5000});
+  }
+  function heroVideo(){
+    var src = S.videoSrc(LOOK.video); if(!src){ heroSlides(true); return; }
+    var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    $("#hero-art").innerHTML = '<video class="ph hero-video" id="hero-video" muted loop playsinline' + (reduce ? ' controls' : ' autoplay') + ' preload="metadata" poster="' + esc(slideSrcs[0]) + '" aria-label="' + esc(p.name) + ': bemutató videó"></video>';
+    heroEl.setAttribute("data-hero", "video");
+    var v = $("#hero-video"), fell = false;
+    function fall(){ if(fell) return; fell = true; heroSlides(true); }
+    v.muted = true; v.addEventListener("error", fall); v.src = src;
+  }
+  if(heroMode === "video") heroVideo();
+  else if(heroMode === "vetites") heroSlides(false);
+  else { $("#hero-art").innerHTML = S.photo(heroSrc, p.name + ", " + p.village + ": a ház és környéke", p, null, true); heroEl.setAttribute("data-hero", "kep"); }
+  /* elrendezés-sablon: klasszikus / nagy fejléc / galéria először */
+  document.documentElement.classList.add("lay-" + LOOK.layout); document.documentElement.setAttribute("data-layout", LOOK.layout);
+  if(LOOK.layout === "galeria" && !embed){ var gs = $("#galeria"), rs = $("#rolunk"); if(gs && rs) rs.parentNode.insertBefore(gs, rs); }
+  $("#hero-price").innerHTML = '<span class="hp"><b>' + ft(p.basePrice) + (p.multi ? '-tól' : '') + '</b> / éj</span>' + S.mealBadge(p, "hero-meal");
   $("#hero-place").textContent = p.village + ", " + p.region;
   $("#hero-title").textContent = p.name; $("#hero-lead").textContent = site.lead;
   $("#hero-facts").innerHTML = (p.multi ? "<span>" + p.units.length + " lakóegység, összesen " + p.maxGuests + " fő</span>" : "<span>Legfeljebb " + p.maxGuests + " fő</span>") +

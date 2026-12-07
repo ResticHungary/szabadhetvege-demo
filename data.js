@@ -143,6 +143,8 @@
       cancel: { free: true, days: 14, fee: "eloleg", feePct: 50 },
       pay: { depositDays: 0, second: { mode: "teljes", pct: 30, days: 7 } },
       pics: { meals: { reggeli: "img/kucko-konyha.jpg" }, amen: { dezsa: "img/kucko-dezsa.jpg", kandallo: "img/kucko-nappali.jpg", kert: "img/kucko-kilatas.jpg" } },
+      /* v13: a minta-szállás: képvetítéses fejléc a kuckó-képekből; a videó helye előre kitöltve (a fájl még nincs feltöltve) */
+      look: { header: "vetites", video: "bukki-kucko.mp4" },
       /* három külön lakóegység, különböző felszereltséggel; mindegyiknek saját ára, minimuma és naptára van */
       units: [
         {
@@ -345,7 +347,8 @@
         depositDays: pay.depositDays || 0, second: clone(pay.second || { mode: "nincs", pct: 0, days: 2 }),
         card: { on: true, provider: "Barion", account: "" },
         transfer: { on: true, holder: d.host, account: "00000000-00000000-00000000", days: 3 }, cancelText: d.cancel ? cancelSummary(cancel) : DEF_CANCEL },
-      look: { accent: "", welcome: "", billingRequired: true, phoneRequired: true, showNote: true },
+      look: { accent: "", welcome: "", billingRequired: true, phoneRequired: true, showNote: true,
+        header: d.look && HEADER_TYPES[d.look.header] ? d.look.header : "kep", slides: defGallery(d), video: d.look && videoOk(d.look.video) ? d.look.video : "", layout: "klasszikus" },
       portal: { own: d.sajatFoglalo !== false, url: urlOk(d.kulsoUrl) ? d.kulsoUrl : "" }
     };
   }
@@ -365,6 +368,22 @@
   /* feltöltött kép: a böngészőben lekicsinyített JPEG, data-URL-ként a beállításban (teszt: nincs szerver) */
   var DATA_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/, MAX_DATA = 700000;
   function imgOk(v) { return typeof v === "string" && (IMG_RE.test(v) || (v.length <= MAX_DATA && DATA_RE.test(v))); }
+  /* v13: a szállásadói megjelenés: fejléc-típus, elrendezés-sablon, előre adott kiemelő színek, videó-fájlnév (demóban csak név, img/videok/ alatt) */
+  var HEADER_TYPES = { kep: "Egy kép", vetites: "Képvetítés", video: "Videó" };
+  var LAYOUTS = { klasszikus: "Klasszikus", nagy: "Nagy fejléc", galeria: "Galéria először" };
+  var ACCENTS = [["#B5711A", "Méz"], ["#2E6B4F", "Fenyő"], ["#8E2F45", "Bordó"], ["#1F5F99", "Tókék"], ["#6A4C93", "Levendula"]];
+  var VIDEO_RE = /^[a-z0-9][a-z0-9._-]{0,80}\.(mp4|webm)$/i;
+  function videoOk(v) { return typeof v === "string" && VIDEO_RE.test(v); }
+  function videoSrc(name) { return videoOk(name) ? "img/videok/" + name : ""; }
+  /* a szálláshoz tartozó meglévő képek (borító, egységképek, étkezés- és szolgáltatásképek); a kuckónak saját, teljes sorozata van */
+  var KUCKO_GALLERY = ["img/kucko-hero.jpg", "img/kucko-dezsa.jpg", "img/kucko-nappali.jpg", "img/kucko-haloszoba.jpg", "img/kucko-kilatas.jpg", "img/kucko-konyha.jpg", "img/bukki-kucko.jpg"];
+  function defGallery(d) {
+    if (d.id === "bukki-kucko") return KUCKO_GALLERY.slice();
+    var a = ["img/" + d.id + ".jpg"], pics = d.pics || {};
+    (d.units || []).forEach(function (u) { [u.img, u.img2].forEach(function (x) { if (x) a.push(x); }); });
+    [pics.meals, pics.amen].forEach(function (m) { if (m) Object.keys(m).forEach(function (k) { a.push(m[k]); }); });
+    return uniq(a.filter(function (x) { return IMG_RE.test(x); }));
+  }
   function picMap(v, keys) { var o = {}; if (v && typeof v === "object" && !Array.isArray(v)) Object.keys(v).forEach(function (k) { if (keys.hasOwnProperty(k) && imgOk(v[k])) o[k] = v[k]; }); return o; }
   /* régi kulcsok: a "szauna" a finn szauna lett */
   var AMEN_OLD = { szauna: "finnszauna" };
@@ -437,11 +456,17 @@
       if (!pp.card.on && !pp.transfer.on) pp.transfer.on = true;
       pp.cancelText = str(sp.cancelText, "", 1000).trim() || pp.cancelText;
     }
-    var sl = sv.look;
-    if (sl && typeof sl === "object") c.look = {
-      accent: typeof sl.accent === "string" && /^#[0-9a-fA-F]{6}$/.test(sl.accent) ? sl.accent : "", welcome: str(sl.welcome, "", 400),
-      billingRequired: bool(sl.billingRequired, true), phoneRequired: bool(sl.phoneRequired, true), showNote: bool(sl.showNote, true)
-    };
+    var sl = sv.look, dl = c.look;
+    if (sl && typeof sl === "object") {
+      var sls = Array.isArray(sl.slides) ? uniq(sl.slides.filter(imgOk)).slice(0, 20) : null;
+      c.look = {
+        accent: typeof sl.accent === "string" && /^#[0-9a-fA-F]{6}$/.test(sl.accent) ? sl.accent : "", welcome: str(sl.welcome, "", 400),
+        billingRequired: bool(sl.billingRequired, true), phoneRequired: bool(sl.phoneRequired, true), showNote: bool(sl.showNote, true),
+        /* v13: fejléc (egy kép / vetítés / videó), a vetítés képsorrendje, a videó fájlneve, az elrendezés-sablon; a régi mentésből az alapérték */
+        header: HEADER_TYPES[sl.header] ? sl.header : dl.header, slides: sls && sls.length ? sls : dl.slides,
+        video: videoOk(sl.video) ? sl.video : (sl.video === "" ? "" : dl.video), layout: LAYOUTS[sl.layout] ? sl.layout : dl.layout
+      };
+    }
     var so = sv.portal;
     if (so && typeof so === "object") c.portal = { own: bool(so.own, c.portal.own), url: urlOk(so.url) ? so.url : (so.url === "" ? "" : c.portal.url) };
     /* külső cím nélkül a keresőnek nincs hova vinnie: ilyenkor a saját foglaló marad */
@@ -785,6 +810,28 @@
     var ks = MEAL_GROUP[k] || [k], on = p.cfg ? function (x) { return p.cfg.meals[x] && p.cfg.meals[x].on; } : function (x) { return (p.meals || []).indexOf(x) >= 0; };
     for (var i = 0; i < ks.length; i++) if (on(ks[i])) return ks[i];
     return null;
+  }
+  /* v13 (Robi, 12-07): „benne van-e az árban az étkezés” mindig látszódjon, szűrés nélkül is.
+     arban: van az árban lévő étkezés (a legmagasabb számít; a 0 Ft-os feláras is az árban van);
+     felar: nincs az árban, de felárral kérhető; onellato: csak önellátó. */
+  var MEAL_SHORT = { reggeli: "Reggeli", felpanzio: "Félpanzió", allinclusive: "Teljes ellátás" };
+  var MEAL_LEVELS = ["reggeli", "felpanzio", "allinclusive"];
+  var MEAL_INC_FILTERS = [["arban", "Van étkezés az árban"], ["felar", "Étkezés felárral választható"], ["onellato", "Nincs étkezés (önellátó)"]];
+  function mealSummary(p) {
+    var M = p.cfg.meals, on = function (k) { return !!(M[k] && M[k].on); }, incl = null, priced = [];
+    MEAL_LEVELS.forEach(function (b) {
+      if (on(MEAL_INCL[b]) || (on(b) && !(M[b].price > 0))) incl = b;
+      else if (on(b)) priced.push({ k: b, price: M[b].price });
+    });
+    priced.sort(function (a, b) { return a.price - b.price || MEAL_LEVELS.indexOf(a.k) - MEAL_LEVELS.indexOf(b.k); });
+    return { kind: incl ? "arban" : priced.length ? "felar" : "onellato", incl: incl, priced: priced };
+  }
+  function mealBadge(p, id) {
+    var m = mealSummary(p), list = m.priced.map(function (x) { return MEAL_SHORT[x.k].toLowerCase() + " " + ft(x.price); }).join(", ");
+    var open = '<div class="mealbadge ' + m.kind + '" data-meal-badge="' + m.kind + '"' + (m.incl ? ' data-meal-incl="' + m.incl + '"' : '') + (id ? ' id="' + id + '"' : '') + '>';
+    if (m.kind === "arban") return open + '<b><span aria-hidden="true">✓ </span>' + MEAL_SHORT[m.incl] + ' az árban</b>' + (list ? '<small> · felárral: ' + list + ' / fő / éj</small>' : '') + '</div>';
+    if (m.kind === "felar") return open + '<b>Étkezés nincs az árban</b><small> · felárral: ' + list + ' / fő / éj</small></div>';
+    return open + '<b>Önellátó, étkezés nincs</b></div>';
   }
 
   /* ---------- fizetési ütemterv (Robi, TG 38290) ----------
@@ -1258,6 +1305,70 @@
     return svg + '<img class="ph" src="' + esc(src) + '" alt="' + esc(alt) + '" ' + (eager ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"') + ' decoding="async" onerror="this.remove()">';
   }
 
+  /* ---------- v13: kiemelt szállások (fizetett kiemelés: fogyasztóvédelmi okból mindenhol „Kiemelt” jelölést kap) ---------- */
+  var FEATURED = ["bukki-kucko", "tokaji-kuria", "preshaz-a-hegyen"];
+  function isFeatured(p) { return FEATURED.indexOf(p && p.id) >= 0; }
+
+  /* ---------- v13: képvetítés (adatlap-fejléc, kiemelt kártyák): áttűnés, nyilak, pöttyök, érintés, szünet hoverre,
+     prefers-reduced-motion alatt nincs automatikus lapozás ---------- */
+  var SW_CSS = ".sw-s{position:absolute;inset:0;margin:0;opacity:0;transition:opacity .9s ease;pointer-events:none}.sw-s.on{opacity:1;pointer-events:auto}" +
+    ".sw-s img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}" +
+    ".sw-btn{position:absolute;top:50%;transform:translateY(-50%);z-index:3;width:42px;height:42px;min-height:0;border-radius:50%;border:0;padding:0;background:rgba(15,20,16,.55);color:#fff;font-size:1.6rem;line-height:1;cursor:pointer;display:grid;place-items:center}" +
+    ".sw-btn:hover{background:rgba(15,20,16,.8)}.sw-btn:focus-visible,.sw-dots button:focus-visible{outline:3px solid #fff;outline-offset:2px}.sw-prev{left:10px}.sw-next{right:10px}" +
+    ".sw-dots{position:absolute;left:0;right:0;bottom:10px;z-index:3;display:flex;justify-content:center;gap:4px;pointer-events:none}" +
+    ".sw-dots button{pointer-events:auto;width:24px;height:24px;min-height:0;padding:0;border:0;background:transparent;cursor:pointer;display:grid;place-items:center}" +
+    ".sw-dots button::before{content:'';width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 0 0 1px rgba(0,0,0,.35)}" +
+    ".sw-dots button[aria-current=true]::before{background:#fff;width:11px;height:11px}" +
+    "@media (prefers-reduced-motion: reduce){.sw-s{transition:none}}";
+  function swCss(doc) { if (!doc || doc.getElementById("sw-css")) return; var st = doc.createElement("style"); st.id = "sw-css"; st.textContent = SW_CSS; doc.head.appendChild(st); }
+  function slidesHtml(srcs, alt, eager) {
+    var n = srcs.length;
+    return srcs.map(function (s, i) {
+      return '<figure class="sw-s' + (i ? '' : ' on') + '" data-sw-i="' + i + '"' + (i ? ' aria-hidden="true"' : '') + '><img src="' + esc(s) + '" alt="' + esc(alt + (n > 1 ? " (" + (i + 1) + ". kép / " + n + ")" : "")) + '" ' +
+        (i === 0 && eager ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"') + ' decoding="async"></figure>';
+    }).join("");
+  }
+  function slideCtrls(n) {
+    if (n < 2) return "";
+    var d = ""; for (var i = 0; i < n; i++) d += '<button type="button" data-sw-dot="' + i + '" aria-label="' + (i + 1) + '. kép" aria-current="' + (i ? "false" : "true") + '"></button>';
+    return '<button type="button" class="sw-btn sw-prev" data-sw-prev aria-label="Előző kép"><span aria-hidden="true">‹</span></button>' +
+      '<button type="button" class="sw-btn sw-next" data-sw-next aria-label="Következő kép"><span aria-hidden="true">›</span></button><div class="sw-dots">' + d + '</div>';
+  }
+  function initSlides(rootEl, o) {
+    o = o || {};
+    var doc = rootEl.ownerDocument, win = doc.defaultView; swCss(doc);
+    var slides = rootEl.querySelectorAll(".sw-s"), dots = rootEl.querySelectorAll("[data-sw-dot]"), n = slides.length, at = 0, timer = null, hold = 0;
+    var reduce = !!(win.matchMedia && win.matchMedia("(prefers-reduced-motion: reduce)").matches), delay = o.delay || 5000;
+    function go(k) {
+      at = ((k % n) + n) % n;
+      Array.prototype.forEach.call(slides, function (s, j) { s.classList.toggle("on", j === at); if (j === at) s.removeAttribute("aria-hidden"); else s.setAttribute("aria-hidden", "true"); });
+      Array.prototype.forEach.call(dots, function (d, j) { d.setAttribute("aria-current", j === at ? "true" : "false"); });
+      rootEl.setAttribute("data-sw-at", at);
+    }
+    function arm() { if (timer) win.clearInterval(timer); timer = null; if (n > 1 && !reduce && o.auto !== false && !hold && !doc.hidden && rootEl.isConnected) timer = win.setInterval(function () { if (!rootEl.isConnected) { win.clearInterval(timer); return; } go(at + 1); }, delay); rootEl.setAttribute("data-sw-auto", timer ? "1" : "0"); }
+    var ctl = { go: function (k) { go(k); arm(); }, next: function () { go(at + 1); arm(); }, prev: function () { go(at - 1); arm(); }, at: function () { return at; }, n: n, reduce: reduce };
+    rootEl.__sw = ctl; rootEl.setAttribute("data-sw-n", n); rootEl.setAttribute("data-sw-at", 0);
+    if (n < 2) { rootEl.setAttribute("data-sw-auto", "0"); return ctl; }
+    rootEl.addEventListener("click", function (e) {
+      var b = e.target.closest && e.target.closest("[data-sw-prev],[data-sw-next],[data-sw-dot]"); if (!b || !rootEl.contains(b)) return;
+      e.preventDefault(); e.stopPropagation();
+      if (b.hasAttribute("data-sw-prev")) ctl.prev(); else if (b.hasAttribute("data-sw-next")) ctl.next(); else ctl.go(+b.getAttribute("data-sw-dot"));
+    });
+    rootEl.addEventListener("keydown", function (e) { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { if (e.target.closest && e.target.closest("input,select,textarea")) return; e.preventDefault(); if (e.key === "ArrowLeft") ctl.prev(); else ctl.next(); } });
+    var tx = null, ty = null;
+    rootEl.addEventListener("touchstart", function (e) { var t = e.touches[0]; tx = t.clientX; ty = t.clientY; }, { passive: true });
+    rootEl.addEventListener("touchend", function (e) { if (tx === null) return; var t = e.changedTouches[0], dx = t.clientX - tx, dy = t.clientY - ty; tx = null; if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { if (dx < 0) ctl.next(); else ctl.prev(); } }, { passive: true });
+    /* szünet, amíg az egér vagy a fókusz rajta van, és amíg a lap nem látszik */
+    rootEl.addEventListener("mouseenter", function () { hold |= 1; arm(); });
+    rootEl.addEventListener("mouseleave", function () { hold &= ~1; arm(); });
+    /* csak billentyűzetes fókusz állítja meg (egérkattintás után a gomb fókusza ne fagyassza le a vetítést) */
+    rootEl.addEventListener("focusin", function (e) { var fv = false; try { fv = e.target.matches(":focus-visible"); } catch (er) { fv = true; } if (fv) { hold |= 2; arm(); } });
+    rootEl.addEventListener("focusout", function (e) { if (!rootEl.contains(e.relatedTarget)) { hold &= ~2; arm(); } });
+    doc.addEventListener("visibilitychange", arm);
+    arm();
+    return ctl;
+  }
+
   /* a meglévő képek (a szállásadó ezekből választhat, vagy feltölthet sajátot) */
   var IMAGES = ["bazaltkert", "bukki-kucko", "hero-portal", "kucko-dezsa", "kucko-haloszoba", "kucko-hero", "kucko-kilatas", "kucko-konyha", "kucko-nappali",
     "matrai-menedek", "orsegi-porta", "patakparti-pajta", "preshaz-a-hegyen", "somfa-lak", "tokaji-kuria"].map(function (n) { return "img/" + n + ".jpg"; });
@@ -1286,6 +1397,9 @@
     REV_KEY: REV_KEY, REV_DAYS: REV_DAYS, REPORT_REASONS: REPORT_REASONS, REPORT_NOTE_REQ: REPORT_NOTE_REQ, REMOVE_REASONS: REMOVE_REASONS, pairLabel: pairLabel,
     reviewList: reviewList, reviewStats: reviewStats, findReview: findReview, reviewEligibility: reviewEligibility, submitReview: submitReview, reviewOf: reviewOf,
     replyToReview: replyToReview, reportReview: reportReview, decideReport: decideReport, allReports: allReports, removedLine: removedLine, reviewToken: reviewToken,
+    mealSummary: mealSummary, mealBadge: mealBadge, MEAL_SHORT: MEAL_SHORT, MEAL_INC_FILTERS: MEAL_INC_FILTERS,
+    HEADER_TYPES: HEADER_TYPES, LAYOUTS: LAYOUTS, ACCENTS: ACCENTS, videoOk: videoOk, videoSrc: videoSrc, defGallery: defGallery,
+    FEATURED: FEATURED, isFeatured: isFeatured, slidesHtml: slidesHtml, slideCtrls: slideCtrls, initSlides: initSlides,
     reviewUrl: reviewUrl, simToday: simToday, setSimToday: setSimToday, displayName: displayName, stayLabel: stayLabel, fullDate: fullDate, bookingByNo: bookingByNo
   };
   if (typeof module !== "undefined" && module.exports) module.exports = SH; else root.SH = SH;

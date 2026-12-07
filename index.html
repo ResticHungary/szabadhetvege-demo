@@ -108,6 +108,7 @@ a.pic{display:block;color:inherit}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chip{font-size:.8rem;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--muted)}
 .desc{font-size:.93rem;margin:0}
+.side .mealbadge{align-self:stretch}
 .side{padding:14px 16px;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:8px;justify-content:space-between;text-align:right;min-width:0}
 .state{align-self:flex-end;font-size:.82rem;font-weight:700;border-radius:999px;padding:3px 10px;text-align:left}
 .state.ok{background:var(--free-soft);color:var(--free)}
@@ -155,6 +156,34 @@ aside .grp{font-size:.8rem;font-weight:700;color:var(--muted);margin:8px 0 2px}
 aside select{min-height:40px;padding:7px 9px}
 @media (min-width: 981px){ aside{max-height:calc(100vh - 24px);overflow-y:auto} .fbox > summary{pointer-events:none} .fbox > summary .tg{display:none} }
 .chip.good{border-color:var(--free);color:var(--free)}
+/* v13: étkezés-jelölés minden kártyán (az árban: zöld; felárral: semleges; önellátó: szürke) és a „Kiemelt” (fizetett) jelölés */
+.mealbadge{font-size:.85rem;line-height:1.3;border-radius:8px;padding:6px 9px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);text-align:left}
+.mealbadge b{font-weight:700}
+.mealbadge small{font-size:.82rem;color:var(--muted)}
+.mealbadge.arban{background:var(--free-soft);border-color:var(--free);color:var(--free)}
+.mealbadge.arban b{color:var(--free)}
+.mealbadge.felar{background:var(--surface);border-color:var(--line)}
+.mealbadge.onellato{background:var(--surface-2);border-style:dashed;color:var(--muted)}
+.mealbadge.onellato b{font-weight:600}
+.chip.feat{border-color:var(--accent);background:color-mix(in srgb, var(--accent) 22%, var(--surface));color:var(--ink);font-weight:700}
+.featlbl{display:inline-block;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:2px 8px;background:var(--accent);color:var(--accent-ink)}
+.feat{margin-top:18px;min-width:0}
+.feat-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.feat-head h2{font-size:1.25rem}
+.feat-head p{margin:0;font-size:.85rem;color:var(--muted)}
+.feat-nav{display:flex;gap:6px}
+.feat-nav button{min-height:36px;padding:4px 12px}
+.feat-row{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 28px) / 3);gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;padding-bottom:6px;overscroll-behavior-x:contain}
+.fcard{scroll-snap-align:start;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.fcard .sw{position:relative;aspect-ratio:16 / 10;background:var(--surface-2);overflow:hidden}
+.fcard .sw .featlbl{position:absolute;left:10px;top:10px;z-index:4}
+.fcard .fb{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.fcard h3{font-size:1.05rem}
+.fcard h3 a{color:inherit}
+.fcard .fplace{font-size:.85rem;color:var(--muted)}
+.fcard .fprice{font-weight:700;font-variant-numeric:tabular-nums}
+@media (max-width: 980px){ .feat-row{grid-auto-columns:calc((100% - 14px) / 2)} }
+@media (max-width: 600px){ .feat-row{grid-auto-columns:86%} }
 .chip.warn{border-color:var(--warn);color:var(--warn)}
 .win i{font-style:normal;color:var(--free);font-weight:700}
 .mapwrap{margin-bottom:14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
@@ -292,6 +321,14 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
   </div>
 </div>
 
+<section class="wrap feat" id="feat" aria-labelledby="feat-t">
+  <div class="feat-head">
+    <div><h2 id="feat-t">Kiemelt szállások</h2><p id="feat-note">A „Kiemelt” jelölésű szállások fizetett kiemelést kaptak; a találati lista sorrendjét ez nem befolyásolja.</p></div>
+    <div class="feat-nav"><button type="button" class="btn ghost" id="feat-prev" aria-label="Előző kiemelt szállás" aria-controls="feat-row">‹</button><button type="button" class="btn ghost" id="feat-next" aria-label="Következő kiemelt szállás" aria-controls="feat-row">›</button></div>
+  </div>
+  <div class="feat-row" id="feat-row" role="list"></div>
+</section>
+
 <div class="wrap main">
   <aside aria-labelledby="f-title">
     <details class="fbox" id="f-box" open>
@@ -318,6 +355,11 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
       <legend>Ellátás</legend>
       <label class="sr" for="f-meal">Ellátás</label>
       <select id="f-meal"></select>
+    </fieldset>
+    <fieldset>
+      <legend>Étkezés az árban</legend>
+      <label class="sr" for="f-mealinc">Étkezés az árban</label>
+      <select id="f-mealinc"></select>
     </fieldset>
     <fieldset id="f-area"><legend>Környék</legend></fieldset>
     <fieldset id="f-amen"><legend>Felszereltség</legend></fieldset>
@@ -399,6 +441,7 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
   }).join(""));
   $("#f-area").insertAdjacentHTML("beforeend", Object.keys(S.AREA).map(function(k){ return '<label class="chk"><input type="checkbox" id="f-area-'+k+'" data-area="'+k+'">'+S.AREA[k]+'</label>'; }).join(""));
   $("#f-meal").innerHTML = '<option value="">Bármilyen</option>' + S.MEAL_FILTERS.map(function(f){ return '<option value="'+f[0]+'">'+f[1]+'</option>'; }).join("");
+  $("#f-mealinc").innerHTML = '<option value="">Bármelyik</option>' + S.MEAL_INC_FILTERS.map(function(f){ return '<option value="'+f[0]+'">'+f[1]+'</option>'; }).join("");
   $("#f-paym").innerHTML = '<option value="">Bármelyik</option>' + Object.keys(S.PAYM).map(function(k){ return '<option value="'+k+'">'+S.PAYM[k]+'</option>'; }).join("");
   $("#f-lang").innerHTML = '<option value="">Bármelyik</option>' + Object.keys(S.LANGS).map(function(k){ return '<option value="'+k+'">'+S.LANGS[k]+'</option>'; }).join("");
   try{ if(matchMedia("(max-width: 980px)").matches) $("#f-box").open = false; }catch(e){}
@@ -489,12 +532,12 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
     return !err;
   }
   $("#search").addEventListener("submit", function(e){ e.preventDefault(); if(readForm()) { animNext = true; render(); $("#res-title").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start"}); } });
-  ["#f-price","#f-sort","#f-free","#f-here","#f-rating","#f-cancel","#f-nodep","#f-paym","#f-lang"].forEach(function(id){ $(id).addEventListener("change", render); });
+  ["#f-price","#f-sort","#f-free","#f-here","#f-rating","#f-cancel","#f-nodep","#f-paym","#f-lang","#f-mealinc"].forEach(function(id){ $(id).addEventListener("change", render); });
   $("#f-meal").addEventListener("change", function(){ st.picks = {}; st.upick = {}; render(); });
   $("#f-amen").addEventListener("change", function(){ st.upick = {}; render(); });
   $("#f-area").addEventListener("change", render);
   $("#f-clear").addEventListener("click", function(){
-    ["#f-price","#f-rating"].forEach(function(id){ $(id).value="0"; }); ["#f-meal","#f-paym","#f-lang"].forEach(function(id){ $(id).value=""; });
+    ["#f-price","#f-rating"].forEach(function(id){ $(id).value="0"; }); ["#f-meal","#f-mealinc","#f-paym","#f-lang"].forEach(function(id){ $(id).value=""; });
     ["#f-free","#f-here","#f-cancel","#f-nodep"].forEach(function(id){ $(id).checked=false; });
     document.querySelectorAll("[data-amen],[data-area]").forEach(function(x){ x.checked=false; }); render(); });
 
@@ -630,11 +673,12 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
     return '<article class="card" aria-labelledby="t-'+p.id+'" data-prop="'+p.id+'">' +
       '<a class="pic" href="'+dhref+'" data-detail="'+ddata+'" tabindex="-1" aria-hidden="true">'+S.photo('img/'+p.id+'.jpg', p.name+', '+p.village+': a szállás borítóképe', p)+'<span class="pic-more">Adatlap</span></a>' +
       '<div class="body"><h3 id="t-'+p.id+'"><a class="dlink" href="'+dhref+'" data-detail="'+ddata+'">'+S.esc(p.name)+'</a></h3>' +
+        (S.isFeatured(p) ? '<div class="chips" style="margin:4px 0 2px"><span class="chip feat" data-featured="'+p.id+'" title="Fizetett kiemelés">Kiemelt<span class="sr"> (fizetett kiemelés)</span></span></div>' : '') +
         '<div class="place">'+S.esc(p.village)+', '+S.esc(p.region)+'</div>' +
         '<div class="meta">'+(p.ratingOk ? '<span class="score" data-score="'+p.id+'"><span class="b">'+p.rating.toFixed(1).replace(".",",")+'</span><span class="stars" style="--v:'+(Math.round(p.rating*10)/10)+'" role="img" aria-label="'+p.rating.toFixed(1).replace(".",",")+' / 5 csillag">★★★★★</span><span class="muted">'+p.reviews+' ellenőrzött értékelés</span></span>' : '<span class="score na muted" data-score-na="'+p.id+'">Értékelés nem elérhető (nem nálunk foglalható)</span>') +
         unitMeta+'</div>' +
         '<p class="desc">'+S.esc(p.short)+'</p><div class="chips">'+amen+'</div>' + unitsHtml(x) + sugg + '</div>' +
-      '<div class="side">'+stateHtml(x)+side+btn+'</div></article>';
+      '<div class="side">'+stateHtml(x)+side+S.mealBadge(p)+btn+'</div></article>';
   }
 
   /* v9: érthető jelzés, ha a szállásnak kevesebb babaágya van, mint ahány kell (nem csendes kiesés) */
@@ -658,7 +702,7 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
     if(st.ages.length) add("kor", st.ages.map(function(a){ return a==="" ? "x" : a; }).join(","));
     if(babyKids().length) add("babaagyak", cribFlags().join(","));
     if(kidNeed()) add("gyerekagyak", kidFlags().join(","));
-    [["ar","#f-price","0"],["csillag","#f-rating","0"],["rend","#f-sort","ajanlott"],["ellatas","#f-meal",""],["fizetes","#f-paym",""],["nyelv","#f-lang",""]].forEach(function(f){ var v = $(f[1]).value; if(v !== f[2]) add(f[0], v); });
+    [["ar","#f-price","0"],["csillag","#f-rating","0"],["rend","#f-sort","ajanlott"],["ellatas","#f-meal",""],["etkezes","#f-mealinc",""],["fizetes","#f-paym",""],["nyelv","#f-lang",""]].forEach(function(f){ var v = $(f[1]).value; if(v !== f[2]) add(f[0], v); });
     [["szabad","#f-free"],["itt","#f-here"],["lemondas","#f-cancel"],["eloleg","#f-nodep"]].forEach(function(f){ if($(f[1]).checked) add(f[0], 1); });
     var am = checkedKeys("data-amen"), ar = checkedKeys("data-area");
     if(am.length) add("felszereltseg", am.join(",")); if(ar.length) add("kornyek", ar.join(","));
@@ -693,7 +737,7 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
     st.cribFor = S.parseCribs(q, st.ages, BABY_AGE);
     st.kidFor = S.parseKidBeds(q, st.ages, BABY_AGE);
     setSel("#f-price", q.ar || "0"); setSel("#f-rating", q.csillag || "0"); setSel("#f-sort", q.rend || "ajanlott");
-    setSel("#f-meal", q.ellatas || ""); setSel("#f-paym", q.fizetes || ""); setSel("#f-lang", q.nyelv || "");
+    setSel("#f-meal", q.ellatas || ""); setSel("#f-mealinc", q.etkezes || ""); setSel("#f-paym", q.fizetes || ""); setSel("#f-lang", q.nyelv || "");
     $("#f-free").checked = q.szabad === "1"; $("#f-here").checked = q.itt === "1"; $("#f-cancel").checked = q.lemondas === "1"; $("#f-nodep").checked = q.eloleg === "1";
     var am = (q.felszereltseg || "").split(","), ar = (q.kornyek || "").split(",");
     document.querySelectorAll("[data-amen]").forEach(function(c){ c.checked = am.indexOf(c.getAttribute("data-amen")) >= 0; });
@@ -707,13 +751,13 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
   function render(){
     var maxP = +$("#f-price").value, onlyFree = $("#f-free").checked, sort = $("#f-sort").value;
     var minR = +$("#f-rating").value, meal = $("#f-meal").value, area = Array.prototype.filter.call(document.querySelectorAll("[data-area]"), function(c){ return c.checked; }).map(function(c){ return c.getAttribute("data-area"); });
-    var fCancel = $("#f-cancel").checked, fNodep = $("#f-nodep").checked, fPaym = $("#f-paym").value, fLang = $("#f-lang").value, fHere = $("#f-here").checked;
-    var nAct = needList().length + area.length + [minR, meal, fCancel, fNodep, fPaym, fLang, maxP, onlyFree, fHere].filter(Boolean).length;
+    var fCancel = $("#f-cancel").checked, fNodep = $("#f-nodep").checked, fPaym = $("#f-paym").value, fLang = $("#f-lang").value, fHere = $("#f-here").checked, fInc = $("#f-mealinc").value;
+    var nAct = needList().length + area.length + [minR, meal, fInc, fCancel, fNodep, fPaym, fLang, maxP, onlyFree, fHere].filter(Boolean).length;
     $("#f-count").textContent = nAct ? nAct + " aktív" : "";
     var adultHidden = [];
     var xs = S.PROPS.filter(function(p){ return !st.region || p.region===st.region; })
       /* v7: a nem nálunk foglalható szállásnak nincs ellenőrzött értékelése, ezért csillag-minimumra szűrve kimarad (a „Bármennyi” mutatja) */
-      .filter(function(p){ return (p.ratingOk ? p.rating >= minR : !minR) && (!meal || S.mealFor(p, meal)) && area.every(function(k){ return p.area.indexOf(k)>=0; }) &&
+      .filter(function(p){ return (p.ratingOk ? p.rating >= minR : !minR) && (!meal || S.mealFor(p, meal)) && (!fInc || S.mealSummary(p).kind === fInc) && area.every(function(k){ return p.area.indexOf(k)>=0; }) &&
         (!fCancel || p.cancel.free) && (!fNodep || p.onsiteOnly) && (!fPaym || p.paym.indexOf(fPaym)>=0) && (!fLang || p.langs.indexOf(fLang)>=0) && (!fHere || p.sajatFoglalo); })
       /* v9: gyerekkel a csak felnőtteket fogadó szállásokat elrejtjük, és kiírjuk, hányat */
       .filter(function(p){ if(st.children > 0 && p.adultsOnly){ adultHidden.push(p); return false; } return true; })
@@ -884,6 +928,25 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
   $("#logo-link").addEventListener("click", function(e){ if(location.protocol==="file:"){ e.preventDefault(); location.href="index.html"; } });
   /* visszalépéskor (bfcache) frissüljön a foglaltság; az első betöltéskor a lenti indítás már kirajzolt */
   window.addEventListener("pageshow", function(e){ if(e.persisted){ countTest(); render(); } });
+
+  /* ---------- v13: kiemelt szállások sávja (fizetett kiemelés, jelölve); a kártyák képvetítéssel ---------- */
+  (function(){
+    var row = $("#feat-row"), fs = S.FEATURED.map(S.getProp).filter(Boolean);
+    if(!fs.length){ $("#feat").hidden = true; return; }
+    row.innerHTML = fs.map(function(p){
+      var srcs = (p.cfg.look.slides && p.cfg.look.slides.length ? p.cfg.look.slides : ["img/" + p.id + ".jpg"]).slice(0, 8), href = S.esc(S.detailUrl(p, null, null, 2, 0));
+      return '<article class="fcard" role="listitem" data-feat="'+p.id+'" aria-labelledby="ft-'+p.id+'"><div class="sw" role="group" aria-roledescription="képvetítés" aria-label="'+S.esc(p.name)+' képei">' +
+        '<span class="featlbl" data-featured="'+p.id+'">Kiemelt<span class="sr"> (fizetett kiemelés)</span></span>' + S.slidesHtml(srcs, p.name + ", " + p.village) + S.slideCtrls(srcs.length) + '</div>' +
+        '<div class="fb"><h3 id="ft-'+p.id+'"><a href="'+href+'">'+S.esc(p.name)+'</a></h3><span class="fplace">'+S.esc(p.village)+', '+S.esc(p.region)+'</span>' +
+        '<span class="fprice">'+S.ft(p.basePrice)+'-tól / éj</span>' + S.mealBadge(p) + '</div></article>';
+    }).join("");
+    Array.prototype.forEach.call(row.querySelectorAll(".fcard .sw"), function(el, i){ S.initSlides(el, {delay: 5000 + i * 700}); });
+    function step(d){ var c = row.querySelector(".fcard"); if(!c) return; var w = c.getBoundingClientRect().width + 14; row.scrollBy({left: d * w, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}); }
+    $("#feat-prev").addEventListener("click", function(){ step(-1); });
+    $("#feat-next").addEventListener("click", function(){ step(1); });
+    function navState(){ var over = row.scrollWidth > row.clientWidth + 2; $("#feat-prev").parentNode.hidden = !over; }
+    navState(); window.addEventListener("resize", navState);
+  })();
 
   var restoredY = restoreState();
   agesRow(); readForm(); countTest(); render();
