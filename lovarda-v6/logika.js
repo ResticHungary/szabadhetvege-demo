@@ -1567,13 +1567,19 @@
     S.szabadsagok.push(sz);
     return { ok: true, szabadsag: sz };
   }
-  /* A szabadság alatt érintett tételek: az oktató órái és a dolgozó kiosztott feladatai (a vezető a döntésnél látja). */
+  /* A szabadság alatt érintett tételek: az oktató órái és a dolgozó kiosztott feladatai (a vezető a döntésnél látja).
+     BC-utánpótlás (5.): elfogadáskor az órák automatikusan átadásra kerülnek; a vezető a döntés ELŐTT látja, hány órát érint. */
   function szabadsagErintett(S, x) {
     var id = szabadsagSzemely(x), ig = szabadsagIg(x);
     return {
       orak: (S.foglalasok || []).filter(function (f) { return f.oktatoId === id && f.allapot !== 'lemondva' && f.datum >= x.datum && f.datum <= ig; }),
       feladatok: (S.feladatok || []).filter(function (f) { return f.felelos && kulcsRef(f.felelos) === id && f.datum >= x.datum && f.datum <= ig && !f.kesz; })
     };
+  }
+  function szabadsagErintettOrak(S, id, most) {
+    var x = keres(S.szabadsagok, id);
+    if (!x) return [];
+    return szabadsagErintett(S, x).orak.filter(function (f) { return !most || lemondhatoE(f, most); });
   }
   function szabadsagDont(S, id, dontes, kulcs, most) {
     if (kulcs !== 'vezeto') return { ok: false, hiba: 'Szabadságot csak a vezető fogadhat el.' };
@@ -1584,7 +1590,14 @@
     var s = keres(S.szemelyzet, szabadsagSzemely(sz));
     var idoszak = datumSzoveg(sz.datum) + (sz.ig ? ' – ' + datumSzoveg(sz.ig) : '');
     if (s) uzenetKuld(S, s.szerep + ':' + s.id, 'szabadsag', 'Szabadság (' + idoszak + '): ' + (dontes === 'elfogadva' ? 'elfogadva.' : 'elutasítva.'), most || '');
-    return { ok: true, erintett: dontes === 'elfogadva' ? szabadsagErintett(S, sz) : { orak: [], feladatok: [] } };
+    var er = dontes === 'elfogadva' ? szabadsagErintett(S, sz) : { orak: [], feladatok: [] };
+    // BC-utánpótlás (5.): az elfogadás pillanatában az érintett órák automatikusan átadásra kerülnek (ez pont az óra-átadás esete)
+    var atadasok = [];
+    if (dontes === 'elfogadva' && most) er.orak.forEach(function (f) {
+      if (!lemondhatoE(f, most) || nyitottAtadas(S, f.id)) return;
+      atadasok.push(atadasIndit(S, f, most, 'szabadság', 'szabadsag'));
+    });
+    return { ok: true, erintett: er, atadasok: atadasok };
   }
 
   /* ---------- tanítványi meghívó (a vezető VAGY az oktató küldi), kiskorúnál szülő + gyerek ---------- */
@@ -1672,7 +1685,7 @@
   var LO_BEOSZTAS = { oktato: 'Az oktató választ lovat a saját óráira', vezeto: 'A lovakat a vezető osztja be' };
   var ALAP_BEALLITASOK = { foglalasiAblak: { tol: NYITVA.tol, ig: NYITVA.ig }, tanuloOktato: 'barki', loBeosztas: 'oktato',
                            alomCiklus: { tragya: 1, csere: 7 }, napVegeIdo: '20:00', napVegeUres: 'egysor', lemondasiHatarOra: 24,
-                           atadasHatarOra: 24, elokeszitesOpcio: true,
+                           atadasHatarOra: 24, atadasRovidAblakOra: 2, elokeszitesOpcio: true, elokeszitesElottePerc: 30,
                            visszajelzesSablon: 'Kedves {megszolitas}! A(z) {datum}-i órán ezt gyakoroltuk: {gyakorolt}. Legközelebb erre figyeljünk: {figyeljen}. Üdv: {oktato}' };
 
   function szerepMenu(szerep) { return (SZEREP_MENU[szerep] || []).map(function (x) { return x.slice(); }); }
@@ -1727,6 +1740,9 @@
     // v6 / B2: óra-átadás határideje (óra az óra kezdete előtt) és a „más készíti elő a lovat” opció
     if (adat.atadasHatarOra != null && adat.atadasHatarOra !== '') { if (egeszE(adat.atadasHatarOra, 0, 168)) uj.atadasHatarOra = Number(adat.atadasHatarOra); else h.push('Az óra-átadás határideje 0 és 168 óra közötti egész szám.'); }
     if (adat.elokeszitesOpcio != null) uj.elokeszitesOpcio = adat.elokeszitesOpcio === true || adat.elokeszitesOpcio === 'igen';
+    // BC-utánpótlás: rövid átvételi ablak a határidő utáni átadásnál (alap 2 óra), és az előkészítés ideje az óra előtt (alap 30 perc)
+    if (adat.atadasRovidAblakOra != null && adat.atadasRovidAblakOra !== '') { if (egeszE(adat.atadasRovidAblakOra, 0, 24)) uj.atadasRovidAblakOra = Number(adat.atadasRovidAblakOra); else h.push('A határidő utáni átvételi ablak 0 és 24 óra közötti egész szám.'); }
+    if (adat.elokeszitesElottePerc != null && adat.elokeszitesElottePerc !== '') { if (egeszE(adat.elokeszitesElottePerc, 0, 180)) uj.elokeszitesElottePerc = Number(adat.elokeszitesElottePerc); else h.push('Az előkészítés ideje 0 és 180 perc közötti egész szám (ennyivel az óra előtt).'); }
     if (adat.visszajelzesSablon != null) {
       var vs = szovegOk(adat.visszajelzesSablon, 400);
       if (!vs) h.push('A visszajelzés-sablon nem lehet üres.'); else uj.visszajelzesSablon = vs;
@@ -2830,6 +2846,10 @@
       return !kulcs || kulcs === 'vezeto' || kulcs === t.fizeto || kulcs === dijAtvevo(S, t);
     });
   }
+  /* BC-utánpótlás (9.): a nyitott lemondási díj nem tiltja a foglalást, de a tanítvány kártyáján jelzés látszik (vezető, oktató). */
+  function tanuloNyitottDijai(S, tid) {
+    return (S.rendezendoTetelek || []).filter(function (t) { return t.tanuloId === tid && t.fajta === 'lemondasiDij' && t.allapot === 'nyitott'; });
+  }
   function dijRendezes(t) { if (t.fizetve && t.megkapta && t.allapot === 'nyitott') t.allapot = 'rendezve'; }
   function dijFizetve(S, id, kulcs, most) {
     var t = keres(S.rendezendoTetelek, id);
@@ -3012,6 +3032,16 @@
     var ora = beallitas(S, 'atadasHatarOra'), p = oraKezdetPerc(f) - ora * 60;
     return { ora: ora, perc: p, szoveg: percIdopont(p) };
   }
+  /* BC-utánpótlás (1.): ha az átadás a határidő UTÁN indul, rövid átvételi ablak jár (lovardánként, alap 2 óra); ha az óráig
+     ennél kevesebb van hátra, az ablak a hátralévő idő fele. 0 órás beállításnál nincs ablak (azonnal rendezi a rendszer). */
+  function atadasTenylegesHatarido(S, f, most) {
+    var h = atadasHatarido(S, f), mp = mostPerc(most);
+    if (mp < h.perc) return { perc: h.perc, szoveg: h.szoveg, rovid: false };
+    var ablak = beallitas(S, 'atadasRovidAblakOra') * 60, hatra = oraKezdetPerc(f) - mp;
+    if (!(ablak > 0) || hatra <= 0) return { perc: mp, szoveg: percIdopont(mp), rovid: false };
+    var p = mp + (hatra < ablak ? Math.floor(hatra / 2) : ablak);
+    return { perc: p, szoveg: percIdopont(p), rovid: true, perc0: mp };
+  }
   /* Szabad-e az oktató az óra idősávjában: aktív, nincs szabadságon, nincs vele átfedő órája. Üres = szabad, különben az ok. */
   function oktatoFoglaltOka(S, oktatoId, f) {
     var o = keres(S.szemelyzet, oktatoId);
@@ -3036,16 +3066,28 @@
     if (kulcs !== 'oktato:' + f.oktatoId || !szemelyzetAktiv(S, kulcs)) return { ok: false, hiba: 'Átadásra az óra oktatója teheti az órát (a vezető közvetlenül áttehet másik oktatóhoz).' };
     if (!lemondhatoE(f, most)) return { ok: false, hiba: 'Az óra már elkezdődött vagy lezajlott.' };
     if (nyitottAtadas(S, fid)) return { ok: false, hiba: 'Ez az óra már átadásra vár.' };
-    var h = atadasHatarido(S, f), jel = atadasJeloltek(S, f, f.oktatoId), eredeti = keres(S.szemelyzet, f.oktatoId) || {};
+    return atadasIndit(S, f, most, ok, 'oktato');
+  }
+  /* Az átadás indítása (az oktató kérésére, vagy a szabadság elfogadásakor a rendszer). BC-utánpótlás (3.): ha egyetlen szabad
+     oktató sincs, nem vár a határidőig: azonnal lemondja, bocsánatot kér és ajánlatot küld; a vezető TÁJÉKOZTATÓ értesítést kap. */
+  function atadasIndit(S, f, most, ok, forras) {
+    var h = atadasTenylegesHatarido(S, f, most), jel = atadasJeloltek(S, f, f.oktatoId), eredeti = keres(S.szemelyzet, f.oktatoId) || {};
     var a = { id: kovetkezoId(S, 'at'), foglalasId: f.id, eredetiOktatoId: f.oktatoId, ok: szovegOk(ok, 120), letrehozva: most || '',
-              hataridoPerc: h.perc, hatarido: h.szoveg, allapot: 'nyitott', ertesitett: jel.map(function (o) { return o.id; }) };
+              hataridoPerc: h.perc, hatarido: h.szoveg, allapot: 'nyitott', ertesitett: jel.map(function (o) { return o.id; }), forras: forras || 'oktato' };
+    if (h.rovid) a.rovidAblak = true;
     S.atadasok = S.atadasok || [];
     S.atadasok.push(a);
+    if (!jel.length) {
+      var kn = atadasLejar(S, a, most, 'nincsJelolt');
+      if (kn) uzenetKuld(S, 'vezeto', 'atadas', 'Tájékoztatás: ' + (eredeti.nev || 'az oktató') + ' nem tudja megtartani a(z) ' + oraSzoveg(S, f) + ' (' + (f.nev || '') + ')' + (a.ok ? ' – ' + a.ok : '') +
+        ', és egyetlen oktató sem volt szabad. Az órát lemondtuk, a tanítvány bocsánatkérést és új időpont-ajánlatot kapott. Teendőd nincs; ha át tudod szervezni, megteheted.', most);
+      return { ok: true, atadas: a, jeloltek: jel, lejart: kn, nincsJelolt: true };
+    }
     jel.forEach(function (o) {
-      uzenetKuld(S, 'oktato:' + o.id, 'atadas', 'Átvehető óra: ' + oraSzoveg(S, f) + ' (' + (eredeti.nev || '') + ' nem tudja megtartani' + (a.ok ? ': ' + a.ok : '') + '). Az első elfogadó kapja; határidő: ' + h.szoveg + '.', most);
+      uzenetKuld(S, 'oktato:' + o.id, 'atadas', 'Átvehető óra: ' + oraSzoveg(S, f) + ' (' + (eredeti.nev || '') + ' nem tudja megtartani' + (a.ok ? ': ' + a.ok : '') + '). Az első elfogadó kapja; határidő: ' + h.szoveg + (h.rovid ? ' (rövid átvételi ablak)' : '') + '.', most);
     });
     var lejart = mostPerc(most) >= h.perc ? atadasLejar(S, a, most) : null;
-    return { ok: true, atadas: a, jeloltek: jel, lejart: lejart };
+    return { ok: true, atadas: a, jeloltek: jel, lejart: lejart, rovidAblak: !!h.rovid };
   }
   function oraAtadasElfogad(S, aid, kulcs, most) {
     var a = keres(S.atadasok, aid);
@@ -3097,7 +3139,7 @@
     }
     return ki;
   }
-  function atadasLejar(S, a, most) {
+  function atadasLejar(S, a, most, ok) {
     if (a.allapot !== 'nyitott') return null;
     var f = keres(S.foglalasok, a.foglalasId);
     a.allapot = 'lejart'; a.lejart = most || '';
@@ -3112,7 +3154,8 @@
     uzenetKuld(S, k.cimzett, 'atadas', 'Elnézést kérünk! A(z) ' + oraSzoveg(S, f) + ' elmarad: az oktató nem tudja megtartani, és nem találtunk helyettest. ' +
       (f.berletId ? 'A bérlet-alkalom nem vonódik le. ' : 'Díjat nem számolunk fel. ') +
       (aj.length ? 'Új időpontot ajánlunk: ' + aj.map(function (x) { return datumSzoveg(x.datum, true) + ' ' + x.kezdes + ' (' + x.oktatoNev + ')'; }).join('; ') + '. Válassz egyet az Óráim oldalon.' : 'Hamarosan új időponttal keresünk.'), most);
-    uzenetKuld(S, 'oktato:' + a.eredetiOktatoId, 'atadas', 'Senki nem vette át az órádat (' + oraSzoveg(S, f) + '): lemondtuk, a tanítvány új időpont-ajánlatot kapott.', most);
+    if (ok === 'nincsJelolt') a.nincsJelolt = true;
+    uzenetKuld(S, 'oktato:' + a.eredetiOktatoId, 'atadas', (ok === 'nincsJelolt' ? 'Egyetlen oktató sem szabad ekkor' : 'Senki nem vette át az órádat') + ' (' + oraSzoveg(S, f) + '): lemondtuk, a tanítvány új időpont-ajánlatot kapott.', most);
     return k;
   }
   /* Időzített ellenőrzés (a demóban minden megjelenítéskor): a lejárt határidejű, át nem vett átadások rendezése. */
@@ -3148,10 +3191,12 @@
     t.elokeszitesKerheto = !!be;
     return { ok: true };
   }
-  /* A kért előkészítés feladat az ápolónak (ha van szabad), különben a lovász listájára; kész legyen az óra kezdetére. */
+  /* A kért előkészítés feladat az ápolónak (ha van szabad), különben a lovász listájára; kész legyen az óra kezdetére.
+     BC-utánpótlás (7.): a feladat ideje az óra ELŐTT van (lovardánként, alap 30 perc: ápolás, nyergelés). */
+  function elokeszitesIdo(S, f) { return orara(Math.max(0, percbe(f.kezdes) - beallitas(S, 'elokeszitesElottePerc'))); }
   function elokeszitesFeladat(S, f, most) {
     var apolo = (S.szemelyzet || []).filter(function (s) { return s.szerep === 'apolo' && !s.tiltva && !s.torolve && !szabadsagonVan(S, s.id, f.datum); })[0];
-    var r = feladatFelvesz(S, { datum: f.datum, tipus: 'elokeszites', ido: f.kezdes, loIdk: [f.loId], foglalasId: f.id, ertesit: true, most: most,
+    var r = feladatFelvesz(S, { datum: f.datum, tipus: 'elokeszites', ido: elokeszitesIdo(S, f), loIdk: [f.loId], foglalasId: f.id, ertesit: true, most: most,
                                 felelos: apolo ? 'apolo:' + apolo.id : '', felvette: 'foglalás',
                                 megjegyzes: 'Kész legyen ' + f.kezdes + '-ra: ' + (f.nev || '') + ' órájához (ápolás, nyergelés).' }, 'vezeto');
     if (r.ok) f.elokeszitesFeladatId = r.feladat.id;
@@ -3771,7 +3816,8 @@
     FELADAT_SZEREPEK: FELADAT_SZEREPEK, feladatLeiras: feladatLeiras, feladatBlokkok: feladatBlokkok, rutinCsoportPipal: rutinCsoportPipal,
     dolgozoiFeladatok: dolgozoiFeladatok, feladatModosit: feladatModosit, feladatTorol: feladatTorol, loVisszajelzesIr: loVisszajelzesIr, loVisszajelzesei: loVisszajelzesei,
     atadasHatarido: atadasHatarido, oktatoFoglaltOka: oktatoFoglaltOka, atadasJeloltek: atadasJeloltek, nyitottAtadas: nyitottAtadas, oraAtadasKezd: oraAtadasKezd,
-    oraAtadasElfogad: oraAtadasElfogad, oraAttesz: oraAttesz, ujIdopontAjanlat: ujIdopontAjanlat, atadasFigyelo: atadasFigyelo, nyitottKerelmek: nyitottKerelmek,
+    oraAtadasElfogad: oraAtadasElfogad, atadasIndit: atadasIndit, atadasTenylegesHatarido: atadasTenylegesHatarido, szabadsagErintettOrak: szabadsagErintettOrak,
+    elokeszitesIdo: elokeszitesIdo, tanuloNyitottDijai: tanuloNyitottDijai, oraAttesz: oraAttesz, ujIdopontAjanlat: ujIdopontAjanlat, atadasFigyelo: atadasFigyelo, nyitottKerelmek: nyitottKerelmek,
     modositasValasz: modositasValasz, elokeszitesValaszthato: elokeszitesValaszthato, tanuloElokeszitesJelol: tanuloElokeszitesJelol,
     LO_KATEGORIAK: LO_KATEGORIAK, loKategoria: loKategoria, lovakSzurve: lovakSzurve, loCsoportMent: loCsoportMent, loCsoportTorol: loCsoportTorol,
     loCsoportokAllit: loCsoportokAllit, loElhelyez: loElhelyez, NAPTAR_FAJTAK: NAPTAR_FAJTAK, naptarSzereplok: naptarSzereplok, naptarTetelek: naptarTetelek,
