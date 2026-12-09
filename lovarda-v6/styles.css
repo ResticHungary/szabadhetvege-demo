@@ -447,3 +447,41 @@ button.tn-cella { cursor: pointer; }
 .locsere-fb { margin-top: 8px; }
 .adatmod-naplo li { padding: 4px 0; }
 .ora-extra .etvagy-figy { white-space: normal; max-width: 100%; }
+
+/* ---------- v6 / B blokk: feladat-blokkok (nagy érintőfelület, kesztyűben is), dolgozónkénti nézet, átadás, díj ---------- */
+.feladat-blokk h2 { margin-bottom: 8px; }
+.rutin-csoport { margin-bottom: 10px; }
+.csoport-pipa { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 14px; border: 2px solid var(--keret, #c9b9a6);
+  border-radius: 12px; background: var(--kartya, #fff); color: inherit; font: inherit; font-size: 1.05rem; text-align: left; cursor: pointer; }
+.csoport-pipa.kesz { border-color: #3a7d44; background: rgba(58, 125, 68, .12); }
+.csoport-pipa .cs-jel { font-size: 1.4rem; width: 1.6rem; text-align: center; }
+.csoport-pipa .cs-cim { flex: 1; font-weight: 600; min-width: 0; }
+.csoport-pipa .cs-db { font-weight: 700; white-space: nowrap; }
+.csoport-pipa.csak-nez { cursor: default; min-height: 44px; }
+.lista.feladatok.tomor li { padding-top: 2px; padding-bottom: 2px; }
+.lista.feladatok.nagy li.feladat .pipa, .lista.feladatok.tomor li.feladat .pipa { min-height: 48px; align-items: center; }
+.lista.feladatok input[type="checkbox"] { width: 28px; height: 28px; flex: 0 0 auto; }
+.dolgozo h3 { margin: 0; }
+.fm-urlap { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.fm-urlap select, .fm-urlap input { flex: 1 1 120px; min-width: 0; width: auto; }
+.fm-urlap.uj { border-top: 1px dashed var(--keret, #c9b9a6); padding-top: 8px; margin-top: 8px; }
+.nagy-gomb { min-height: 44px; }
+.elhelyez { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+.elhelyez select { width: auto; min-width: 0; flex: 1 1 90px; font-size: .9rem; }
+.box-karam { display: block; }
+.naptar-egyeb { margin-top: 6px; border-left: 3px solid var(--kiemelt, #8c5a3c); padding-left: 6px; }
+.ora-lemond { flex-wrap: wrap; gap: 4px; }
+.ora-lemond select.attesz { width: auto; min-width: 0; max-width: 100%; font-size: .85rem; }
+.lemond-sor { flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.tan-kartya-adat { display: inline-block; margin-top: 2px; }
+.tanulo-szurok { margin-bottom: 12px; }
+#modositas .sor { flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.dij-elenged { flex-wrap: wrap; gap: 6px; width: 100%; }
+/* v6 / C3: egyszerűsített tanulói felület */
+.tanulo-kezdo { display: grid; gap: 12px; }
+.tanulo-kezdo .kartya { margin: 0; }
+.nagy-szoveg { font-size: 1.25rem; margin: 4px 0; }
+.berlet-nagy { font-size: 1.1rem; }
+.berlet-nagy .nagy-szam { font-size: 2.2rem; font-weight: 700; line-height: 1; }
+.gomb.teljes { width: 100%; }
+.reszletek > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 6px; }

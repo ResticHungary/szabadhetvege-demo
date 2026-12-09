@@ -49,9 +49,11 @@
              berletHiba: [], kiadHiba: [], palyaHiba: [], szabHiba: [], ismHiba: [], tmTipus: 'tanulo', tmHiba: '', tmNyitva: false, palyaKezNyitva: false,
              apFul: 'apolas', mFul: 'lomozgatas', apoloId: 's5', munkalovasId: 's4', beallHiba: [], rosszHiba: [], rosszEredmeny: null, tagHiba: '', tagSzerk: '',
              takUjSor: {}, takHiba: {}, bkHiba: {}, vjFid: '', mozgHiba: [],
-             szuloEn: '', szFul: 'orak', loRejt: false, gyHiba: '', gvHiba: '', kkHiba: '', atHiba: '' };
+             szuloEn: '', szFul: 'orak', loRejt: false, gyHiba: '', gvHiba: '', kkHiba: '', atHiba: '',
+             // v6 / B blokk
+             loSzuro: '', tanOktSzuro: '', tanSzintSzuro: '', tanReszlet: false, fmHiba: {}, lovjHiba: '', csopHiba: '', dijHiba: '' };
   var UI_MENTETT = ['szerep', 'vFul', 'oFul', 'lFul', 'bFul', 'aFul', 'apFul', 'mFul', 'apoloId', 'munkalovasId', 'oktatoId', 'lovaszId', 'berto', 'statIdo', 'tipus', 'tema', 'szemely', 'palyaNezet',
-                    'tFul', 'tanuloEn', 'szuloGyerek', 'gyerekEn', 'rutinNezet', 'szuloEn', 'szFul', 'loRejt'];
+                    'tFul', 'tanuloEn', 'szuloGyerek', 'gyerekEn', 'rutinNezet', 'szuloEn', 'szFul', 'loRejt', 'loSzuro', 'tanOktSzuro', 'tanSzintSzuro', 'tanReszlet'];
   function uiBetolt() {
     try {
       var t = JSON.parse(localStorage.getItem(UI_KULCS) || 'null');
@@ -331,12 +333,48 @@
           ' <span class="halvany kicsi">· ' + esc(f.telefon) + ' · ' + esc(f.szint) + ' · ló: ' + esc(lo(f.loId).nev) + '</span>' + kiegSzoveg(f.kiegeszitok) +
           '<div class="sor ora-allapot">' + fizetesCimke(f) + ' ' + rendezesCimke(f) + '</div>' + (opts.naptar ? oraExtrak(f) : '') +
           (L.etetesUtkozes(S, f.loId, f.datum, f.kezdes, L.idotartam(f)) ? '<div class="kicsi figy-szoveg">⚠ ' + esc(L.etetesFigyelmeztetes(S, f.loId, f.datum, f.kezdes, L.idotartam(f))) + '</div>' : '') + '</span>' +
-          (opts.lemond && L.lemondhatoE(f, most()) ? '<button type="button" class="gomb gomb-veszely gomb-kicsi" data-act="lemond" data-id="' + esc(f.id) + '">Lemondás</button>' : '') + '</li>';
+          (opts.lemond && L.lemondhatoE(f, most()) ? oraLemondGombok(f) : '') + '</li>';
       }).join('') + '</ul>';
     } else {
       h += '<div class="kicsi halvany">Iskola lovak: ' + fs.map(function (f) { return esc(lo(f.loId).nev); }).join(', ') + '</div>';
     }
     return h + '</li>';
+  }
+
+  /* v6 / B2: az oktató nem közvetlenül mond le: átadásra teszi (minden szabad oktató értesül, az első elfogadó kapja; a tanítvány
+     csak az átvételkor értesül). A vezető lemondhat, vagy közvetlenül áttehet másik oktatóhoz (a csak-saját-oktató szabály itt nem él). */
+  function oraLemondGombok(f) {
+    if (UI.szerep === 'oktato') {
+      if (f.oktatoId !== UI.oktatoId) return '';
+      var na = L.nyitottAtadas(S, f.id);
+      return na ? '<span class="cimke cimke-figy atadas-var">átadásra vár (határidő: ' + esc(na.hatarido) + ')</span>'
+        : '<button type="button" class="gomb gomb-veszely gomb-kicsi" data-act="atadaskezd" data-id="' + esc(f.id) + '">Nem tudom megtartani</button>';
+    }
+    var masok = oktatok().filter(function (o) { return o.id !== f.oktatoId && !o.tiltva; });
+    return '<span class="sor ora-lemond"><button type="button" class="gomb gomb-veszely gomb-kicsi" data-act="lemond" data-id="' + esc(f.id) + '">Lemondás</button>' +
+      (UI.szerep === 'vezeto' && masok.length ? '<select data-chg="oraattesz" data-id="' + esc(f.id) + '" aria-label="Áttevés másik oktatóhoz" class="attesz"><option value="">Áttesz másik oktatóhoz…</option>' +
+        opciok(masok.map(function (o) { return { v: o.id, t: o.nev }; })) + '</select>' : '') + '</span>';
+  }
+  /* Az oktató „Óráim” fülén: átvehető órák (első elfogadó kapja) és a saját, átadásra váró órái. */
+  function atadasPanel() {
+    var m = most(), sajat = [], atveheto = [];
+    (S.atadasok || []).forEach(function (a) {
+      if (a.allapot !== 'nyitott') return;
+      var f = L.keres(S.foglalasok, a.foglalasId);
+      if (!f) return;
+      if (a.eredetiOktatoId === UI.oktatoId) sajat.push([a, f]);
+      else if (!L.oktatoFoglaltOka(S, UI.oktatoId, f)) atveheto.push([a, f]);
+    });
+    void m;
+    if (!sajat.length && !atveheto.length) return '';
+    return '<section class="kartya kiemelt-keret" id="atadasok"><h2>🔁 Óra-átadás</h2>' +
+      (atveheto.length ? '<h3>Átvehető órák (az első elfogadó kapja)</h3><ul class="lista">' + atveheto.map(function (x) {
+        return '<li class="sor-szet" data-atadas="' + esc(x[0].id) + '"><span>' + esc(oraSor(x[1])) + ' · <strong>' + esc(x[1].nev) + '</strong><br><span class="kicsi halvany">' + esc(szemely(x[0].eredetiOktatoId).nev) + ' adja át' + (x[0].ok ? ': ' + esc(x[0].ok) : '') + ' · határidő: ' + esc(x[0].hatarido) + '</span></span>' +
+          '<button type="button" class="gomb nagy-gomb" data-act="atadaselfogad" data-id="' + esc(x[0].id) + '">Átveszem</button></li>';
+      }).join('') + '</ul>' : '') +
+      (sajat.length ? '<h3>Átadásra vár</h3><ul class="lista">' + sajat.map(function (x) {
+        return '<li data-atadas="' + esc(x[0].id) + '">' + esc(oraSor(x[1])) + ' · ' + esc(x[1].nev) + '<br><span class="kicsi halvany">Ha ' + esc(x[0].hatarido) + '-ig senki nem veszi át, a rendszer lemondja, és a tanítvány új időpontot kap.</span></li>';
+      }).join('') + '</ul>' : '') + '</section>';
   }
 
   /* =================== VEZETŐ =================== */
@@ -413,16 +451,33 @@
     return h;
   }
 
+  /* v6 / B3: alap szűrők (saját / iskola / bértartott) + a lovarda saját csoportjai (pl. csikók) további szűrőként. */
+  function loCimke(l) { return l.tulajdon === 'berto' ? 'Bértartott: ' + esc(l.gazdaNev) : esc(L.LO_KATEGORIAK[L.loKategoria(l)]); }
+  function loCsoportPanel() {
+    return '<details class="kartya szerkeszto" id="locsoportok"' + (UI.csopNyitva ? ' open' : '') + '><summary><strong>Csoportok kezelése</strong> <span class="halvany kicsi">(pl. csikók, 3 évesek)</span></summary>' +
+      (UI.csopHiba ? hibaDoboz([UI.csopHiba]) : '') + '<ul class="lista">' + (S.loCsoportok || []).map(function (c) {
+        var db = S.lovak.filter(function (l) { return (l.csoportIdk || []).indexOf(c.id) >= 0; }).length;
+        return '<li><form data-form="locsoport" data-id="' + esc(c.id) + '" class="sor"><input name="nev" value="' + esc(c.nev) + '" maxlength="30" aria-label="Csoport neve" style="flex:2;min-width:140px">' +
+          '<span class="halvany kicsi">' + db + ' ló</span><button class="gomb gomb-masod gomb-kicsi" type="submit">Átnevezés</button>' +
+          '<button type="button" class="gomb gomb-veszely gomb-kicsi" data-act="locsoporttorol" data-id="' + esc(c.id) + '">Törlés</button></form></li>';
+      }).join('') + '</ul><form data-form="locsoport" class="sor" style="margin-top:8px"><input name="nev" id="lcs-uj" maxlength="30" required placeholder="Új csoport, pl. Csikók" style="flex:2;min-width:160px">' +
+      '<button class="gomb" type="submit">+ Csoport</button></form><p class="halvany kicsi">A lovat a csoportba a ló adatlapján teszed (több csoport is lehet).</p></details>';
+  }
   function lovakLista() {
     var lejaro = L.lejaroTetelek(S, MA);
-    var h = '<h1>Lovak (' + S.lovak.length + ')</h1><div class="racs">';
-    S.lovak.forEach(function (l) {
+    var szurok = [{ v: '', t: 'Mind (' + S.lovak.length + ')' }].concat(Object.keys(L.LO_KATEGORIAK).map(function (k) { return { v: k, t: L.LO_KATEGORIAK[k] + ' (' + L.lovakSzurve(S, k).length + ')' }; }),
+      (S.loCsoportok || []).map(function (c) { return { v: 'csoport:' + c.id, t: c.nev + ' (' + L.lovakSzurve(S, 'csoport:' + c.id).length + ')' }; }));
+    if (!szurok.some(function (x) { return x.v === UI.loSzuro; })) UI.loSzuro = '';
+    var lista = L.lovakSzurve(S, UI.loSzuro);
+    var h = '<h1>Lovak (' + S.lovak.length + ')</h1>' + chipek('loszuro', szurok, UI.loSzuro, 'Lovak szűrése') + (UI.szerep === 'vezeto' ? loCsoportPanel() : '') + '<div class="racs">';
+    if (!lista.length) h += '<p class="ures">Ebben a szűrőben nincs ló.</p>';
+    lista.forEach(function (l) {
       var sajat = lejaro.filter(function (x) { return x.loId === l.id; });
       var lejart = sajat.filter(function (x) { return x.esedekesseg.szint === 'lejart'; }).length;
       var nyitott = S.jelzesek.filter(function (j) { return j.loId === l.id && j.allapot === 'nyitott'; }).length;
       h += '<button type="button" class="kartya lo-kartya" data-act="lonyit" data-id="' + esc(l.id) + '">' + avatar(l) +
         '<span class="adat"><strong>' + esc(l.nev) + '</strong><br><span class="halvany kicsi">' + esc(l.fajta) + ' · ' + esc(l.kor) + ' éves · box ' + esc(l.box || '–') +
-        '<br>' + (l.tulajdon === 'iskola' ? 'Iskola ló' : 'Bértartott: ' + esc(l.gazdaNev)) + '</span><span class="cimkek">' +
+        '<br>' + loCimke(l) + ((l.csoportIdk || []).length ? ' · ' + esc(l.csoportIdk.map(function (id) { return (L.keres(S.loCsoportok, id) || {}).nev; }).filter(Boolean).join(', ')) : '') + '</span><span class="cimkek">' +
         (lejart ? '<span class="cimke cimke-veszely">' + lejart + ' lejárt</span>' : '') +
         (sajat.length - lejart ? '<span class="cimke cimke-figy">' + (sajat.length - lejart) + ' hamarosan</span>' : '') +
         (nyitott ? '<span class="cimke cimke-info">' + nyitott + ' jelzés</span>' : '') +
@@ -435,7 +490,7 @@
       '<div><label for="ul-nev">Név</label><input id="ul-nev" name="nev" required maxlength="40"></div>' +
       '<div><label for="ul-fajta">Fajta</label><input id="ul-fajta" name="fajta" maxlength="40"></div>' +
       '<div><label for="ul-kor">Kor (év)</label><input id="ul-kor" name="kor" type="number" min="0" max="40" value="8"></div>' +
-      '<div><label for="ul-t">Tulajdon</label><select id="ul-t" name="tulajdon">' + opciok([{ v: 'iskola', t: 'Iskola ló' }, { v: 'berto', t: 'Bértartott' }]) + '</select></div>' +
+      '<div><label for="ul-t">Tulajdon</label><select id="ul-t" name="tulajdon">' + opciok([{ v: 'iskola', t: 'Iskola ló' }, { v: 'berto', t: 'Bértartott' }, { v: 'sajat', t: 'Saját ló (nem iskola ló)' }]) + '</select></div>' +
       '</div><button class="gomb" type="submit">Felvétel</button></form></section>';
     return h;
   }
@@ -450,7 +505,7 @@
     });
     var h = '<button type="button" class="gomb gomb-szellem gomb-kicsi" data-act="vissza">‹ Vissza a lovakhoz</button>';
     h += '<div class="sor" style="margin:12px 0">' + avatar(l, true) + '<div style="min-width:0;flex:1"><h1 style="margin:0">' + esc(l.nev) + '</h1><span class="halvany">' +
-      esc(l.fajta) + ' · ' + esc(l.kor) + ' éves · box ' + esc(l.box || '–') + ' · ' + (l.tulajdon === 'iskola' ? 'iskola ló' : 'bértartott') + '</span>' +
+      esc(l.fajta) + ' · ' + esc(l.kor) + ' éves · box ' + esc(l.box || '–') + ' · karám: ' + esc((L.keres(S.istallo.karamok, l.karamId) || { nev: '–' }).nev) + ' · ' + esc(L.LO_KATEGORIAK[L.loKategoria(l)].toLowerCase()) + '</span>' +
       '<div class="sor" style="margin-top:6px"><label class="gomb gomb-masod gomb-kicsi foto-gomb" for="foto-in">' + (l.foto ? 'Fotó cseréje' : 'Fotó feltöltése') + '</label>' +
       '<input id="foto-in" class="rejtett" type="file" accept="image/*" data-chg="foto" data-id="' + esc(l.id) + '">' +
       (l.foto ? '<button type="button" class="gomb gomb-szellem gomb-kicsi" data-act="fototorol" data-id="' + esc(l.id) + '">Fotó törlése</button>' : '') + '</div></div></div>';
@@ -458,7 +513,7 @@
       '<div><label for="la-nev">Név</label><input id="la-nev" name="nev" value="' + esc(l.nev) + '" required maxlength="40"></div>' +
       '<div><label for="la-fajta">Fajta</label><input id="la-fajta" name="fajta" value="' + esc(l.fajta) + '" maxlength="40"></div>' +
       '<div><label for="la-kor">Kor (év)</label><input id="la-kor" name="kor" type="number" min="0" max="40" value="' + esc(l.kor) + '"></div>' +
-      '<div><label for="la-t">Tulajdon</label><select id="la-t" name="tulajdon">' + opciok([{ v: 'iskola', t: 'Iskola ló' }, { v: 'berto', t: 'Bértartott ló' }], l.tulajdon) + '</select></div>' +
+      '<div><label for="la-t">Tulajdon</label><select id="la-t" name="tulajdon">' + opciok([{ v: 'iskola', t: 'Iskola ló' }, { v: 'berto', t: 'Bértartott ló' }, { v: 'sajat', t: 'Saját ló (nem iskola ló)' }], l.tulajdon) + '</select></div>' +
       '<div><label for="la-gn">Gazda neve</label><input id="la-gn" name="gazdaNev" value="' + esc(l.gazdaNev) + '" maxlength="60"></div>' +
       '<div><label for="la-gt">Gazda telefonszáma</label><input id="la-gt" name="gazdaTel" type="tel" value="' + esc(l.gazdaTel) + '" maxlength="30"></div>' +
       '<div><label for="la-av">Állatorvos</label><input id="la-av" name="allatorvos" value="' + esc(l.allatorvos) + '" maxlength="80"></div>' +
@@ -474,6 +529,15 @@
       '<div><label for="la-ga">Adagolás</label><input id="la-ga" name="gyAdag" value="' + esc(gy.adagolas) + '" maxlength="80"></div></div></div>' +
       '<div class="mezo-teljes"><label for="la-megj">Megjegyzés</label><textarea id="la-megj" name="megjegyzes" maxlength="300">' + esc(l.megjegyzes) + '</textarea></div>' +
       '</div><button class="gomb" type="submit">Mentés</button></form></section>';
+    if ((S.loCsoportok || []).length) {
+      h += '<section class="kartya" id="lo-csoportjai"><h2>Csoportok</h2><form data-form="locsoportjai" data-id="' + esc(l.id) + '"><div class="radio-sor">' + S.loCsoportok.map(function (c) {
+        return '<label><input type="checkbox" name="csoport" value="' + esc(c.id) + '"' + ((l.csoportIdk || []).indexOf(c.id) >= 0 ? ' checked' : '') + '> ' + esc(c.nev) + '</label>';
+      }).join('') + '</div><button class="gomb gomb-masod gomb-kicsi" type="submit">Csoportok mentése</button></form></section>';
+    }
+    var lvj = L.loVisszajelzesei(S, l.id);
+    h += '<section class="kartya" id="lo-visszajelzes"><h2>A munkalovas visszajelzései</h2>' + (lvj.length ? '<ul class="lista">' + lvj.slice(0, 10).map(function (x) {
+      return '<li><div class="kicsi halvany">' + esc(idoSzoveg(x.ido)) + (x.kiNev ? ' · ' + esc(x.kiNev) : '') + (x.mozgatas ? ' · ' + esc(x.mozgatas) : '') + '</div><div>' + esc(x.szoveg) + '</div></li>';
+    }).join('') + '</ul>' : '<p class="ures">Még nincs visszajelzés.</p>') + '</section>';
     h += '<section class="kartya"><h2>A mai napja</h2>' + idovonal(l.id, MA) +
       (l.karamozas && +l.karamozas.oraNap > 0 ? '<p class="kicsi">Kért karámozás (' + esc(l.karamozas.kerte || 'gazda') + '): napi ' + esc(l.karamozas.oraNap) + ' óra, ' +
         esc((L.KARAM_SAVOK[l.karamozas.sav] || L.KARAM_SAVOK.mindegy).nev) + '.</p>' : '') + '</section>';
@@ -624,9 +688,17 @@
         h += '<span class="box-info">etetve: ' + (et ? esc((et.datum === MA ? 'ma ' : L.datumSzoveg(et.datum) + ' ') + et.ido) : '–') +
           '<br>almolva: ' + (al ? esc((al.datum === MA ? 'ma ' : L.datumSzoveg(al.datum) + ' ') + al.ido + ', ' + al.alom) : '–') + '</span>';
       }
-      if (UI.szerep === 'vezeto') h += '<a href="#" data-act="lonyit" data-id="' + esc(l.id) + '" class="kicsi">adatlap</a>';
+      var kr = L.keres(S.istallo.karamok, l.karamId);
+      h += '<span class="kicsi box-karam">karám: ' + esc(kr ? kr.nev : 'nincs') + '</span>';
+      if (UI.szerep === 'vezeto') h += elhelyezValaszto(l) + '<a href="#" data-act="lonyit" data-id="' + esc(l.id) + '" class="kicsi">adatlap</a>';
     });
     return h + '</div>';
+  }
+  /* v6 / B3: a ló boxa ÉS karámja egyszerre, két választóval, közvetlenül a térképen (vezető). */
+  function elhelyezValaszto(l) {
+    return '<span class="elhelyez"><select data-chg="elhbox" data-id="' + esc(l.id) + '" aria-label="' + esc(l.nev) + ' boxa"><option value="">nincs box</option>' + opciok(L.osszesBox(S), l.box) + '</select>' +
+      '<select data-chg="elhkaram" data-id="' + esc(l.id) + '" aria-label="' + esc(l.nev) + ' karámja"><option value="">nincs karám</option>' +
+      opciok(S.istallo.karamok.map(function (k) { return { v: k.id, t: k.nev }; }), l.karamId) + '</select></span>';
   }
   function sorTerkep(r) {
     if (!r) return '';
@@ -646,8 +718,8 @@
       (lakok.length ? '<ul class="lista">' + lakok.map(function (l) {
         var sajat = UI.szerep !== 'berto' || l.gazdaNev === UI.berto;
         if (!sajat) return '<li class="halvany kicsi">másik ló</li>';
-        return '<li class="sor">' + avatar(l) + '<span><strong>' + esc(l.nev) + '</strong><br><span class="halvany kicsi">' + esc(L.helySzoveg(S, l.box)) +
-          (l.karamozas && +l.karamozas.oraNap > 0 ? ' · kért karámozás: napi ' + esc(l.karamozas.oraNap) + ' óra' : '') + '</span></span></li>';
+        return '<li class="sor">' + avatar(l) + '<span><strong>' + esc(l.nev) + '</strong><br><span class="halvany kicsi">box: ' + esc(L.helySzoveg(S, l.box)) +
+          (l.karamozas && +l.karamozas.oraNap > 0 ? ' · kért karámozás: napi ' + esc(l.karamozas.oraNap) + ' óra' : '') + '</span>' + (UI.szerep === 'vezeto' ? elhelyezValaszto(l) : '') + '</span></li>';
       }).join('') + '</ul>' : '<p class="ures">Üres karám.</p>') + '</section>';
   }
 
@@ -802,11 +874,12 @@
       '<div class="mezo-teljes"><label>Edzés típusa</label><div class="radio-sor">' + Object.keys(L.EDZESTIPUSOK).map(function (k) {
         return '<label><input type="radio" name="edzestipus" value="' + k + '"' + (k === (e.edzestipus || 'sik') ? ' checked' : '') + '> ' + esc(L.EDZESTIPUSOK[k]) + '</label>';
       }).join('') + '</div></div>' +
+      (UI.szerep === 'vezeto' ? '<div><label for="n-hasz">Ki használja</label><select id="n-hasz" name="hasznalo">' + opciok([{ v: 'vezeto', t: 'A lovarda (saját edzés)' }, { v: 'kulso', t: 'Külső bérlő' }, { v: 'rendezveny', t: 'Rendezvény' }], e.szerep || 'vezeto') + '</select></div>' : '') +
       '<div><label for="n-n">Ki lovagol / ki írja be</label><input id="n-n" name="nev" value="' + esc(e.nev || nev) + '" maxlength="60" required' + (UI.szerep === 'berto' && szemelyem() ? ' readonly' : '') + '></div>' +
       '<div><label for="n-l">Ló</label><select id="n-l" name="loId">' + (UI.szerep === 'berto' ? '' : '<option value="">nincs megadva</option>') +
       opciok(lovak.map(function (l) { return { v: l.id, t: l.nev }; }), e.loId) + '</select></div>' +
       '<div><label for="n-db">Lovasok száma</label><input id="n-db" name="lovasDb" type="number" min="1" max="10" value="' + esc(e.lovasDb || 1) + '"></div>' +
-      (UI.szerep === 'berto' ? '' : kiegPipak('kieg', e.kiegeszitok)) +
+      // v6 / C2: a Kiegészítők lista kikerült a foglalási űrlapokról (a Megjegyzés marad)
       (UI.szerep === 'berto' ? '<details class="mezo-teljes ismetles" id="ismetles"><summary><strong>Ismétlődő foglalás</strong> <span class="halvany kicsi">(heti minta, meddig)</span></summary>' +
         '<label class="pipa" style="margin-top:6px"><input type="checkbox" name="ismetlodo"><span>Hetente ismétlődjön</span></label><fieldset class="nap-pipak"><legend>A hét napjai</legend>' + NAP_ROVID.map(function (n, i) {
           return '<label><input type="checkbox" name="ismnap" value="' + i + '"' + (i === L.hetNapja(e.datum || (d >= MA ? d : MA)) ? ' checked' : '') + '> ' + n + '</label>';
@@ -817,21 +890,37 @@
   }
 
   /* ---------- naptár (oktató: saját; vezető: mind) ---------- */
+  /* v6 / B3: a naptár szűrője minden pályahasználóra (oktató, bértartó saját edzése, tanuló, külső bérlő, rendezvény). */
+  function naptarSzuroValaszto() {
+    var sz = L.naptarSzereplok(S), csop = {};
+    sz.forEach(function (x) { (csop[x.fajta] = csop[x.fajta] || []).push(x); });
+    var ertek = UI.naptarOktato && UI.naptarOktato.indexOf(':') < 0 && UI.naptarOktato !== 'rendezveny' ? 'oktato:' + UI.naptarOktato : UI.naptarOktato;
+    return '<div class="kartya" style="padding:12px"><label for="nt-o">Ki használja a pályát</label><select id="nt-o" data-chg="naptaroktato"><option value="">Mindenki</option>' +
+      Object.keys(L.NAPTAR_FAJTAK).filter(function (k) { return csop[k]; }).map(function (k) {
+        return '<optgroup label="' + esc(L.NAPTAR_FAJTAK[k]) + '">' + opciok(csop[k].map(function (x) { return { v: x.kulcs, t: x.nev }; }), ertek) + '</optgroup>';
+      }).join('') + '</select></div>';
+  }
+  function naptarEgyeb(d, szuro) {
+    var e = L.naptarTetelek(S, d, szuro).egyeb;
+    return e.length ? '<ul class="lista kicsi naptar-egyeb">' + e.map(function (x) {
+      return '<li data-fajta="' + esc(x.fajta) + '"><strong>' + esc(x.kezdes + '–' + x.veg) + '</strong> · ' + esc(x.cim) + ' <span class="halvany">· ' + esc(palya(x.palyaId).nev) + '</span></li>';
+    }).join('') + '</ul>' : '';
+  }
   function naptarNezet(sajatOktatoId) {
-    var szuro = sajatOktatoId || UI.naptarOktato;
+    var sz0 = sajatOktatoId ? 'oktato:' + sajatOktatoId : UI.naptarOktato;
+    if (sz0 && sz0.indexOf(':') < 0 && sz0 !== 'rendezveny') sz0 = 'oktato:' + sz0; // régi mentett érték (csak oktató-azonosító)
+    var szuro = sz0;
     var h = '<h1>Naptár' + (sajatOktatoId ? ' – ' + esc(szemely(sajatOktatoId).nev) : '') + '</h1>';
-    if (!sajatOktatoId) {
-      h += '<div class="kartya" style="padding:12px"><label for="nt-o">Oktató</label><select id="nt-o" data-chg="naptaroktato"><option value="">Mindenki</option>' +
-        opciok(oktatok().map(function (o) { return { v: o.id, t: o.nev }; }), UI.naptarOktato) + '</select></div>';
-    }
+    if (!sajatOktatoId) h += naptarSzuroValaszto();
     if (UI.ujOra) h += oraUrlap();
     h += jelmagyarazat() + hetNav('naptarhet', UI.naptarHet) + '<div class="napok">';
     for (var i = 0; i < 7; i++) {
       var d = L.napHozzaad(UI.naptarHet, i);
-      var csop = orakCsoportositva(napFoglalasai(d, function (f) { return !szuro || f.oktatoId === szuro; }));
+      var szOrak = L.naptarTetelek(S, d, szuro).orak.map(function (f) { return f.id; });
+      var csop = orakCsoportositva(napFoglalasai(d, function (f) { return szOrak.indexOf(f.id) >= 0; }));
       h += '<div class="nap' + (d === MA ? ' ma' : '') + '"><div class="sor-szet"><h3>' + esc(L.datumSzoveg(d, true)) + '</h3>' +
         (d >= MA ? '<button type="button" class="gomb gomb-masod gomb-kicsi" data-act="ujora" data-d="' + d + '" aria-label="Új óra ' + esc(L.datumSzoveg(d)) + '">+ Óra</button>' : '') + '</div>' + napiCsik(d) +
-        (csop.length ? '<ul class="lista">' + csop.map(function (fs) { return oraKartya(fs, { lemond: true, naptar: true }); }).join('') + '</ul>' : '<p class="ures kicsi">Nincs óra</p>') + '</div>';
+        (csop.length ? '<ul class="lista">' + csop.map(function (fs) { return oraKartya(fs, { lemond: true, naptar: true }); }).join('') + '</ul>' : '<p class="ures kicsi">Nincs óra</p>') + naptarEgyeb(d, szuro) + '</div>';
     }
     h += '</div><p class="halvany kicsi" style="margin-top:12px">Ez a naptár lesz később az online időpontfoglaló alapja: a vendég az oktató szabad idősávjaiból választ majd.</p>';
     return h;
@@ -869,7 +958,7 @@
     var loJog = L.oraLoJog(S, kulcs, { oktatoId: u.oktatoId });
     if (!loJog) {
       var jl0 = L.javasoltLo(S, Object.assign({}, alap, { loId: '' }), null, { beosztas: false });
-      h += '<p class="mezo-teljes figy-doboz lobeosztas-info">Ebben a lovardában a lovakat a vezető osztja be. Az óra a javasolt lóval jön létre' + (jl0 ? ' (most: ' + esc(jl0.nev) + ')' : '') + ', a vezető később cserélheti.</p>' + kiegPipak('kieg', u.kieg, 'ujorakieg') + '</div>';
+      h += '<p class="mezo-teljes figy-doboz lobeosztas-info">Ebben a lovardában a lovakat a vezető osztja be. Az óra a javasolt lóval jön létre' + (jl0 ? ' (most: ' + esc(jl0.nev) + ')' : '') + ', a vezető később cserélheti.</p></div>';
     } else {
       var sor = kozos.length ? [] : allapotok.filter(function (x) { return valaszthato(x) || !UI.loRejt; })
         .sort(function (x, y) { return (valaszthato(x) ? 0 : 1) - (valaszthato(y) ? 0 : 1); });
@@ -880,7 +969,7 @@
             ' · ' + (L.LO_SZINTEK[x.lo.lovasSzint] || '').toLowerCase() + (L.etetesUtkozes(S, x.lo.id, u.datum, u.kezdes, t.perc) ? ' · ⚠ etetés után' : '') + (x.figyelmeztetes ? ' · 🟡 étvágytalanság jelezve' : '');
           return '<option value="' + esc(x.lo.id) + '"' + (x.lo.id === u.loId ? ' selected' : '') + (mehet ? '' : ' disabled') + ' data-ok="' + esc(x.ok) + '">' + esc(t0) + '</option>';
         }).join('') + '</select>' +
-        '<label class="pipa kicsi lo-rejt"><input type="checkbox" id="o-rejt" data-chg="lorejt"' + (UI.loRejt ? ' checked' : '') + '><span>A nem választható lovak elrejtése</span></label></div>' + kiegPipak('kieg', u.kieg, 'ujorakieg') + '</div>';
+        '<label class="pipa kicsi lo-rejt"><input type="checkbox" id="o-rejt" data-chg="lorejt"' + (UI.loRejt ? ' checked' : '') + '><span>A nem választható lovak elrejtése</span></label></div></div>';
     }
     var valasztott = u.loId ? allapotok.filter(function (x) { return x.lo.id === u.loId; })[0] : null;
     if (lv.felulbiralhat && !kozos.length && allapotok.some(function (x) { return x.felulirhato; })) {
@@ -908,16 +997,25 @@
   }
 
   /* ---------- tanítványok ---------- */
+  /* v6 / B3: szűrés felelős oktatóra ÉS tudásszintre (kombinálható, a névkereséssel együtt); a kártyán a bérlet állása (x/y),
+     hanyadik bérlete, és mióta jár (első óra dátuma). */
   function tanulokLista() {
-    var k = UI.tanKeres.toLowerCase();
-    var lista = S.tanulok.filter(function (t) { return !t.torolve && (!k || t.nev.toLowerCase().indexOf(k) >= 0); })
-      .sort(function (a, b) { return a.nev.localeCompare(b.nev, 'hu'); });
-    var h = '<h1>Tanítványok (' + S.tanulok.length + ')</h1>' + tanitvanyMeghivo() + '<div class="kartya" style="padding:12px"><label for="tk">Keresés név szerint</label><input id="tk" type="search" data-chg="tankeres" value="' + esc(UI.tanKeres) + '"></div><div class="racs">';
+    if (UI.tanOktSzuro && !L.keres(oktatok(), UI.tanOktSzuro)) UI.tanOktSzuro = '';
+    var lista = L.tanulokSzurve(S, { oktatoId: UI.tanOktSzuro, szint: UI.tanSzintSzuro, keres: UI.tanKeres });
+    var h = '<h1>Tanítványok (' + S.tanulok.length + ')</h1>' + tanitvanyMeghivo() + '<div class="kartya mezok tanulo-szurok" style="padding:12px">' +
+      '<div><label for="tk">Keresés név szerint</label><input id="tk" type="search" data-chg="tankeres" value="' + esc(UI.tanKeres) + '"></div>' +
+      '<div><label for="tsz-o">Felelős oktató</label><select id="tsz-o" data-chg="tanoktszuro"><option value="">Mindegyik</option>' + opciok(oktatok().map(function (o) { return { v: o.id, t: o.nev }; }), UI.tanOktSzuro) + '</select></div>' +
+      '<div><label for="tsz-s">Tudásszint</label><select id="tsz-s" data-chg="tanszintszuro"><option value="">Mindegyik</option>' + opciok(L.SZINTEK, UI.tanSzintSzuro) + '</select></div>' +
+      '<p class="mezo-teljes halvany kicsi" id="tan-db">' + lista.length + ' tanítvány a szűrőben</p></div><div class="racs">';
+    var mm = most();
     lista.forEach(function (t) {
+      var ka = L.tanuloKartyaAdat(S, t.id, mm);
+      var kartyaSor = '<span class="tan-kartya-adat">' + (ka.berlet ? 'Bérlet: <strong>' + ka.berlet.felhasznalt + '/' + ka.berlet.osszes + '</strong> alkalom · ' + ka.hanyadik + '. bérlete' + (ka.berlet.lejart ? ' (lejárt)' : '') : 'Nincs bérlete (alkalmi)') +
+        (ka.elsoOra ? ' · jár ' + esc(ka.elsoOra.slice(0, 4)) + '. ' + esc(L.datumSzoveg(ka.elsoOra)) + ' óta' : '') + '</span>';
       var naplo = S.edzesnaplo.filter(function (n) { return n.tanuloId === t.id; }).sort(function (a, b) { return a.datum < b.datum ? 1 : -1; });
       h += '<button type="button" class="kartya lo-kartya" data-act="tannyit" data-id="' + esc(t.id) + '"><span class="monogram" style="background:var(--kiemelt);color:var(--kiemelt-szoveg)" aria-hidden="true">' +
         esc(t.nev.split(' ').map(function (w) { return w.charAt(0); }).join('').slice(0, 2)) + '</span><span class="adat"><strong>' + esc(t.nev) + '</strong><br><span class="halvany kicsi">' +
-        esc(t.szint) + ' · ' + esc(szemely(t.oktatoId).nev) + (t.kiskoru ? ' · kiskorú, szülő: ' + esc(t.szuloNev || '') : '') + '<br>' + (naplo.length ? 'Utolsó edzés: ' + esc(L.datumSzoveg(naplo[0].datum)) + ' – ' + esc(naplo[0].focel) : 'Még nincs edzésnapló') + '</span></span></button>';
+        esc(t.szint) + ' · ' + esc(szemely(t.oktatoId).nev) + (t.kiskoru ? ' · kiskorú, szülő: ' + esc(t.szuloNev || '') : '') + '<br>' + kartyaSor + '<br>' + (naplo.length ? 'Utolsó edzés: ' + esc(L.datumSzoveg(naplo[0].datum)) + ' – ' + esc(naplo[0].focel) : 'Még nincs edzésnapló') + '</span></span></button>';
     });
     if (!lista.length) h += '<p class="ures">Nincs találat.</p>';
     return h + '</div>';
@@ -934,6 +1032,11 @@
       '<p class="halvany">' + esc(t.telefon) + ' · ' + esc(t.szint) + ' · felelős oktató: ' + esc(szemely(t.oktatoId).nev) + '</p>';
     if (UI.szerep === 'oktato' && t.oktatoId !== UI.oktatoId) h += '<p class="cimke cimke-info" style="white-space:normal">Másik oktató tanítványa – az alábbiakból látod, hol tart és mit érdemes fejleszteni.</p>';
     h += tanuloAdatlapResz(t) + gondviseloResz(t);
+    // v6 / B2: a tanítvány-jelölő (a vezető vagy a felelős oktató állítja); a választó csak akkor jelenik meg, ha a lovarda kínálja
+    var ejJog = enV4() === 'vezeto' || (UI.szerep === 'oktato' && t.oktatoId === UI.oktatoId);
+    h += '<section class="kartya" id="elokeszites-jelolo"><label class="pipa"><input type="checkbox" data-chg="elokjelol" data-id="' + esc(t.id) + '"' + (t.elokeszitesKerheto ? ' checked' : '') + (ejJog ? '' : ' disabled') + '>' +
+      '<span>Kérheti, hogy a lovat előkészítsék neki (ápolás, nyergelés)</span></label>' +
+      (L.beallitas(S, 'elokeszitesOpcio') ? '' : '<p class="halvany kicsi">Ebben a lovardában most nincs „más készíti elő” opció (Beállítások), ezért a foglalásnál nem jelenik meg.</p>') + '</section>';
     var euLat = L.egeszsegLathato(S, t.id, enV4());
     /* A-utánpótlás (GDPR): kiskorúnál a gyerek adatait (név, telefon, egészségügyi megjegyzés) a szülő és a vezető
        módosítja (a vezetőé naplózva, a lenti „A gyerek adatai” részben); az oktató csak olvassa. */
@@ -1071,27 +1174,85 @@
     var pct = fl.length ? Math.round(kesz / fl.length * 100) : 0;
     var h = '<div class="sor-szet"><span id="feladat-db">' + kesz + ' / ' + fl.length + ' feladat kész</span><span class="halvany">' + pct + '%</span></div>' +
       '<div class="halado" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><span style="width:' + pct + '%"></span></div><ul class="lista feladatok">';
-    fl.forEach(function (x) {
-      var lovak = (x.loIdk || []).length && x.tipus !== 'etetes' && x.tipus !== 'almolas' ? '<div class="kicsi">' + x.loIdk.map(function (id) { return esc(lo(id).nev); }).join(', ') + '</div>' : '';
-      var belso = '<span class="f-ido">' + esc(x.ido || '–') + '</span><span class="f-tart"><strong>' + esc(x.cim) + '</strong>' + (x.reszlet ? '<br><span class="halvany kicsi">' + esc(x.reszlet) + '</span>' : '') +
-        (x.felelos ? '<br><span class="kicsi cimke cimke-info">kiosztva: ' + esc(kulcsNev(x.felelos)) + '</span>' : '') +
-        lovak + (x.kesz ? '<br><span class="kicsi f-kesz">✓ kész ' + esc(x.kesz) + '</span>' : '') + '</span>';
-      var torol = UI.szerep === 'vezeto' && x.kulcs.indexOf('feladat:') === 0 ? '<button type="button" class="gomb gomb-szellem gomb-kicsi" data-act="feladattorol" data-id="' + esc(x.kulcs.slice(8)) + '" aria-label="Feladat törlése">✕</button>' : '';
-      if (pipalhato && !x.csakLista) {
-        h += '<li class="feladat' + (x.kesz ? ' kesz' : '') + '" data-tipus="' + esc(x.tipus) + '"><label class="pipa"><input type="checkbox" data-chg="feladat" data-k="' + esc(x.kulcs) + '"' + (x.kesz ? ' checked' : '') + '>' + belso + '</label></li>';
-      } else {
-        h += '<li class="feladat' + (x.kesz ? ' kesz' : '') + '" data-tipus="' + esc(x.tipus) + '"><div class="pipa"><span class="f-jel" aria-hidden="true">' + (x.csakLista ? '↓' : x.kesz ? '✓' : '○') + '</span>' + belso + torol + '</div></li>';
-      }
-    });
+    fl.forEach(function (x) { h += feladatSor(x, pipalhato); });
     return h + '</ul>';
   }
+  /* Egy feladat-sor (a régi egy-listás nézet és a v6 két blokkja is ezt használja). */
+  function feladatSor(x, pipalhato) {
+    var lovak = (x.loIdk || []).length && x.tipus !== 'etetes' && x.tipus !== 'almolas' ? '<div class="kicsi">' + x.loIdk.map(function (id) { return esc(lo(id).nev); }).join(', ') + '</div>' : '';
+    var belso = '<span class="f-ido">' + esc(x.ido || '–') + '</span><span class="f-tart"><strong>' + esc(x.cim) + '</strong>' + (x.reszlet ? '<br><span class="halvany kicsi">' + esc(x.reszlet) + '</span>' : '') +
+      (x.felelos ? '<br><span class="kicsi cimke cimke-info">kiosztva: ' + esc(kulcsNev(x.felelos)) + '</span>' : '') +
+      lovak + (x.kesz ? '<br><span class="kicsi f-kesz">✓ kész ' + esc(x.kesz) + '</span>' : '') + '</span>';
+    var torol = UI.szerep === 'vezeto' && x.kulcs.indexOf('feladat:') === 0 ? '<button type="button" class="gomb gomb-szellem gomb-kicsi" data-act="feladattorol" data-id="' + esc(x.kulcs.slice(8)) + '" aria-label="Feladat törlése">✕</button>' : '';
+    if (pipalhato && !x.csakLista) {
+      var chg = x.kulcs.indexOf('rutin:') === 0 ? 'data-chg="blokkrutin" data-k="' + esc(x.kulcs.slice(6)) + '"' : 'data-chg="feladat" data-k="' + esc(x.kulcs) + '"';
+      return '<li class="feladat' + (x.kesz ? ' kesz' : '') + '" data-tipus="' + esc(x.tipus) + '"><label class="pipa"><input type="checkbox" ' + chg + (x.kesz ? ' checked' : '') + '>' + belso + '</label></li>';
+    }
+    return '<li class="feladat' + (x.kesz ? ' kesz' : '') + '" data-tipus="' + esc(x.tipus) + '"><div class="pipa"><span class="f-jel" aria-hidden="true">' + (x.csakLista ? '↓' : x.kesz ? '✓' : '○') + '</span>' + belso + torol + '</div></li>';
+  }
+  /* v6 / B1: a nap feladatai két blokkban. Rutin: csoportonként EGY nagy gomb („Etetés reggel 9/9”), alatta a tételek tömören;
+     egyedi: gazda-kérés, állatorvos, kovács, sebkezelés, egyéb. A gombok és a pipák kesztyűben is eltalálhatók (nagy felület). */
+  function feladatBlokkNezet(datum, pipalhato, kinek) {
+    var b = L.feladatBlokkok(S, datum, kinek), pct = b.osszes ? Math.round(b.kesz / b.osszes * 100) : 0;
+    var h = '<div class="sor-szet"><span id="feladat-db">' + b.kesz + ' / ' + b.osszes + ' feladat kész</span><span class="halvany">' + pct + '%</span></div>' +
+      '<div class="halado" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><span style="width:' + pct + '%"></span></div><div class="feladatok feladat-blokkok">';
+    if (b.rutin.length) {
+      h += '<section class="kartya feladat-blokk" id="rutin-blokk"><h2>Rutin</h2>' + b.rutin.map(function (g) {
+        var gomb = pipalhato ? '<button type="button" class="csoport-pipa' + (g.mindKesz ? ' kesz' : '') + '" data-act="rutincsoport" data-k="' + esc(g.kulcs) + '" aria-pressed="' + g.mindKesz + '">' +
+          '<span class="cs-jel" aria-hidden="true">' + (g.mindKesz ? '✓' : '○') + '</span><span class="cs-cim">' + esc(g.cim) + '</span><span class="cs-db">' + g.kesz + '/' + g.osszes + '</span></button>'
+          : '<div class="csoport-pipa csak-nez' + (g.mindKesz ? ' kesz' : '') + '"><span class="cs-cim">' + esc(g.cim) + '</span><span class="cs-db">' + g.kesz + '/' + g.osszes + '</span></div>';
+        return '<div class="rutin-csoport" data-csoport="' + esc(g.kulcs) + '">' + gomb + '<ul class="lista feladatok tomor">' + g.tetelek.map(function (x) { return feladatSor(x, pipalhato); }).join('') + '</ul></div>';
+      }).join('') + '</section>';
+    }
+    h += '<section class="kartya feladat-blokk" id="egyedi-blokk"><h2>Egyedi feladatok</h2>' + (b.egyedi.length ? '<ul class="lista feladatok nagy">' + b.egyedi.map(function (x) { return feladatSor(x, pipalhato); }).join('') + '</ul>' : '<p class="ures">Ma nincs egyedi feladat.</p>') + '</section>';
+    return h + '</div>';
+  }
+  /* v6 / B1: vezetői nézet dolgozónként: ki mit csinál ma; ott szerkeszthető (átadás másnak, idő, új tétel, törlés).
+     Minden módosításról az érintett dolgozó értesítést kap (a logika küldi). */
+  function feladatKinekOpciok(ertek) {
+    return [{ v: '', t: 'Bármelyik lovász' }].concat(['lovasz', 'apolo', 'munkalovas'].reduce(function (a, sz) {
+      return a.concat(aktivSzemelyzet(sz).map(function (x) { return { v: sz + ':' + x.id, t: x.nev + ' (' + SZEREPEK[sz].toLowerCase() + ')' }; }));
+    }, []));
+  }
+  function dolgozonkentPanel(datum) {
+    var h = '<section class="kartya" id="dolgozonkent"><h2>Dolgozónként · ' + esc(L.datumSzoveg(datum, true)) + '</h2><p class="halvany kicsi">Itt szerkesztheted a mai listát: átadás másnak, időpont, új tétel, törlés. Az érintett dolgozó minden módosításról értesítést kap.</p><div class="racs-ketto">';
+    L.dolgozoiFeladatok(S, datum).forEach(function (d) {
+      var hib = UI.fmHiba[d.kulcs || 'barki'];
+      h += '<div class="kartya dolgozo" data-dolgozo="' + esc(d.kulcs || 'barki') + '"><div class="sor-szet"><h3>' + esc(d.szemely.nev) + '</h3>' +
+        (d.szabadsagon ? '<span class="cimke cimke-figy">szabadságon</span>' : '<span class="cimke cimke-semleges">' + (d.feladatok.length + d.rutin.length) + ' tétel</span>') + '</div>' +
+        (hib ? hibaDoboz([hib]) : '') + '<ul class="lista">';
+      d.rutin.forEach(function (r) { h += '<li class="kicsi halvany">' + esc((r.ido || '–') + ' ' + r.cim) + ' · rutin-sor (a Napi rutin részben szerkeszthető)' + (r.kesz ? ' ✓' : '') + '</li>'; });
+      d.feladatok.forEach(function (f) {
+        h += '<li class="fm-sor" data-feladat="' + esc(f.id) + '"><div><strong>' + esc(L.FELADAT_TIPUSOK[f.tipus] || f.tipus) + '</strong>' + ((f.loIdk || []).length ? ' · ' + esc(f.loIdk.map(function (id) { return lo(id).nev; }).join(', ')) : '') +
+          (f.kesz ? ' <span class="cimke cimke-ok">kész ' + esc(f.kesz) + '</span>' : '') + '</div>' +
+          '<form data-form="feladatmod" data-id="' + esc(f.id) + '" data-dolgozo="' + esc(d.kulcs || 'barki') + '" class="fm-urlap">' +
+          '<select name="felelos" aria-label="Kinek">' + opciok(feladatKinekOpciok(), f.felelos || '') + '</select>' +
+          '<select name="ido" aria-label="Időpont"><option value="">nincs időpont</option>' + idoOpciok(f.ido) + '</select>' +
+          '<input name="megjegyzes" maxlength="160" aria-label="Megjegyzés" value="' + esc(f.megjegyzes || '') + '">' +
+          '<span class="sor"><button class="gomb gomb-masod gomb-kicsi nagy-gomb" type="submit">Mentés</button>' +
+          '<button type="button" class="gomb gomb-veszely gomb-kicsi nagy-gomb" data-act="feladattorol" data-id="' + esc(f.id) + '" aria-label="Feladat törlése">✕</button></span></form></li>';
+      });
+      if (!d.feladatok.length && !d.rutin.length) h += '<li class="ures kicsi">Ma nincs tétele.</li>';
+      h += '</ul>';
+      if (!d.szabadsagon) {
+        h += '<form data-form="feladatuj" data-felelos="' + esc(d.kulcs) + '" class="fm-urlap uj"><select name="tipus" aria-label="Új tétel">' +
+          opciok(Object.keys(L.FELADAT_TIPUSOK).map(function (k) { return { v: k, t: L.FELADAT_TIPUSOK[k] }; }), d.szemely.szerep === 'apolo' ? 'elokeszites' : d.szemely.szerep === 'munkalovas' ? 'lomozgatas' : 'egyeb') + '</select>' +
+          '<select name="ido" aria-label="Időpont">' + idoOpciok('10:00') + '</select>' +
+          '<select name="lo" aria-label="Ló"><option value="">ló nélkül</option>' + opciok(S.lovak.map(function (l) { return { v: l.id, t: l.nev }; })) + '</select>' +
+          '<input name="megjegyzes" maxlength="160" placeholder="Mit, pl. sebkezelés előírás szerint" aria-label="Megjegyzés">' +
+          '<button class="gomb gomb-kicsi nagy-gomb" type="submit">+ Új tétel</button></form>';
+      }
+      h += '</div>';
+    });
+    return h + '</div></section>';
+  }
   function feladatUrlap() {
-    return '<section class="kartya"><h2>' + (UI.szerep === 'vezeto' ? 'Új feladat a lovásznak' : '+ Saját feladat') + '</h2>' + hibaDoboz(UI.feladatHiba) + '<form data-form="feladat"><div class="mezok">' +
+    return '<section class="kartya"><h2>' + (UI.szerep === 'vezeto' ? 'Új feladat (lovász, ápoló, munkalovas)' : '+ Saját feladat') + '</h2>' + hibaDoboz(UI.feladatHiba) + '<form data-form="feladat"><div class="mezok">' +
       '<div><label for="fd-t">Feladat</label><select id="fd-t" name="tipus">' + opciok(Object.keys(L.FELADAT_TIPUSOK).map(function (k) { return { v: k, t: L.FELADAT_TIPUSOK[k] }; }), 'karamba') + '</select></div>' +
       '<div><label for="fd-d">Nap</label><input id="fd-d" name="datum" type="date" min="' + MA + '" value="' + MA + '"></div>' +
       '<div><label for="fd-i">Időpont</label><select id="fd-i" name="ido">' + idoOpciok('09:00') + '</select></div>' +
       (UI.szerep === 'vezeto' ? '<div><label for="fd-k">Kinek (csak a vezető oszt ki)</label><select id="fd-k" name="felelos">' + opciok([{ v: '', t: 'Lovász (bármelyik)' }].concat(aktivSzemelyzet('lovasz').map(function (x) { return { v: 'lovasz:' + x.id, t: x.nev + ' (lovász)' }; }),
-        aktivSzemelyzet('apolo').map(function (x) { return { v: 'apolo:' + x.id, t: x.nev + ' (ápoló)' }; })), '') + '</select></div>' : '') +
+        aktivSzemelyzet('apolo').map(function (x) { return { v: 'apolo:' + x.id, t: x.nev + ' (ápoló, időponttal)' }; }), aktivSzemelyzet('munkalovas').map(function (x) { return { v: 'munkalovas:' + x.id, t: x.nev + ' (munkalovas)' }; })), '') + '</select></div>' : '') +
       '<div class="mezo-teljes"><label>Melyik lovak (több is lehet)</label><div class="radio-sor">' + S.lovak.map(function (l) {
         return '<label><input type="checkbox" name="lovak" value="' + esc(l.id) + '"> ' + esc(l.nev) + '</label>';
       }).join('') + '</div></div>' +
@@ -1106,7 +1267,8 @@
       '<button class="gomb gomb-masod" type="submit">Mentés</button></form></section>';
   }
   function feladatokVezeto() {
-    return '<h1>Lovász-feladatok · ' + esc(L.datumSzoveg(MA, true)) + '</h1>' + szabadsagVezeto() + rutinPanel(true) + '<h2>Mai egyedi feladatok</h2><section class="kartya">' + feladatLista(MA, false) + '</section>' + alomPanel(false) + feladatUrlap() + napirendUrlap();
+    return '<h1>Feladatok · ' + esc(L.datumSzoveg(MA, true)) + '</h1>' + szabadsagVezeto() + dolgozonkentPanel(MA) + '<h2>A mai lista blokkonként</h2>' + feladatBlokkNezet(MA, false, '') +
+      rutinPanel(true) + alomPanel(false) + feladatUrlap() + napirendUrlap();
   }
   function almolasPanel() {
     var h = '<section class="kartya" id="almolas"><h2>Almolás</h2><p class="halvany kicsi">Napi almolás lovanként: a box trágyaszedéseként számít. A teljes almolás-cserét fent, boxonként jelöld. Az alom típusa lovanként választható, új típus lent felvehető.</p><ul class="lista">';
@@ -1210,6 +1372,7 @@
       case 'tanulok': return h + (UI.tanuloId ? tanuloAdatlap(UI.tanuloId) : tanulokLista());
       case 'palyak': return h + palyakNezet();
       case 'piheno': return h + terhelesNezet();
+      case 'szabadsag': return h + szabadsagLovasz();
       case 'jelzes': return h + jelzesKuldes(en());
       default: UI.oFul = 'naptar'; return h + naptarNezet(UI.oktatoId);
     }
@@ -1227,7 +1390,7 @@
     if (UI.lFul === 'istallo') return h + istalloNezet();
     if (UI.lFul === 'etetes') return h + etetesNezet();
     UI.lFul = 'feladatok';
-    return h + '<h1>Napi feladatok · ' + esc(L.datumSzoveg(MA, true)) + '</h1>' + rutinPanel(true) + '<h2>Mai egyedi feladatok</h2><section class="kartya">' + feladatLista(MA, true, en()) + '</section>' + alomPanel(true) + almolasPanel() + feladatUrlap();
+    return h + '<h1>Napi feladatok · ' + esc(L.datumSzoveg(MA, true)) + '</h1>' + feladatBlokkNezet(MA, true, en()) + rutinPanel(true) + alomPanel(true) + almolasPanel() + feladatUrlap();
   }
   function etetesNezet() {
     var et = L.etetesAllapot(S, MA), naplo = S.etetesNaplo[MA] || {};
@@ -1358,24 +1521,8 @@
       }).join('') + '</div>';
       h += '</div>';
     }
-    /* A lemondás-lista a kiválasztott tanítvány azonosítójához kötődik (nem a beírt telefonszámhoz),
-       és csak a még el nem kezdődött órák mondhatók le. */
-    var tanEn = foglaloTanulo(), mostV = L.ma() + 'T' + mostIdo();
-    h += '</div><section class="kartya" style="margin-top:16px"><h2>' + (UI.szerep === 'szulo' ? 'Foglalás lemondása' : 'Foglalásom lemondása') + '</h2>';
-    if (!tanEn) h += '<p class="ures">Előbb válaszd ki, melyik tanítvány vagy.</p>';
-    else {
-      var sajat = S.foglalasok.filter(function (f) { return f.tanuloId === tanEn.id && L.lemondhatoE(f, mostV); })
-        .sort(function (a, b) { return (a.datum + a.kezdes) < (b.datum + b.kezdes) ? -1 : 1; });
-      // A-utánpótlás: a lemondási határidő és a határidőn belüli lemondás következménye a gomb mellett, a lemondás ELŐTT
-      h += '<p class="halvany kicsi">Lemondási határidő: az óra előtt ' + esc(L.beallitas(S, 'lemondasiHatarOra')) + ' óra. Utána is lemondható az óra kezdetéig, de a bérlet-alkalom levonódik (alkalmi óránál a díjat ki kell fizetni).</p>';
-      h += sajat.length ? '<ul class="lista" style="margin-top:12px">' + sajat.map(function (f) {
-        var lf = L.lemondasFeltetel(S, f, mostV);
-        return '<li class="sor-szet" data-lemond="' + esc(f.id) + '"><span>' + esc(L.datumSzoveg(f.datum, true)) + ' ' + esc(f.kezdes) + ' · ' + esc(tipusNev(f.tipus)) + ' · ' + esc(f.nev) + ' · ló: ' + esc(lo(f.loId).nev) + kiegSzoveg(f.kiegeszitok) +
-          '<span class="lemond-kov kicsi' + (lf.kesoi ? ' figy-szoveg kesoi' : ' halvany') + '">' + (lf.kesoi ? '⚠ ' : '') + esc(lf.szoveg) + '</span></span>' +
-          '<button type="button" class="gomb gomb-veszely gomb-kicsi" data-act="lemond" data-id="' + esc(f.id) + '">Lemondás</button></li>';
-      }).join('') + '</ul>' : '<p class="ures">Nincs közelgő, még lemondható foglalásod.</p>';
-    }
-    return h + '</section>';
+    // Szilvi kérése (A-blokk visszajelzés): a lemondás az „Óráim” fülön, az óra kártyáján van; itt nincs külön lemondás-blokk
+    return h + '</div>';
   }
   /* v5 / 1.2: a vezető kapcsolója szerint a tanítvány bármelyik oktatóhoz, vagy csak a sajátjához foglalhat. */
   function vendegOktatoValaszto() {
@@ -1401,7 +1548,9 @@
       '<div><label for="f-t">Telefon</label><input id="f-t" name="telefon" type="tel" readonly aria-readonly="true" value="' + esc(tanEn.telefon) + '"></div>' +
       '<div><label for="f-sz">Szint</label><select id="f-sz" name="szint">' + opciok(L.SZINTEK, tanEn.szint) + '</select></div>' +
       '<p class="mezo-teljes kicsi halvany">A foglalás a kiválasztott tanítvány nevére szól; a nevet és a telefonszámot a vezető módosíthatja.</p>' +
-      kiegPipak('kieg', []) +
+      // v6 / C2: a Kiegészítők lista kikerült a foglalási űrlapról; a Megjegyzés marad
+      (L.elokeszitesValaszthato(S, tanEn.id) ? '<div class="mezo-teljes elokeszites-valaszto"><label>A ló előkészítése</label><div class="radio-sor">' +
+        '<label><input type="radio" name="elokeszites" value="sajat" checked> Magam szerelem fel</label><label><input type="radio" name="elokeszites" value="kerem"> Készítsék elő (ápolás, nyergelés)</label></div></div>' : '') +
       '<div class="mezo-teljes"><label for="f-m">Megjegyzés (nem kötelező)</label><input id="f-m" name="megjegyzes" maxlength="200"></div>' +
       '</div><button class="gomb" type="submit">Foglalás rögzítése</button></form></section>';
   }
@@ -1481,17 +1630,55 @@
           ((b.oratipusok || []).length ? ' · érvényes: ' + esc(b.oratipusok.map(tipusNev).join(', ')) : ' · minden óratípusra') + '</div>' : '') + '</li>';
     }).join('') + '</ul></section>';
   }
+  /* A-tétel: rendezendő tételek (lemondási díj). A fizető „Fizetve”, az átvevő „Megkaptam”; a vezető elengedheti, indokkal (naplózva). */
+  function dijPanel(kulcs, tid) {
+    if (!kulcs) return '';
+    var lista = L.rendezendoTetelek(S, kulcs, true).filter(function (t) { return !tid || t.tanuloId === tid; });
+    if (!lista.length) return '';
+    return '<section class="kartya" id="dijak"><h2>💳 Rendezendő tételek (' + lista.length + ')</h2>' + (UI.dijHiba ? hibaDoboz([UI.dijHiba]) : '') + '<ul class="lista">' + lista.map(function (t) {
+      var tn = tanulo(t.tanuloId) || { nev: '' }, h = '<li data-dij="' + esc(t.id) + '"><div><strong>' + esc(t.nev) + '</strong> · ' + esc(tn.nev) + ' · ' + esc(L.datumSzoveg(t.datum, true) + ' ' + t.kezdes) + ' · ' + esc(tipusNev(t.tipus)) + '</div>' +
+        '<div class="kicsi halvany">' + (t.fizetve ? '„fizetve” jelezve' : 'fizetésre vár') + ' · ' + (t.megkapta ? 'átvéve' : 'átvételre vár') + '</div><div class="sor">';
+      if (kulcs === t.fizeto && !t.fizetve) h += '<button type="button" class="gomb gomb-masod gomb-kicsi nagy-gomb" data-act="dijfizetve" data-id="' + esc(t.id) + '">Fizetve</button>';
+      if (kulcs === L.dijAtvevo(S, t) && !t.megkapta) h += '<button type="button" class="gomb gomb-masod gomb-kicsi nagy-gomb" data-act="dijmegkaptam" data-id="' + esc(t.id) + '">Megkaptam a díjat</button>';
+      if (kulcs === 'vezeto') h += '<form data-form="dijelenged" data-id="' + esc(t.id) + '" class="sor dij-elenged"><input name="indok" maxlength="200" placeholder="Miért engeded el? (naplózzuk)" aria-label="Az elengedés oka" style="flex:1;min-width:160px"><button class="gomb gomb-kicsi" type="submit">Elengedem</button></form>';
+      return h + '</div></li>';
+    }).join('') + '</ul></section>';
+  }
+  /* v6 / B2: az át nem vett óra helyett a lovarda új időpontot ajánl (módosítási kérelem); a tanítvány / szülő választ. */
+  function modositasPanel(tid, kulcs) {
+    var l = L.nyitottKerelmek(S, tid);
+    if (!l.length) return '';
+    return '<section class="kartya kiemelt-keret" id="modositas"><h2>Új időpont-ajánlat</h2>' + l.map(function (k) {
+      return '<div data-kerelem="' + esc(k.id) + '"><p>Elnézést kérünk: a(z) <strong>' + esc(L.datumSzoveg(k.eredeti.datum, true) + ' ' + k.eredeti.kezdes) + '</strong>-s óra elmaradt (az oktató nem tudta megtartani, és nem találtunk helyettest). A bérlet-alkalom nem vonódott le. Válassz új időpontot:</p>' +
+        (k.ajanlatok.length ? '<div class="sor">' + k.ajanlatok.map(function (x, i) {
+          return (kulcs ? '<button type="button" class="gomb gomb-masod nagy-gomb" data-act="modelfogad" data-id="' + esc(k.id) + '" data-i="' + i + '">' : '<span class="cimke cimke-info">') + esc(L.datumSzoveg(x.datum, true) + ' ' + x.kezdes + ' · ' + x.oktatoNev) + (kulcs ? '</button>' : '</span>');
+        }).join('') + '</div>' : '<p class="ures">Most nincs szabad időpont: a lovarda keres.</p>') +
+        (kulcs ? '<button type="button" class="gomb gomb-szellem gomb-kicsi" data-act="modelutasit" data-id="' + esc(k.id) + '">Egyik sem jó</button>' : '') + '</div>';
+    }).join('') + '</section>';
+  }
+  /* Szilvi kérése (A-blokk visszajelzés): a lemondás gombja az óra kártyáján, mellette EGY rövid sor a következménnyel. */
+  function lemondKovetkezmeny(f) {
+    var lf = L.lemondasFeltetel(S, f, most());
+    if (!lf.kesoi) { var h = L.lemondasiHatarido(S, f); return { kesoi: false, szoveg: 'díjmentes ' + L.datumSzoveg(h.datum) + ' ' + h.ido + '-ig' }; }
+    return { kesoi: true, szoveg: lf.berlet ? 'alkalom levonódik' : 'díj fizetendő' };
+  }
   /* Tanítvány / szülő / gyerek: saját órák. A gyerek csak az óráit látja (nem igazol, nem fizet). */
-  function sajatOrakPanel(tid, kulcs, gyerek) {
+  function sajatOrakPanel(tid, kulcs, gyerek, elsoNelkul) {
     var m = most(), mp = L.mostPerc(m);
     var orak = S.foglalasok.filter(function (f) { return f.tanuloId === tid && f.allapot !== 'lemondva'; })
       .sort(function (a, b) { return (a.datum + a.kezdes) < (b.datum + b.kezdes) ? -1 : 1; });
     var jovo = orak.filter(function (f) { return L.oraVegePerc(f) > mp; });
+    if (elsoNelkul) jovo = jovo.slice(1); // v6 / C3: a következő óra a tanuló felületén fent, nagyban szerepel
     var mult = orak.filter(function (f) { return L.oraVegePerc(f) <= mp; }).reverse().slice(0, 12);
     var h = '';
-    if (!gyerek) h += uzenetPanel(kulcs) + ertesitesPanel(kulcs) + berletKartya(tid, true);
+    // a tanuló egyszerűsített felületén (C3) az ajánlat és a díj fent, a kezdő részben áll: itt nem ismételjük
+    if (!gyerek) h += uzenetPanel(kulcs) + (elsoNelkul ? '' : modositasPanel(tid, kulcs) + dijPanel(kulcs, tid)) + ertesitesPanel(kulcs) + berletKartya(tid, true);
+    else h += modositasPanel(tid, null);
+    var lemondJog = !gyerek && kulcs && L.tanuloNevebenJog(S, kulcs, tid);
     h += '<section class="kartya"><h2>Következő óráim</h2>' + (jovo.length ? '<ul class="lista">' + jovo.map(function (f) {
-      return '<li data-ora="' + esc(f.id) + '"><div>' + esc(oraSor(f)) + '</div>' + (gyerek ? '' : '<div class="sor ora-allapot">' + fizetesCimke(f) + ' ' + rendezesCimke(f) + '</div>' + oraGombok(f, kulcs)) + '</li>';
+      var lk = lemondJog && L.lemondhatoE(f, m) ? lemondKovetkezmeny(f) : null;
+      return '<li data-ora="' + esc(f.id) + '"' + (lk ? ' data-lemond="' + esc(f.id) + '"' : '') + '><div>' + esc(oraSor(f)) + '</div>' + (gyerek ? '' : '<div class="sor ora-allapot">' + fizetesCimke(f) + ' ' + rendezesCimke(f) + '</div>' + oraGombok(f, kulcs)) +
+        (lk ? '<div class="sor lemond-sor"><button type="button" class="gomb gomb-veszely gomb-kicsi nagy-gomb" data-act="lemond" data-id="' + esc(f.id) + '">Lemondás</button><span class="lemond-kov kicsi' + (lk.kesoi ? ' figy-szoveg kesoi' : ' halvany') + '">' + esc(lk.szoveg) + '</span></div>' : '') + '</li>';
     }).join('') + '</ul>' : '<p class="ures">Nincs foglalt órád.</p>') + '</section>';
     h += '<section class="kartya"><h2>Lezajlott órák</h2>' + (mult.length ? '<ul class="lista">' + mult.map(function (f) {
       return '<li data-ora="' + esc(f.id) + '"><div>' + esc(oraSor(f)) + '</div>' + (gyerek ? '' : '<div class="sor ora-allapot">' + fizetesCimke(f) + ' ' + rendezesCimke(f) + '</div>' + oraGombok(f, kulcs)) + '</li>';
@@ -1506,7 +1693,29 @@
     if (UI.tFul === 'foglalas') return h + vendegNezet();
     UI.tFul = 'orak';
     var t = tanulo(UI.tanuloEn);
-    return h + '<h1>' + esc(t ? t.nev : '') + ' – óráim</h1>' + sajatOrakPanel(UI.tanuloEn, enV4(), false);
+    return h + tanuloKezdo(t) + '<details class="kartya reszletek" id="tanulo-reszletek"' + (UI.tanReszlet ? ' open' : '') + '><summary data-act="tanreszlet"><strong>Részletek</strong> <span class="halvany kicsi">(további órák, értesítések, bérlet, lezajlott órák)</span></summary>' +
+      sajatOrakPanel(UI.tanuloEn, enV4(), false, true) + '</details>';
+  }
+  /* v6 / C3: egyszerűsített tanulói felület: minimál szöveg, elöl a 3-4 fő funkció (következő óra, lemondás egy gombbal a
+     határidővel, bérlet nagyban: meddig érvényes és hány alkalom maradt, foglalás); a többi a „Részletek” alatt, lenyitható. */
+  function tanuloKezdo(t) {
+    if (!t) return '';
+    var m = most(), kulcs = enV4(), f = L.kovetkezoOra(S, t.id, m);
+    var h = '<h1>Szia, ' + esc(t.nev.split(' ').slice(-1)[0]) + '!</h1>' + modositasPanel(t.id, kulcs) + dijPanel(kulcs, t.id) + '<div class="tanulo-kezdo" id="tanulo-kezdo">';
+    h += '<section class="kartya kezdo-ora"' + (f ? ' data-ora="' + esc(f.id) + '"' : '') + '><h2>Következő órám</h2>';
+    if (f) {
+      var lk = L.lemondhatoE(f, m) ? lemondKovetkezmeny(f) : null;
+      h += '<p class="nagy-szoveg"><strong>' + esc(L.datumSzoveg(f.datum, true)) + ' ' + esc(f.kezdes) + '</strong></p><p>' + esc(tipusNev(f.tipus) + ' · ' + szemely(f.oktatoId).nev + ' · ló: ' + lo(f.loId).nev) + '</p>' +
+        oraGombok(f, kulcs) + (lk ? '<div class="sor lemond-sor" data-lemond="' + esc(f.id) + '"><button type="button" class="gomb gomb-veszely nagy-gomb" data-act="lemond" data-id="' + esc(f.id) + '">Lemondás</button><span class="lemond-kov kicsi' + (lk.kesoi ? ' figy-szoveg kesoi' : ' halvany') + '">' + esc(lk.szoveg) + '</span></div>' : '');
+    } else h += '<p class="ures">Nincs foglalt órád.</p>';
+    h += '</section>';
+    var bl = L.tanuloBerletei(S, t.id).filter(function (b) { return b.kezdet <= MA && MA <= b.lejarat; });
+    h += '<section class="kartya kezdo-berlet"><h2>Bérletem</h2>' + (bl.length ? bl.map(function (b) {
+      var a = L.berletAllas(S, b.id, m);
+      return '<div class="berlet-nagy" data-berlet="' + esc(b.id) + '"><span class="nagy-szam">' + a.hatravan + '</span> alkalom maradt <span class="halvany">(' + a.osszes + '-ból)</span><br><span>érvényes ' + esc(L.datumSzoveg(b.lejarat)) + '-ig</span></div>';
+    }).join('') : '<p class="ures">Nincs érvényes bérleted: az órák alkalmiként mennek.</p>') + '</section>';
+    h += '<section class="kartya kezdo-foglal"><button type="button" class="gomb nagy-gomb teljes" data-act="tanfoglal">+ Időpontot foglalok</button></section>';
+    return h + '</div>';
   }
   /* v6 / A1: szülő = gondviselő; egy szülő alatt több gyerek, gyerekenként fül. A szülő a gyerek nevében foglal, lemond,
      bérletet lát, rendez, értesítést kap; a gyerek adatait ő adja meg és módosítja. */
@@ -1555,7 +1764,7 @@
   }
   function oktatoOrakNezet() {
     var m = most(), o = L.oktatoOrai(S, UI.oktatoId, m), k = enV4();
-    var h = '<h1>Óráim visszaigazolása</h1>' + ertesitesPanel(k);
+    var h = '<h1>Óráim visszaigazolása</h1>' + atadasPanel() + dijPanel(k) + ertesitesPanel(k);
     h += '<section class="kartya"><h2>Igazolásra vár (' + o.rendezetlen.length + ')</h2><p class="halvany kicsi">Az óra csak akkor számít megtartottnak (és csak akkor megy le a bérletből), ha te ÉS a tanítvány (kiskorúnál a szülő) is igazolja. A vezető nem zárhatja le helyettetek.</p>' +
       (o.rendezetlen.length ? '<ul class="lista">' + o.rendezetlen.map(function (f) {
         return '<li data-ora="' + esc(f.id) + '"><div><strong>' + esc(f.nev) + '</strong> · ' + esc(oraSor(f)) + '</div><div class="sor ora-allapot">' + fizetesCimke(f) + ' ' + rendezesCimke(f) + '</div>' + oraGombok(f, k) + '</li>';
@@ -1576,7 +1785,7 @@
     var h = '<h1>Órák rendezése</h1><section class="kartya"><h2>Kinél fizetnek az alkalmi óráért?</h2><label for="fk-kinel">Ebben a lovardában</label><select id="fk-kinel" data-chg="fizeteskinel">' +
       opciok(Object.keys(L.FIZETES_KINEL).map(function (x) { return { v: x, t: L.FIZETES_KINEL[x] }; }), S.beallitasok.fizetesKinel) + '</select>' +
       '<p class="halvany kicsi">A „fizetve” gombot a tanítvány (kiskorúnál a szülő) nyomja, a „megkaptam”-ot az, akinél a pénz van.</p></section>';
-    h += ertesitesPanel(k);
+    h += dijPanel('vezeto') + ertesitesPanel(k);
     h += '<section class="kartya"><h2>Rendezetlen órák (' + lista.length + ')</h2><p class="cimke cimke-info" style="white-space:normal">A vezető nem zárhatja le a függő órát a felek helyett: csak az oktató és a tanítvány saját igazolása zárja le.</p>' +
       (lista.length ? '<ul class="lista">' + lista.map(function (f) {
         var e = ert.filter(function (x) { return x.foglalasId === f.id; })[0];
@@ -1747,19 +1956,27 @@
   }
   var SZAB_ALLAPOT = { fuggo: ['cimke-figy', 'elfogadásra vár'], elfogadva: ['cimke-ok', 'elfogadva'], elutasitva: ['cimke-veszely', 'elutasítva'] };
   function szabadsagSor(x, dontheto) {
-    var a = SZAB_ALLAPOT[x.allapot] || SZAB_ALLAPOT.fuggo;
-    return '<li class="sor-szet"><span><strong>' + esc(L.datumSzoveg(x.datum, true)) + '</strong> · ' + esc(szemely(x.lovaszId).nev) + ' · ' + (x.tipus === 'elore' ? 'előre beírt szabadnap' : 'kérelem') +
+    var a = SZAB_ALLAPOT[x.allapot] || SZAB_ALLAPOT.fuggo, sz = szemely(L.szabadsagSzemely(x));
+    return '<li class="sor-szet" data-szabadsag="' + esc(x.id) + '"><span><strong>' + esc(L.datumSzoveg(x.datum, true)) + (x.ig ? ' – ' + esc(L.datumSzoveg(x.ig, true)) : '') + '</strong> · ' + esc(sz.nev) +
+      (sz.szerep ? ' <span class="halvany kicsi">(' + esc((SZEREPEK[sz.szerep] || '').toLowerCase()) + ')</span>' : '') + ' · ' + (x.tipus === 'elore' ? 'előre beírt szabadnap' : 'kérelem') +
       (x.megjegyzes ? ' <span class="halvany kicsi">– ' + esc(x.megjegyzes) + '</span>' : '') + '</span><span class="sor"><span class="cimke ' + a[0] + '">' + a[1] + '</span>' +
       (dontheto && x.allapot === 'fuggo' ? '<button type="button" class="gomb gomb-kicsi" data-act="szabaddont" data-id="' + esc(x.id) + '" data-d="elfogadva">Elfogadom</button><button type="button" class="gomb gomb-veszely gomb-kicsi" data-act="szabaddont" data-id="' + esc(x.id) + '" data-d="elutasitva">Elutasítom</button>' : '') + '</span></li>';
   }
+  /* v6 / B4: minden dolgozó szabadsága egy helyen (oktató, lovász, ápoló, munkalovas). */
   function szabadsagVezeto() {
     var l = (S.szabadsagok || []).slice().sort(function (a, b) { return a.datum < b.datum ? -1 : 1; });
-    return '<section class="kartya" id="szabadsagok"><h2>Lovász-szabadságok</h2>' + (l.length ? '<ul class="lista">' + l.map(function (x) { return szabadsagSor(x, true); }).join('') + '</ul>' : '<p class="ures">Nincs szabadság-kérés.</p>') + '</section>';
+    return '<section class="kartya" id="szabadsagok"><h2>Szabadságok (minden dolgozó)</h2><p class="halvany kicsi">Az elfogadott szabadság alatt az illetőnek nem osztható feladat, és oktatónál nem foglalható óra.</p>' + (l.length ? '<ul class="lista">' + l.map(function (x) { return szabadsagSor(x, true); }).join('') + '</ul>' : '<p class="ures">Nincs szabadság-kérés.</p>') + '</section>';
+  }
+  /* A bejelentkezett dolgozó személyzeti azonosítója (szabadság-kérelemhez). */
+  function sajatSzemelyId() {
+    return { lovasz: UI.lovaszId, oktato: UI.oktatoId, apolo: UI.apoloId, munkalovas: UI.munkalovasId }[UI.szerep] || '';
   }
   function szabadsagLovasz() {
-    var l = (S.szabadsagok || []).filter(function (x) { return x.lovaszId === UI.lovaszId; }).sort(function (a, b) { return a.datum < b.datum ? -1 : 1; });
+    var en0 = sajatSzemelyId();
+    var l = (S.szabadsagok || []).filter(function (x) { return L.szabadsagSzemely(x) === en0; }).sort(function (a, b) { return a.datum < b.datum ? -1 : 1; });
     return '<h1>Szabadság</h1><section class="kartya"><h2>Szabadnap kérése</h2><p class="halvany kicsi">Kérelmet küldhetsz, vagy előre beírhatod a szabadnapjaidat; mindkettőt a vezető fogadja el.</p>' + hibaDoboz(UI.szabHiba) +
-      '<form data-form="szabadsag" class="mezok"><div><label for="sz-d">Nap</label><input id="sz-d" name="datum" type="date" min="' + MA + '" value="' + MA + '" required></div>' +
+      '<form data-form="szabadsag" class="mezok"><div><label for="sz-d">Nap (első nap)</label><input id="sz-d" name="datum" type="date" min="' + MA + '" value="' + MA + '" required></div>' +
+      '<div><label for="sz-ig">Utolsó nap (ha több nap)</label><input id="sz-ig" name="ig" type="date" min="' + MA + '"></div>' +
       '<div><label for="sz-t">Fajta</label><select id="sz-t" name="tipus">' + opciok([{ v: 'kerelem', t: 'Kérelem' }, { v: 'elore', t: 'Előre beírt szabadnap' }]) + '</select></div>' +
       '<div class="mezo-teljes"><label for="sz-m">Megjegyzés (nem kötelező)</label><input id="sz-m" name="megjegyzes" maxlength="120"></div>' +
       '<div class="mezo-teljes"><button class="gomb nagy-gomb" type="submit">Elküldöm</button></div></form></section>' +
@@ -1885,7 +2102,8 @@
   }
 
   /* =================== v5 – 1. ütem felület: szerepkör-menük, beállítások, tagok, bértartó, oktató, lovász, ápoló, munkalovas =================== */
-  var UZENET_TIPUS = { rosszido: '☔ Rossz idő', utkozes: '⚠ Ütközés az ismétlődő foglalásban', napvege: '🌙 Nap végi összegző', visszajelzes: '📨 Óra utáni visszajelzés', atfoglalas: '↪ Átfoglalás' };
+  var UZENET_TIPUS = { rosszido: '☔ Rossz idő', utkozes: '⚠ Ütközés az ismétlődő foglalásban', napvege: '🌙 Nap végi összegző', visszajelzes: '📨 Óra utáni visszajelzés', atfoglalas: '↪ Átfoglalás',
+                      palyalezaras: '🚧 Pálya lezárva', feladat: '📋 Feladat', atadas: '🔁 Óra-átadás', szabadsag: '🌴 Szabadság', lemondasidij: '💳 Lemondási díj' };
   /* A fülek a logikában rögzített szerepkör-menüből jönnek: minden szerepkör csak a saját menüjét látja. */
   function menuFulek(szerep, aktiv, act, db) {
     return fulek(L.szerepMenu(szerep).map(function (x) { var n = (db || {})[x[0]]; return [x[0], x[1] + (n ? ' (' + n + ')' : '')]; }), aktiv, act);
@@ -1940,7 +2158,10 @@
       '<div><label for="be-nv">Nap végi összegző ideje</label><input id="be-nv" name="napVegeIdo" type="time" value="' + esc(b.napVegeIdo) + '"></div>' +
       '<div><label for="be-nu">Ha nincs kivétel</label><select id="be-nu" name="napVegeUres">' + opciok(Object.keys(L.NAPVEGE_URES).map(function (k) { return { v: k, t: L.NAPVEGE_URES[k] }; }), L.beallitas(S, 'napVegeUres')) + '</select></div>' +
       '<div><label for="be-lh">Lemondási határidő (óra az óra előtt)</label><input id="be-lh" name="lemondasiHatarOra" type="number" min="0" max="168" step="1" value="' + esc(L.beallitas(S, 'lemondasiHatarOra')) + '"></div>' +
-      '<p class="mezo-teljes halvany kicsi">Ezen belül a tanítvány (kiskorúnál a szülő) is lemondhatja az órát az óra kezdetéig, de a bérlet-alkalom levonódik (alkalmi óránál a díj jár); ezt a lemondás előtt látja.</p>' +
+      '<p class="mezo-teljes halvany kicsi">Ezen belül a tanítvány (kiskorúnál a szülő) is lemondhatja az órát az óra kezdetéig, de a bérlet-alkalom levonódik (alkalmi óránál a díj rendezendő tétel lesz, amit elengedhetsz); ezt a lemondás előtt látja.</p>' +
+      '<div><label for="be-ah">Óra-átadás határideje (óra az óra előtt)</label><input id="be-ah" name="atadasHatarOra" type="number" min="0" max="168" step="1" value="' + esc(L.beallitas(S, 'atadasHatarOra')) + '"></div>' +
+      '<div><label for="be-ek">„Más készíti elő a lovat” opció</label><select id="be-ek" name="elokeszitesOpcio">' + opciok([{ v: 'igen', t: 'Van (a jelölt tanítványok kérhetik)' }, { v: 'nem', t: 'Nincs' }], L.beallitas(S, 'elokeszitesOpcio') ? 'igen' : 'nem') + '</select></div>' +
+      '<p class="mezo-teljes halvany kicsi">Ha az oktató átadásra tett óráját a határidőig senki nem veszi át, az app lemondja, a tanítványnak (szülőnek) bocsánatkérő üzenetet és új időpont-ajánlatot küld; a bérlet-alkalom nem fogy, és hozzád nem jön döntésre.</p>' +
       '<p class="mezo-teljes halvany kicsi">A nap végi összegző a vezetőnek csak a kivételt küldi: lejárt rutin, egészségügyi jelzés, el nem fogadott kérelem, rendezetlen óra. A teljes napi lista az értesítésből kattintásra nyílik. A lovász a saját ki nem pipált feladatait kapja.</p>' +
       '<div class="mezo-teljes"><label for="be-vs">Óra utáni visszajelzés sablonja</label><textarea id="be-vs" name="visszajelzesSablon" maxlength="400">' + esc(b.visszajelzesSablon) + '</textarea>' +
       '<span class="halvany kicsi">Behelyettesítődik: {megszolitas}, {nev}, {datum}, {gyakorolt}, {figyeljen}, {oktato}</span></div>' +
@@ -1948,13 +2169,16 @@
   }
   /* ---------- 1.2 rossz idő egy gombbal ---------- */
   function rosszIdoPanel() {
-    var h = '<section class="kartya" id="rosszido"><h2>☔ Rossz idő</h2><p class="halvany kicsi">Egy gombbal lezárja a pályát a megadott órákra, az érintett órák és foglalások résztvevői értesítést kapnak, és ha van szabad fedett pálya, átfoglalást javasol (javaslat).</p>' +
+    // v6 / C1: általános „Pálya lezárása”, választható okkal; az értesítés és az átfoglalás-javaslat változatlan
+    var h = '<section class="kartya" id="rosszido"><h2>🚧 Pálya lezárása</h2><p class="halvany kicsi">Egy gombbal lezárja a pályát a megadott órákra; az érintettek értesítést kapnak, és ha van szabad fedett pálya, átfoglalást javasol.</p>' +
       hibaDoboz(UI.rosszHiba) + '<form data-form="rosszido" class="mezok">' +
+      '<div><label for="ri-ok">Ok</label><select id="ri-ok" name="okKod">' + opciok(Object.keys(L.LEZARAS_OKOK).map(function (k) { return { v: k, t: L.LEZARAS_OKOK[k] }; }), 'rosszido') + '</select></div>' +
+      '<div><label for="ri-sz">Részletek (egyéb oknál kötelező)</label><input id="ri-sz" name="okSzoveg" maxlength="60" placeholder="pl. kerítésjavítás"></div>' +
       '<div><label for="ri-p">Pálya</label><select id="ri-p" name="palyaId">' + opciok(S.palyak.map(function (p) { return { v: p.id, t: p.nev + (p.fedett ? ' (fedett)' : '') }; }), (S.palyak.filter(function (p) { return !p.fedett; })[0] || {}).id) + '</select></div>' +
       '<div><label for="ri-d">Nap</label><input id="ri-d" name="datum" type="date" min="' + MA + '" value="' + MA + '" required></div>' +
       '<div><label for="ri-t">Ettől</label><select id="ri-t" name="tolIdo">' + idoOpciok('14:00') + '</select></div>' +
       '<div><label for="ri-i">Eddig</label><select id="ri-i" name="igIdo">' + idoOpciokVeg('18:00') + '</select></div>' +
-      '<div class="mezo-teljes"><button class="gomb gomb-veszely" type="submit">Rossz idő: lezárás és értesítés</button></div></form>';
+      '<div class="mezo-teljes"><button class="gomb gomb-veszely" type="submit">Lezárás és értesítés</button></div></form>';
     var r = UI.rosszEredmeny;
     if (r) {
       h += '<div class="rossz-eredmeny" role="status"><p><strong>' + r.db + ' érintett óra / foglalás</strong> értesítve.</p>' + (r.sorok.length ? '<ul class="lista">' + r.sorok.map(function (x) {
@@ -2170,13 +2394,12 @@
     var h = kivalaszto('Ki vagy?', 'apo', 'apolo', lista.map(function (o) { return { v: o.id, t: o.nev }; }), UI.apoloId);
     h += menuFulek('apolo', UI.apFul, 'apful', { jelzes: L.nyugtazatlanJelzesek(S, en()).length });
     if (UI.apFul === 'jelzes') return h + jelzesKuldes(en());
+    if (UI.apFul === 'szabadsag') return h + uzenetPanel(en()) + szabadsagLovasz();
     UI.apFul = 'apolas';
     var nl = L.apoloNapiLista(S, UI.apoloId, MA);
     h += uzenetPanel(en()) + '<h1>Ápolás · ' + esc(L.datumSzoveg(MA, true)) + '</h1>';
-    h += '<section class="kartya" id="apolo-napirend"><h2>Napirendem</h2>' + (nl.rutin.length ? '<ul class="lista">' + nl.rutin.map(function (s) {
-      return '<li><label class="pipa' + (s.kesz ? ' kesz' : '') + '"><input type="checkbox" data-chg="apolorutin" data-k="' + esc(s.id) + '"' + (s.kesz ? ' checked' : '') + '><span><strong>' + esc(s.ido || '–') + '</strong> ' + esc(s.cim) + (s.kesz ? '<br><span class="kicsi">kész ' + esc(s.kesz) + '</span>' : '') + '</span></label></li>';
-    }).join('') + '</ul>' : '<p class="ures">A vezető még nem osztott rád napirend-sort.</p>') + '</section>';
-    h += '<section class="kartya" id="apolo-feladatok"><h2>Nekem kiosztott feladatok</h2>' + (nl.feladatok.length ? '<ul class="lista feladatok">' + nl.feladatok.map(function (x) {
+    // v6 / B2: az ápoló nem lát rutin-listát; a vezető időponttal ad neki feladatot
+    h += '<section class="kartya" id="apolo-feladatok"><h2>Feladataim ma, időrendben</h2>' + (nl.feladatok.length ? '<ul class="lista feladatok nagy">' + nl.feladatok.map(function (x) {
       return '<li class="feladat' + (x.kesz ? ' kesz' : '') + '"><label class="pipa"><input type="checkbox" data-chg="feladat" data-k="' + esc(x.kulcs) + '"' + (x.kesz ? ' checked' : '') + '><span class="f-ido">' + esc(x.ido || '–') + '</span><span class="f-tart"><strong>' + esc(x.cim) + '</strong>' +
         (x.reszlet ? '<br><span class="halvany kicsi">' + esc(x.reszlet) + '</span>' : '') + (x.kesz ? '<br><span class="kicsi f-kesz">✓ kész ' + esc(x.kesz) + '</span>' : '') + '</span></label></li>';
     }).join('') + '</ul>' : '<p class="ures">Ma nincs kiosztott feladatod.</p>') + '</section>';
@@ -2196,9 +2419,18 @@
     var h = kivalaszto('Ki vagy?', 'mlo', 'munkalovas', lista.map(function (o) { return { v: o.id, t: o.nev }; }), UI.munkalovasId);
     h += menuFulek('munkalovas', UI.mFul, 'mful', { jelzes: L.nyugtazatlanJelzesek(S, en()).length });
     if (UI.mFul === 'jelzes') return h + jelzesKuldes(en());
+    if (UI.mFul === 'szabadsag') return h + uzenetPanel(en()) + szabadsagLovasz();
     UI.mFul = 'lomozgatas';
     var sajat = (S.lomozgatas || []).filter(function (m) { return m.ki === en(); }).sort(function (a, b) { return (a.datum + a.kezdes) < (b.datum + b.kezdes) ? 1 : -1; }).slice(0, 12);
-    h += uzenetPanel(en()) + '<h1>Lómozgatás</h1><section class="kartya"><h2>Mit csináltál, melyik lóval</h2><p class="halvany kicsi">Ha bajt tapasztalsz (pl. sánta), küldj jelzést a Jelzések fülön: a vezető kapja.</p>' + hibaDoboz(UI.mozgHiba) +
+    // v6 / B2: a munkalovas saját feladatlistája (pipál), és rövid szöveges visszajelzést írhat a lóról (csak ő); a ló lapján látszik
+    var mf = L.napiFeladatok(S, MA, en()), elsoLo = (mf.filter(function (x) { return (x.loIdk || []).length; })[0] || { loIdk: [''] }).loIdk[0];
+    h += uzenetPanel(en()) + '<h1>Feladataim · ' + esc(L.datumSzoveg(MA, true)) + '</h1><section class="kartya" id="munkalovas-feladatok">' +
+      (mf.length ? '<ul class="lista feladatok nagy">' + mf.map(function (x) { return feladatSor(x, true); }).join('') + '</ul>' : '<p class="ures">Ma nincs kiosztott feladatod.</p>') +
+      '<h3>Visszajelzés a lóról</h3><p class="halvany kicsi">Röviden: hogy ment, mire figyeljenek. A ló adatlapján látszik.</p>' + (UI.lovjHiba ? hibaDoboz([UI.lovjHiba]) : '') +
+      '<form data-form="lovj" class="mezok"><div><label for="lv-l">Ló</label><select id="lv-l" name="loId">' + opciok(S.lovak.map(function (l) { return { v: l.id, t: l.nev }; }), elsoLo) + '</select></div>' +
+      '<div class="mezo-teljes"><label for="lv-sz">Visszajelzés</label><textarea id="lv-sz" name="szoveg" maxlength="300" placeholder="pl. jobb kézre merev, bal kézre szépen ment"></textarea></div>' +
+      '<div class="mezo-teljes"><button class="gomb nagy-gomb" type="submit">Visszajelzés mentése</button></div></form></section>';
+    h += '<h1>Lómozgatás</h1><section class="kartya"><h2>Mit csináltál, melyik lóval</h2><p class="halvany kicsi">Ha bajt tapasztalsz (pl. sánta), küldj jelzést a Jelzések fülön: a vezető kapja.</p>' + hibaDoboz(UI.mozgHiba) +
       '<form data-form="lomozgatas" class="mezok"><div><label for="lm-l">Ló</label><select id="lm-l" name="loId" required><option value="">Válassz…</option>' + opciok(S.lovak.map(function (l) { return { v: l.id, t: l.nev }; })) + '</select></div>' +
       '<div><label for="lm-d">Nap</label><input id="lm-d" name="datum" type="date" value="' + MA + '" required></div>' +
       '<div><label for="lm-k">Kezdés</label><select id="lm-k" name="kezdes">' + idoOpciok('10:00') + '</select></div>' +
@@ -2228,7 +2460,7 @@
     azonositoRendbe();
     // v5: időzített értesítések (ismétlődő foglalás ütközése, nap végi összegző): a demóban minden megjelenítéskor ellenőrizve
     var mm = most();
-    if (L.utkozesFigyelo(S, mm).length + L.napVegiErtesites(S, L.napHozzaad(MA, -1), mm).length + L.napVegiErtesites(S, MA, mm).length) ment();
+    if (L.utkozesFigyelo(S, mm).length + L.napVegiErtesites(S, L.napHozzaad(MA, -1), mm).length + L.napVegiErtesites(S, MA, mm).length + L.atadasFigyelo(S, mm).length) ment();
     fiokSor();
     var eng = engedettSzerepek();
     document.querySelectorAll('.szerepek button').forEach(function (b) {
@@ -2347,9 +2579,17 @@
         if (vv && k2) { vv.nyugtazva = vv.nyugtazva || {}; vv.nyugtazva[k2] = L.ma() + 'T' + mostIdo(); ment(); toast('Vészjelzés nyugtázva.'); }
         break;
       }
-      case 'feladattorol':
+      case 'feladattorol': {
         if (!window.confirm('Törlöd ezt a feladatot?')) return;
-        S.feladatok = S.feladatok.filter(function (x) { return x.id !== id; }); ment(); break;
+        var ftr = L.feladatTorol(S, id, en(), most()); // v6 / B1: az érintett dolgozó értesítést kap
+        if (!ftr.ok) { toast(ftr.hiba); return; }
+        ment(); toast('Feladat törölve, az érintett értesítést kapott.'); break;
+      }
+      case 'rutincsoport': {
+        var rcs = L.rutinCsoportPipal(S, MA, el.getAttribute('data-k'), el.getAttribute('aria-pressed') !== 'true', mostIdo(), UI.szerep === 'lovasz' ? szemely(UI.lovaszId).nev : kulcsNev(en()), en() || '');
+        if (!rcs.ok) { toast(rcs.hiba); return; }
+        ment(); break;
+      }
       case 'karbtorol':
         if (!window.confirm('Törlöd ezt a karbantartást? A pálya ekkor újra foglalható lesz.')) return;
         S.palyaKarbantartas = S.palyaKarbantartas.filter(function (x) { return x.id !== id; }); ment(); break;
@@ -2480,7 +2720,7 @@
         S.palyaNaplo = S.palyaNaplo.filter(function (e) { return e.id !== id; }); ment(); toast('Bejegyzés törölve.'); break;
       case 'naptarhet': UI.naptarHet = L.napHozzaad(UI.naptarHet, +el.getAttribute('data-d')); break;
       case 'ujora': {
-        var okt = UI.szerep === 'oktato' ? UI.oktatoId : (UI.naptarOktato || oktatok()[0].id);
+        var nsz = String(UI.naptarOktato || ''), okt = UI.szerep === 'oktato' ? UI.oktatoId : (nsz.indexOf('oktato:') === 0 ? nsz.slice(7) : nsz && nsz.indexOf(':') < 0 && nsz !== 'rendezveny' ? nsz : oktatok()[0].id);
         UI.ujOra = { datum: el.getAttribute('data-d'), kezdes: '16:00', tipus: 'egyeni', oktatoId: okt, palyaId: 'p1', tanuloId: '', loId: '', ujNev: '', ujTel: '', ujSzint: L.SZINTEK[0], kieg: [] };
         UI.oraHiba = []; render();
         var u = document.getElementById('oraurlap'); if (u) u.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -2546,9 +2786,10 @@
       }
       case 'elozovissza': { var ev = L.elozoSablonVissza(S); if (!ev.ok) { toast(ev.hiba); return; } ment(); toast('A korábbi sablon visszaállítva.'); break; }
       case 'szabaddont': {
-        var sd = L.szabadsagDont(S, id, el.getAttribute('data-d'), enV4());
+        var sd = L.szabadsagDont(S, id, el.getAttribute('data-d'), enV4(), most());
         if (!sd.ok) { toast(sd.hiba); return; }
-        ment(); toast(el.getAttribute('data-d') === 'elfogadva' ? 'Szabadság elfogadva.' : 'Szabadság elutasítva.'); break;
+        var erO = sd.erintett.orak.length, erF = sd.erintett.feladatok.length;
+        ment(); toast(el.getAttribute('data-d') === 'elfogadva' ? 'Szabadság elfogadva.' + (erO || erF ? ' Figyelem: erre az időre ' + (erO ? erO + ' órája' : '') + (erO && erF ? ' és ' : '') + (erF ? erF + ' kiosztott feladata' : '') + ' van, ezeket add át (Naptár, Dolgozónként).' : '') : 'Szabadság elutasítva.'); break;
       }
       case 'terheleshet': UI.terhelesHet = L.napHozzaad(UI.terhelesHet, +el.getAttribute('data-d')); break;
       case 'palyatorol': {
@@ -2578,7 +2819,41 @@
         // v6 / A1: a tanítvány a sajátját, kiskorúnál a szülő a gyerekéét mondhatja le (jogkör a logikában); a gyerek fiókja csak olvasó
         var lr = sajatLemond ? L.tanuloLemond(S, id, enV4(), most()) : L.foglalasLemond(S, id, most());
         if (!lr.ok) { toast(lr.hiba); break; }
-        ment(); toast(lr.kesoi ? 'Óra lemondva. ' + lr.kovetkezmeny : 'Óra lemondva.'); break;
+        ment(); toast(lr.kesoi ? 'Óra lemondva. ' + lr.kovetkezmeny + (lr.dij ? ' A díj az Óráim oldalon rendezendő tételként látszik.' : '') : 'Óra lemondva.'); break;
+      }
+      // v6 / A-tétel: lemondási díj rendezése
+      case 'dijfizetve': case 'dijmegkaptam': {
+        var dr = act === 'dijfizetve' ? L.dijFizetve(S, id, enV4(), most()) : L.dijMegkaptam(S, id, enV4(), most());
+        if (!dr.ok) { toast(dr.hiba); return; }
+        ment(); toast(dr.tetel.allapot === 'rendezve' ? 'A lemondási díj rendezve.' : 'Jelezve.'); break;
+      }
+      // v6 / B2: módosítási kérelem (új időpont-ajánlat) és óra-átadás
+      case 'modelfogad': case 'modelutasit': {
+        var mvr = L.modositasValasz(S, id, act === 'modelutasit' ? -1 : +el.getAttribute('data-i'), enV4(), most());
+        if (!mvr.ok) { toast(mvr.hiba); render(); return; }
+        ment(); toast(mvr.elutasitva ? 'Rendben, a lovarda keres másik időpontot.' : 'Új időpont lefoglalva: ' + L.datumSzoveg(mvr.foglalas.datum) + ' ' + mvr.foglalas.kezdes + '.'); break;
+      }
+      case 'atadaskezd': {
+        var okA = window.prompt('Nem tudod megtartani az órát. Röviden miért? (nem kötelező; a többi oktató látja)', '');
+        if (okA === null) return;
+        var akr = L.oraAtadasKezd(S, id, en(), most(), okA);
+        if (!akr.ok) { toast(akr.hiba); return; }
+        ment(); toast(akr.lejart ? 'Az átvételi határidő már lejárt: az órát lemondtuk, a tanítvány bocsánatkérő üzenetet és új időpont-ajánlatot kapott.' : 'Átadásra téve: ' + akr.jeloltek.length + ' szabad oktató kapott értesítést. A tanítvány csak az átvételkor értesül.'); break;
+      }
+      case 'atadaselfogad': {
+        var aer = L.oraAtadasElfogad(S, id, en(), most());
+        if (!aer.ok) { toast(aer.hiba); render(); return; }
+        ment(); toast('Átvetted az órát; a tanítvány értesítést kapott.'); break;
+      }
+      case 'loszuro': UI.loSzuro = id || ''; break;
+      case 'tanreszlet': UI.tanReszlet = !UI.tanReszlet; break;
+      case 'tanfoglal': UI.tFul = 'foglalas'; break;
+      case 'locsoporttorol': {
+        if (!window.confirm('Törlöd ezt a csoportot? (A lovak nem törlődnek.)')) return;
+        var lct = L.loCsoportTorol(S, id, en()); UI.csopNyitva = true;
+        if (!lct.ok) { toast(lct.hiba); return; }
+        if (UI.loSzuro === 'csoport:' + id) UI.loSzuro = '';
+        ment(); toast('Csoport törölve.'); break;
       }
       default: return;
     }
@@ -2605,8 +2880,12 @@
         });
         return;
       }
-      case 'lobox': L.keres(S.lovak, id).box = el.value; ment(); break;
-      case 'lokaram': L.keres(S.lovak, id).karamId = el.value; ment(); break;
+      case 'lobox': case 'elhbox': case 'lokaram': case 'elhkaram': {
+        // v6 / B3: box és karám külön mező, a logika ellenőrzi (foglalt box, betelt karám: figyelmeztetés)
+        var elh = L.loElhelyez(S, id, /box$/.test(chg) ? { box: el.value } : { karamId: el.value }, en() || '');
+        if (!elh.ok) { toast(elh.hiba); break; }
+        ment(); toast(elh.figyelmeztetes.length ? 'Mentve. Figyelem: ' + elh.figyelmeztetes.join(' ') : lo(id).nev + ': ' + (/box$/.test(chg) ? 'box ' + (el.value || 'nincs') : 'karám mentve') + '.'); break;
+      }
       case 'etet': {
         var k = el.getAttribute('data-k');
         S.etetesNaplo[MA] = S.etetesNaplo[MA] || {};
@@ -2622,7 +2901,7 @@
       }
       case 'lovarda': aktival(el.value); uiReset(); toast('Lovarda: ' + lovardaNev()); break;
       case 'feladat':
-        if (!L.feladatPipal(S, MA, el.getAttribute('data-k'), el.checked, mostIdo(), szemely(UI.szerep === 'apolo' ? UI.apoloId : UI.lovaszId).nev, en() || '')) { toast('Ezt a tételt nem pipálhatod.'); break; }
+        if (!L.feladatPipal(S, MA, el.getAttribute('data-k'), el.checked, mostIdo(), szemely(UI.szerep === 'apolo' ? UI.apoloId : UI.szerep === 'munkalovas' ? UI.munkalovasId : UI.lovaszId).nev, en() || '')) { toast('Ezt a tételt nem pipálhatod.'); break; }
         ment(); break;
       case 'apolo': UI.apoloId = el.value; break;
       case 'munkalovas': UI.munkalovasId = el.value; UI.mozgHiba = []; break;
@@ -2665,6 +2944,7 @@
       case 'gyereken': UI.gyerekEn = el.value; break;
       case 'tmtipus': UI.tmTipus = el.value; UI.tmNyitva = true; break;
       case 'rutindatum': UI.rutinDatum = L.datumE(el.value) ? el.value : MA; break;
+      case 'blokkrutin': L.rutinPipal(S, MA, el.getAttribute('data-k'), el.checked, mostIdo(), UI.szerep === 'lovasz' ? szemely(UI.lovaszId).nev : kulcsNev(en())); ment(); break;
       case 'rutinpipa': L.rutinPipal(S, UI.rutinDatum, el.getAttribute('data-k'), el.checked, mostIdo(), UI.szerep === 'lovasz' ? szemely(UI.lovaszId).nev : kulcsNev(en())); ment(); break;
       case 'fizeteskinel': if (L.FIZETES_KINEL[el.value]) { S.beallitasok.fizetesKinel = el.value; ment(); toast('Mentve: ' + L.FIZETES_KINEL[el.value] + '.'); } break;
       case 'tartasmod': {
@@ -2678,6 +2958,19 @@
       case 'palyanap': UI.palyaNap = el.value || MA; UI.naploHiba = []; break;
       case 'pihenodatum': UI.pihenoDatum = el.value || MA; break;
       case 'tankeres': UI.tanKeres = el.value.trim(); break;
+      case 'tanoktszuro': UI.tanOktSzuro = el.value; break;
+      case 'oraattesz': {
+        if (!el.value) return;
+        var oat = L.oraAttesz(S, id, el.value, enV4(), most());
+        if (!oat.ok) { toast(oat.hiba); break; }
+        ment(); toast('Áttéve: ' + szemely(el.value).nev + ' tartja; a tanítvány és az oktatók értesítést kaptak.'); break;
+      }
+      case 'tanszintszuro': UI.tanSzintSzuro = el.value; break;
+      case 'elokjelol': {
+        var ejr = L.tanuloElokeszitesJelol(S, id, el.checked, enV4());
+        if (!ejr.ok) { toast(ejr.hiba); break; }
+        ment(); toast(el.checked ? 'A tanítvány a foglalásnál kérheti a ló előkészítését.' : 'Előkészítés-kérés kikapcsolva.'); break;
+      }
       case 'ujora': {
         var mz = el.getAttribute('data-mezo');
         UI.ujOra[mz] = el.type === 'checkbox' ? el.checked : el.value;
@@ -2700,9 +2993,9 @@
     switch (tipus) {
       case 'ujlo': {
         var szinek = ['#8c5a3c', '#5e548e', '#386641', '#9c6644', '#6d597a'];
-        var isk = v('tulajdon') !== 'berto';
-        var uj = { id: ujId('l'), nev: v('nev'), fajta: v('fajta') || 'ismeretlen', kor: +v('kor') || 0, box: '', karamId: '', nem: '', maxNapiOra: 2, hetiMaxNap: 5,
-                   iskolalo: isk, tulajdon: isk ? 'iskola' : 'berto', gazdaNev: isk ? 'Lovarda (iskola ló)' : '', gazdaTel: '', allatorvos: '', kovacs: '',
+        var tul = ['iskola', 'berto', 'sajat'].indexOf(v('tulajdon')) >= 0 ? v('tulajdon') : 'iskola', isk = tul === 'iskola';
+        var uj = { id: ujId('l'), nev: v('nev'), fajta: v('fajta') || 'ismeretlen', kor: +v('kor') || 0, box: '', karamId: '', nem: '', maxNapiOra: 2, hetiMaxNap: 5, csoportIdk: [],
+                   iskolalo: isk, tulajdon: tul, gazdaNev: isk ? 'Lovarda (iskola ló)' : tul === 'sajat' ? 'Lovarda (saját ló)' : '', gazdaTel: '', allatorvos: '', kovacs: '',
                    vitamin: { kell: false, mi: '', adagolas: '' }, gyogyszer: { kell: false, mi: '', adagolas: '' },
                    pihenonapok: [], megjegyzes: '', foto: null, szin: szinek[S.lovak.length % szinek.length] };
         if (!uj.nev) return;
@@ -2711,7 +3004,7 @@
       case 'loadat': {
         var l = L.keres(S.lovak, form.getAttribute('data-id'));
         l.nev = v('nev') || l.nev; l.fajta = v('fajta'); l.kor = +v('kor') || 0;
-        l.tulajdon = v('tulajdon') === 'berto' ? 'berto' : 'iskola'; l.iskolalo = l.tulajdon === 'iskola';
+        l.tulajdon = ['berto', 'sajat'].indexOf(v('tulajdon')) >= 0 ? v('tulajdon') : 'iskola'; l.iskolalo = l.tulajdon === 'iskola';
         l.gazdaNev = v('gazdaNev'); l.gazdaTel = v('gazdaTel'); l.allatorvos = v('allatorvos'); l.kovacs = v('kovacs');
         l.box = v('box'); l.karamId = v('karamId');
         l.maxNapiOra = Math.max(0, parseFloat(v('maxNapiOra')) || 0);
@@ -2760,9 +3053,44 @@
         if (rr.ok) { ment(); toast(tipus === 'rutinuj' ? 'Új sor felvéve.' : 'Sor mentve.'); }
         break;
       }
+      case 'lovj': {
+        var lvr = L.loVisszajelzesIr(S, { loId: v('loId'), szoveg: v('szoveg') }, en(), most());
+        UI.lovjHiba = lvr.ok ? '' : lvr.hiba;
+        if (lvr.ok) { ment(); toast('Visszajelzés mentve: ' + lo(v('loId')).nev + ' adatlapján látszik.'); }
+        break;
+      }
+      case 'dijelenged': {
+        var der = L.dijElenged(S, form.getAttribute('data-id'), enV4(), v('indok'), most());
+        UI.dijHiba = der.ok ? '' : der.hiba;
+        if (der.ok) { ment(); toast('A lemondási díj elengedve (naplózva).'); }
+        break;
+      }
+      case 'locsoport': {
+        var lcm = L.loCsoportMent(S, { id: form.getAttribute('data-id') || '', nev: v('nev') }, en());
+        UI.csopHiba = lcm.ok ? '' : lcm.hiba; UI.csopNyitva = true;
+        if (lcm.ok) { ment(); toast('Csoport mentve: ' + lcm.csoport.nev + '.'); }
+        break;
+      }
+      case 'locsoportjai': {
+        var lca = L.loCsoportokAllit(S, form.getAttribute('data-id'), fd.getAll('csoport'), en());
+        if (!lca.ok) { toast(lca.hiba); return; }
+        ment(); toast('Csoportok mentve.'); break;
+      }
+      case 'feladatmod': {
+        var fmd = form.getAttribute('data-dolgozo');
+        var fmr = L.feladatModosit(S, form.getAttribute('data-id'), { felelos: v('felelos'), ido: v('ido'), megjegyzes: v('megjegyzes') }, en(), most());
+        UI.fmHiba = {}; if (!fmr.ok) { UI.fmHiba[fmd] = fmr.hiba; break; }
+        ment(); toast(fmr.valtozatlan ? 'Nem változott semmi.' : 'Mentve, az érintett értesítést kapott.'); break;
+      }
+      case 'feladatuj': {
+        var fud = form.getAttribute('data-felelos');
+        var fur = L.feladatFelvesz(S, { datum: MA, tipus: v('tipus'), ido: v('ido'), loIdk: v('lo') ? [v('lo')] : [], megjegyzes: v('megjegyzes'), felelos: fud, maNap: MA, most: most(), felvette: kulcsNev(en()) }, en());
+        UI.fmHiba = {}; if (!fur.ok) { UI.fmHiba[fud || 'barki'] = fur.hibak[0]; break; }
+        ment(); toast('Új tétel felvéve, az érintett értesítést kapott.'); break;
+      }
       case 'szabadsag': {
         if (v('datum') && v('datum') < MA) { UI.szabHiba = ['Múltbeli napra nem kérhető.']; break; }
-        var sk = L.szabadsagKer(S, { lovaszId: UI.lovaszId, datum: v('datum'), tipus: v('tipus'), megjegyzes: v('megjegyzes') });
+        var sk = L.szabadsagKer(S, { szemelyId: sajatSzemelyId(), datum: v('datum'), ig: v('ig') || '', tipus: v('tipus'), megjegyzes: v('megjegyzes') });
         UI.szabHiba = sk.ok ? [] : [sk.hiba];
         if (sk.ok) { ment(); toast('Elküldve a vezetőnek elfogadásra.'); }
         break;
@@ -2813,17 +3141,18 @@
       }
       case 'beallitas': {
         var bm = L.beallitasMent(S, { ablakTol: v('ablakTol'), ablakIg: v('ablakIg'), tanuloOktato: v('tanuloOktato'), loBeosztas: v('loBeosztas'),
-                                      alomTragya: v('alomTragya'), alomCsere: v('alomCsere'), napVegeIdo: v('napVegeIdo'), napVegeUres: v('napVegeUres'), lemondasiHatarOra: v('lemondasiHatarOra'), visszajelzesSablon: v('visszajelzesSablon') }, enV4());
+                                      alomTragya: v('alomTragya'), alomCsere: v('alomCsere'), napVegeIdo: v('napVegeIdo'), napVegeUres: v('napVegeUres'), lemondasiHatarOra: v('lemondasiHatarOra'), visszajelzesSablon: v('visszajelzesSablon'),
+                                      atadasHatarOra: v('atadasHatarOra'), elokeszitesOpcio: v('elokeszitesOpcio') || null }, enV4());
         UI.beallHiba = bm.ok ? [] : bm.hibak;
         if (bm.ok) { ment(); toast('Beállítások mentve.'); }
         break;
       }
       case 'rosszido': {
-        var ri = L.rosszIdo(S, { palyaId: v('palyaId'), datum: v('datum'), tolIdo: v('tolIdo'), igIdo: v('igIdo'), most: most() }, enV4());
+        var ri = L.rosszIdo(S, { palyaId: v('palyaId'), datum: v('datum'), tolIdo: v('tolIdo'), igIdo: v('igIdo'), okKod: v('okKod') || 'rosszido', okSzoveg: v('okSzoveg'), most: most() }, enV4());
         UI.rosszHiba = ri.ok ? [] : [ri.hiba];
         if (!ri.ok) { UI.rosszEredmeny = null; break; }
         UI.rosszEredmeny = { db: ri.erintett.length, sorok: ri.erintett.map(function (x) { return { id: x.tetel.id, javaslat: x.javaslat }; }) };
-        ment(); toast('Lezárva rossz idő miatt; ' + ri.erintett.length + ' érintett értesítve.'); break;
+        ment(); toast('Lezárva (' + ri.lezaras.ok + '); ' + ri.erintett.length + ' érintett értesítve.'); break;
       }
       case 'tagmod': {
         var tmd = L.tagModosit(T, T.aktiv, form.getAttribute('data-id'), { nev: v('nev'), telefon: v('telefon'), vezetoEdzo: form.querySelector('[name="vezetoEdzo"]') ? fd.get('vezetoEdzo') === 'on' : null }, enV4());
@@ -2866,7 +3195,7 @@
       case 'nyilvkereso': UI.keresoSzoveg = v('szoveg'); UI.keresoOktatas = v('oktatas'); UI.keresoSzint = v('szint'); UI.nyilvLv = ''; break;
       case 'naplo': {
         var e = { datum: v('datum'), kezdes: v('kezdes'), perc: +v('perc') || 60, palyaId: v('palyaId'), edzestipus: v('edzestipus'), loId: v('loId'),
-                  nev: v('nev'), szerep: UI.szerep, lovasDb: Math.max(1, +v('lovasDb') || 1), megjegyzes: v('megjegyzes'),
+                  nev: v('nev'), szerep: UI.szerep === 'vezeto' && ['kulso', 'rendezveny'].indexOf(v('hasznalo')) >= 0 ? v('hasznalo') : UI.szerep, lovasDb: Math.max(1, +v('lovasDb') || 1), megjegyzes: v('megjegyzes'),
                   kiegeszitok: L.kiegeszitokNormal(fd.getAll('kieg')),
                   ar: null, fizetes: null }; // hely a későbbi (fizetős) változatnak; itt nincs használva
         if (UI.szerep === 'berto' && fd.get('ismetlodo') === 'on') {
@@ -2914,7 +3243,7 @@
       }
       case 'feladat': {
         var ff = L.feladatFelvesz(S, { datum: v('datum') || MA, tipus: v('tipus'), ido: v('ido'), loIdk: fd.getAll('lovak'), megjegyzes: v('megjegyzes'),
-                                       felelos: v('felelos'), maNap: MA, felvette: kulcsNev(en()) }, en());
+                                       felelos: v('felelos'), maNap: MA, felvette: kulcsNev(en()), most: most() }, en());
         UI.feladatHiba = ff.ok ? [] : ff.hibak;
         if (!ff.ok) break;
         ment(); toast('Feladat felvéve: ' + L.FELADAT_TIPUSOK[v('tipus')] + (ff.feladat.felelos ? ' (' + kulcsNev(ff.feladat.felelos) + ')' : '') + '.'); break;
@@ -3022,7 +3351,7 @@
         var tan = foglaloTanulo();
         if (!tan) { foglalasHiba.push('Előbb válaszd ki, melyik tanítvány vagy.'); break; }
         var fr = L.tanuloFoglal(S, { datum: sel.datum, kezdes: sel.kezdes, tipus: UI.tipus, oktatoId: sel.oktatoId, tanuloId: tan.id, szint: v('szint'),
-                                     megjegyzes: v('megjegyzes'), kiegeszitok: fd.getAll('kieg') }, enV4(), new Date().toISOString());
+                                     megjegyzes: v('megjegyzes'), kiegeszitok: fd.getAll('kieg'), elokeszites: v('elokeszites') }, enV4(), most());
         if (!fr.ok) { foglalasHiba = fr.hibak; break; }
         var fg = fr.foglalas;
         ment(); UI.valasztott = null;
