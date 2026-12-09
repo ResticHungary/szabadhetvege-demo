@@ -3089,10 +3089,12 @@
         ', és egyetlen oktató sem volt szabad. Az órát lemondtuk, a tanítvány bocsánatkérést és új időpont-ajánlatot kapott. Teendőd nincs; ha át tudod szervezni, megteheted.', most);
       return { ok: true, atadas: a, jeloltek: jel, lejart: kn, nincsJelolt: true };
     }
-    jel.forEach(function (o) {
+    // v6-BC4: ha az átadás már a határidő/ablak zárása után indul, azonnal rendeződik (lemondás + bocsánatkérés + ajánlat): a kollégák nem kapnak „Átvehető óra” értesítést.
+    var azonnal = mostPerc(most) >= h.perc;
+    if (!azonnal) jel.forEach(function (o) {
       uzenetKuld(S, 'oktato:' + o.id, 'atadas', 'Átvehető óra: ' + oraSzoveg(S, f) + ' (' + (eredeti.nev || '') + ' nem tudja megtartani' + (a.ok ? ': ' + a.ok : '') + '). Az első elfogadó kapja; határidő: ' + h.szoveg + (h.rovid ? ' (rövid átvételi ablak)' : '') + '.', most);
     });
-    var lejart = mostPerc(most) >= h.perc ? atadasLejar(S, a, most) : null;
+    var lejart = azonnal ? atadasLejar(S, a, most) : null;
     return { ok: true, atadas: a, jeloltek: jel, lejart: lejart, rovidAblak: !!h.rovid };
   }
   function oraAtadasElfogad(S, aid, kulcs, most) {
