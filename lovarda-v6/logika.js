@@ -1685,7 +1685,7 @@
   var LO_BEOSZTAS = { oktato: 'Az oktató választ lovat a saját óráira', vezeto: 'A lovakat a vezető osztja be' };
   var ALAP_BEALLITASOK = { foglalasiAblak: { tol: NYITVA.tol, ig: NYITVA.ig }, tanuloOktato: 'barki', loBeosztas: 'oktato',
                            alomCiklus: { tragya: 1, csere: 7 }, napVegeIdo: '20:00', napVegeUres: 'egysor', lemondasiHatarOra: 24,
-                           atadasHatarOra: 24, atadasRovidAblakOra: 2, elokeszitesOpcio: true, elokeszitesElottePerc: 30,
+                           atadasHatarOra: 24, atadasRovidAblakOra: 2, atadasAblakZarasPerc: 30, elokeszitesOpcio: true, elokeszitesElottePerc: 30,
                            visszajelzesSablon: 'Kedves {megszolitas}! A(z) {datum}-i órán ezt gyakoroltuk: {gyakorolt}. Legközelebb erre figyeljünk: {figyeljen}. Üdv: {oktato}' };
 
   function szerepMenu(szerep) { return (SZEREP_MENU[szerep] || []).map(function (x) { return x.slice(); }); }
@@ -1742,6 +1742,8 @@
     if (adat.elokeszitesOpcio != null) uj.elokeszitesOpcio = adat.elokeszitesOpcio === true || adat.elokeszitesOpcio === 'igen';
     // BC-utánpótlás: rövid átvételi ablak a határidő utáni átadásnál (alap 2 óra), és az előkészítés ideje az óra előtt (alap 30 perc)
     if (adat.atadasRovidAblakOra != null && adat.atadasRovidAblakOra !== '') { if (egeszE(adat.atadasRovidAblakOra, 0, 24)) uj.atadasRovidAblakOra = Number(adat.atadasRovidAblakOra); else h.push('A határidő utáni átvételi ablak 0 és 24 óra közötti egész szám.'); }
+    // BC3-utánpótlás (1.): az átvételi ablak legkésőbb ennyi perccel az óra előtt zárul (alap 30)
+    if (adat.atadasAblakZarasPerc != null && adat.atadasAblakZarasPerc !== '') { if (egeszE(adat.atadasAblakZarasPerc, 0, 180)) uj.atadasAblakZarasPerc = Number(adat.atadasAblakZarasPerc); else h.push('Az átvételi ablak zárása 0 és 180 perc közötti egész szám (ennyivel az óra előtt).'); }
     if (adat.elokeszitesElottePerc != null && adat.elokeszitesElottePerc !== '') { if (egeszE(adat.elokeszitesElottePerc, 0, 180)) uj.elokeszitesElottePerc = Number(adat.elokeszitesElottePerc); else h.push('Az előkészítés ideje 0 és 180 perc közötti egész szám (ennyivel az óra előtt).'); }
     if (adat.visszajelzesSablon != null) {
       var vs = szovegOk(adat.visszajelzesSablon, 400);
@@ -3033,13 +3035,17 @@
     return { ora: ora, perc: p, szoveg: percIdopont(p) };
   }
   /* BC-utánpótlás (1.): ha az átadás a határidő UTÁN indul, rövid átvételi ablak jár (lovardánként, alap 2 óra); ha az óráig
-     ennél kevesebb van hátra, az ablak a hátralévő idő fele. 0 órás beállításnál nincs ablak (azonnal rendezi a rendszer). */
+     ennél kevesebb van hátra, az ablak a hátralévő idő fele. 0 órás beállításnál nincs ablak (azonnal rendezi a rendszer).
+     BC3-utánpótlás (1.): az ablak legkésőbb X perccel az óra előtt zárul (lovardánként, alap 30 perc); a korábbi zárás nyer.
+     Ha ez a zárás már elmúlt, nincs ablak. */
   function atadasTenylegesHatarido(S, f, most) {
     var h = atadasHatarido(S, f), mp = mostPerc(most);
     if (mp < h.perc) return { perc: h.perc, szoveg: h.szoveg, rovid: false };
     var ablak = beallitas(S, 'atadasRovidAblakOra') * 60, hatra = oraKezdetPerc(f) - mp;
     if (!(ablak > 0) || hatra <= 0) return { perc: mp, szoveg: percIdopont(mp), rovid: false };
-    var p = mp + (hatra < ablak ? Math.floor(hatra / 2) : ablak);
+    var p = mp + (hatra < ablak ? Math.floor(hatra / 2) : ablak), zar = oraKezdetPerc(f) - beallitas(S, 'atadasAblakZarasPerc');
+    if (zar < p) p = zar;
+    if (p <= mp) return { perc: mp, szoveg: percIdopont(mp), rovid: false, zarasMiatt: true };
     return { perc: p, szoveg: percIdopont(p), rovid: true, perc0: mp };
   }
   /* Szabad-e az oktató az óra idősávjában: aktív, nincs szabadságon, nincs vele átfedő órája. Üres = szabad, különben az ok. */
@@ -3155,6 +3161,10 @@
       (f.berletId ? 'A bérlet-alkalom nem vonódik le. ' : 'Díjat nem számolunk fel. ') +
       (aj.length ? 'Új időpontot ajánlunk: ' + aj.map(function (x) { return datumSzoveg(x.datum, true) + ' ' + x.kezdes + ' (' + x.oktatoNev + ')'; }).join('; ') + '. Válassz egyet az Óráim oldalon.' : 'Hamarosan új időponttal keresünk.'), most);
     if (ok === 'nincsJelolt') a.nincsJelolt = true;
+    // BC3-utánpótlás (2.): ha a határidő / az átvételi ablak végéig senki nem vette át, a vezető TÁJÉKOZTATÓ értesítést kap (nem döntésre).
+    // Ha eleve nem volt szabad oktató, a tájékoztatást az átadás indítása küldi (ott más a szöveg), itt nem ismételjük.
+    else uzenetKuld(S, 'vezeto', 'atadas', 'Tájékoztatás: a(z) ' + oraSzoveg(S, f) + ' (' + (f.nev || '') + ') órát ' + ((keres(S.szemelyzet, a.eredetiOktatoId) || {}).nev || 'az oktató') + ' átadásra tette' + (a.ok ? ' (' + a.ok + ')' : '') +
+      ', de ' + (a.rovidAblak ? 'az átvételi ablak végéig' : 'a határidőig') + ' senki nem vette át. Az órát lemondtuk, a tanítvány bocsánatkérést és új időpont-ajánlatot kapott. Teendőd nincs; ha át tudod szervezni, megteheted.', most);
     uzenetKuld(S, 'oktato:' + a.eredetiOktatoId, 'atadas', (ok === 'nincsJelolt' ? 'Egyetlen oktató sem szabad ekkor' : 'Senki nem vette át az órádat') + ' (' + oraSzoveg(S, f) + '): lemondtuk, a tanítvány új időpont-ajánlatot kapott.', most);
     return k;
   }

@@ -485,3 +485,5 @@ button.tn-cella { cursor: pointer; }
 .berlet-nagy .nagy-szam { font-size: 2.2rem; font-weight: 700; line-height: 1; }
 .gomb.teljes { width: 100%; }
 .reszletek > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 6px; }
+/* BC3-utánpótlás (3.): a szabadságon lévő dolgozó még kiosztott feladatai kiemelve (átadandók) */
+.fm-sor.szab-feladat { background: var(--figy-hatter); border-left: 4px solid var(--figy); padding-left: 8px; border-radius: 6px; }
