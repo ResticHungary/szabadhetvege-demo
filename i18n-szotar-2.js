@@ -131,7 +131,67 @@
     ["(nincs foglalási időbélyeg)", "(no booking timestamp)", "(kein Buchungszeitpunkt)"],
     ["Az üzenet-sablonok elmentve. (Demó: valódi üzenet nem megy ki.)", "Message templates saved. (Demo: no real message is sent.)", "Nachrichtenvorlagen gespeichert. (Demo: Es wird keine echte Nachricht versendet.)"],
     ["Az alap-sablonok visszaállítva (még nincs mentve).", "Default templates restored (not saved yet).", "Standardvorlagen wiederhergestellt (noch nicht gespeichert)."],
-    ["A vendeguzenet.js nem töltődött be.", "vendeguzenet.js did not load.", "vendeguzenet.js wurde nicht geladen."]
+    ["A vendeguzenet.js nem töltődött be.", "vendeguzenet.js did not load.", "vendeguzenet.js wurde nicht geladen."],
+    /* v24: kuponkód (vendégoldal: összesítő, visszaigazolás; szállásadói oldal: Kuponkódok fül) */
+    ["Kuponkód", "Coupon code", "Gutscheincode"],
+    ["Kuponkód:", "Coupon code:", "Gutscheincode:"],
+    ["Beváltás", "Apply", "Einlösen"],
+    ["Eltávolítás", "Remove", "Entfernen"],
+    ["Kuponkedvezmény", "Coupon discount", "Gutscheinrabatt"],
+    ["Ezzel a foglalással a kedvezmény nem jár.", "No discount applies to this booking.", "Für diese Buchung gilt kein Rabatt."],
+    ["A kupon értéke nagyobb a foglalás összegénél, ezért a kedvezményt a végösszegig vágtuk le.", "The coupon is worth more than the booking, so the discount was capped at the total.", "Der Gutschein ist mehr wert als die Buchung, daher wurde der Rabatt auf den Gesamtbetrag begrenzt."],
+    ["Írd be a kuponkódot.", "Enter the coupon code.", "Gib den Gutscheincode ein."],
+    ["Ennél a szállásnál nem lehet kuponkódot beváltani.", "Coupon codes cannot be redeemed at this property.", "Bei dieser Unterkunft können keine Gutscheincodes eingelöst werden."],
+    ["Ismeretlen kuponkód. Ellenőrizd, hogy pontosan így kaptad-e a szállásadótól.", "Unknown coupon code. Check that you entered it exactly as the host gave it to you.", "Unbekannter Gutscheincode. Prüfe, ob du ihn genau so vom Gastgeber erhalten hast."],
+    ["Ezt a kuponkódot a szállásadó kikapcsolta, már nem váltható be.", "The host has switched off this coupon code; it can no longer be redeemed.", "Der Gastgeber hat diesen Gutscheincode deaktiviert; er kann nicht mehr eingelöst werden."],
+    ["Ez a kuponkód elfogyott: az egyetlen beváltása már megtörtént.", "This coupon code is used up: its single redemption has already been used.", "Dieser Gutscheincode ist aufgebraucht: seine einzige Einlösung wurde bereits genutzt."],
+    ["Kuponkódok", "Coupon codes", "Gutscheincodes"],
+    ["Kódjaid", "Your codes", "Deine Codes"],
+    ["Új kuponkód", "New coupon code", "Neuer Gutscheincode"],
+    ["Még nincs kuponkódod.", "You have no coupon codes yet.", "Du hast noch keine Gutscheincodes."],
+    ["Kód", "Code", "Code"],
+    ["Kedvezmény", "Discount", "Rabatt"],
+    ["Érvényes", "Valid", "Gültig"],
+    ["Beváltva", "Redeemed", "Eingelöst"],
+    ["Legkevesebb éj", "Min. nights", "Min. Nächte"],
+    ["Művelet", "Action", "Aktion"],
+    ["Lejárt", "Expired", "Abgelaufen"],
+    ["Még nem érvényes", "Not valid yet", "Noch nicht gültig"],
+    ["Elfogyott", "Used up", "Aufgebraucht"],
+    ["Kikapcsolva", "Switched off", "Deaktiviert"],
+    ["Kikapcsolás", "Switch off", "Deaktivieren"],
+    ["Kedvezmény típusa", "Discount type", "Rabattart"],
+    ["Százalék (%)", "Percentage (%)", "Prozent (%)"],
+    ["Fix összeg (Ft)", "Fixed amount (Ft)", "Fester Betrag (Ft)"],
+    ["Érték", "Value", "Wert"],
+    ["Érvényes ettől", "Valid from", "Gültig ab"],
+    ["Érvényes eddig", "Valid until", "Gültig bis"],
+    ["Hányszor váltható be", "Redemption limit", "Wie oft einlösbar"],
+    ["Legkevesebb éjszaka", "Minimum nights", "Mindestnächte"],
+    ["Kuponkód mentése", "Save coupon code", "Gutscheincode speichern"],
+    ["Nem mentettem:", "Not saved:", "Nicht gespeichert:"],
+    ["3-20 karakter: betű, szám, kötőjel.", "3-20 characters: letters, digits, hyphen.", "3-20 Zeichen: Buchstaben, Ziffern, Bindestrich."],
+    ["A foglaláskor legfeljebb a végösszegig jár.", "At booking it is capped at the total.", "Bei der Buchung höchstens bis zum Gesamtbetrag."],
+    ["Összesen, minden vendégre. 0 vagy üres = korlátlan.", "In total, across all guests. 0 or empty = unlimited.", "Insgesamt, über alle Gäste. 0 oder leer = unbegrenzt."],
+    ["Kódot adhatsz a vendégeidnek (például hírlevélben vagy visszatérő vendégnek). A vendég a foglalásnál beírja, a rendszer azonnal ellenőrzi, és a kedvezmény külön sorban látszik az árösszesítőben. A kedvezményt te adod. Ez a fül azonnal ment, nem a fenti Mentés gombbal.",
+      "You can give codes to your guests (for example in a newsletter or to returning guests). The guest enters it when booking, the system checks it immediately, and the discount appears as a separate line in the price summary. The discount is yours to give. This tab saves immediately, not with the Save button above.",
+      "Du kannst deinen Gästen Codes geben (zum Beispiel im Newsletter oder Stammgästen). Der Gast gibt ihn bei der Buchung ein, das System prüft ihn sofort, und der Rabatt erscheint als eigene Zeile in der Preisübersicht. Den Rabatt gewährst du. Dieser Tab speichert sofort, nicht mit der Speichern-Schaltfläche oben."],
+    ["A kód kis- és nagybetűtől független, a szóközt nem számoljuk.", "Codes are not case-sensitive; spaces are ignored.", "Codes unterscheiden keine Groß-/Kleinschreibung; Leerzeichen werden ignoriert."],
+    ["A kód csak az érvényességi időszakban váltható be (a foglalás napja számít), és legfeljebb annyiszor, ahányszor megadod (0 = korlátlan).", "A code can only be redeemed within its validity period (the booking date counts), and at most as many times as you set (0 = unlimited).", "Ein Code ist nur im Gültigkeitszeitraum einlösbar (das Buchungsdatum zählt) und höchstens so oft, wie du festlegst (0 = unbegrenzt)."],
+    ["Ha akció is fut, a kupon az akciós árból számol. Az idegenforgalmi adóból kedvezmény nem jár.", "If an offer is running too, the coupon is applied to the offer price. No discount applies to the tourist tax.", "Läuft auch ein Angebot, wird der Gutschein auf den Angebotspreis angewendet. Auf die Kurtaxe gibt es keinen Rabatt."],
+    ["A kikapcsolt kód azonnal nem váltható be; a már megkötött foglalások kedvezménye megmarad.", "A switched-off code can no longer be redeemed immediately; bookings already made keep their discount.", "Ein deaktivierter Code ist sofort nicht mehr einlösbar; bereits getätigte Buchungen behalten ihren Rabatt."],
+    ["Ez a szállás foglaló nélkül (hirdetési) módban szerepel: a vendég nálunk nem foglal, ezért kuponkód sem váltható be.", "This property is listed without the booking engine (advertising mode): guests do not book here, so no coupon code can be redeemed.", "Diese Unterkunft ist ohne Buchungssystem (Werbemodus) gelistet: Gäste buchen hier nicht, daher kann kein Gutscheincode eingelöst werden."],
+    ["Kikapcsolva: a kód azonnal nem váltható be. A már megkötött foglalások kedvezménye megmarad.", "Switched off: the code can no longer be redeemed. Bookings already made keep their discount.", "Deaktiviert: Der Code ist nicht mehr einlösbar. Bereits getätigte Buchungen behalten ihren Rabatt."],
+    ["Add meg a kódot (például NYAR10).", "Enter the code (for example SUMMER10).", "Gib den Code ein (zum Beispiel SOMMER10)."],
+    ["A kód 3-20 karakter legyen, csak betű (ékezet nélkül), szám és kötőjel.", "The code must be 3-20 characters: letters without accents, digits and hyphens only.", "Der Code muss 3-20 Zeichen lang sein: nur Buchstaben ohne Akzente, Ziffern und Bindestriche."],
+    ["Ez a kód már létezik ennél a szállásnál. Válassz másikat, vagy előbb kapcsold ki a régit.", "This code already exists for this property. Choose another one, or switch off the old one first.", "Dieser Code existiert bei dieser Unterkunft bereits. Wähle einen anderen oder deaktiviere zuerst den alten."],
+    ["A kedvezmény értéke legyen nagyobb nullánál.", "The discount must be greater than zero.", "Der Rabatt muss größer als null sein."],
+    ["Add meg az érvényesség első és utolsó napját.", "Enter the first and last day of validity.", "Gib den ersten und letzten Gültigkeitstag an."],
+    ["Az utolsó nap nem lehet korábbi az első napnál.", "The last day cannot be earlier than the first day.", "Der letzte Tag darf nicht vor dem ersten liegen."],
+    ["Az utolsó nap már elmúlt: így a kód rögtön lejárt lenne.", "The last day has already passed: the code would be expired right away.", "Der letzte Tag ist bereits vorbei: Der Code wäre sofort abgelaufen."],
+    ["A beváltások száma 0 (korlátlan) vagy pozitív egész szám legyen.", "The redemption limit must be 0 (unlimited) or a positive whole number.", "Die Einlösegrenze muss 0 (unbegrenzt) oder eine positive ganze Zahl sein."],
+    ["A legkevesebb éjszaka 1 és 60 közötti egész szám legyen.", "Minimum nights must be a whole number between 1 and 60.", "Mindestnächte müssen eine ganze Zahl zwischen 1 und 60 sein."],
+    ["Foglaló nélküli (hirdetési) módban kuponkód nem adható: a foglalás a saját oldaladon történik.", "No coupon codes in advertising mode (without the booking engine): bookings happen on your own site.", "Im Werbemodus (ohne Buchungssystem) gibt es keine Gutscheincodes: Gebucht wird auf deiner eigenen Seite."]
   ];
   ROWS.forEach(function (r) { D.en[r[0]] = r[1]; D.de[r[0]] = r[2]; });
   function pl(n, one, many) { return n + " " + (+n === 1 ? one : many); }
@@ -167,6 +227,29 @@
   PATS.de.push([/^(.+?) · (Verifizierter Gast) · (.+?) · foglalás: (.+)$/, "$1 · $2 · $3 · Buchung: $4"]);
   PATS.en.push([/^(.+), (\d+) éj, (\d+) felnőtt(?:, (\d+) gyerek)?$/, function (m) { return m[1] + ", " + pl(m[2], "night", "nights") + ", " + pl(m[3], "adult", "adults") + (m[4] ? ", " + pl(m[4], "child", "children") : ""); }]);
   PATS.de.push([/^(.+), (\d+) éj, (\d+) felnőtt(?:, (\d+) gyerek)?$/, function (m) { return m[1] + ", " + pl(m[2], "Nacht", "Nächte") + ", " + pl(m[3], "Erwachsener", "Erwachsene") + (m[4] ? ", " + pl(m[4], "Kind", "Kinder") : ""); }]);
+  /* v24: kuponkód, mintás szövegek */
+  PATS.en.push([/^Kuponkedvezmény \((.+)\)$/, "Coupon discount ($1)"]);
+  PATS.de.push([/^Kuponkedvezmény \((.+)\)$/, "Gutscheinrabatt ($1)"]);
+  PATS.en.push([/^Beváltva: (.+)\.$/, "Applied: $1."]);
+  PATS.de.push([/^Beváltva: (.+)\.$/, "Eingelöst: $1."]);
+  PATS.en.push([/^Kupon: (.+)$/, "Coupon: $1"]);
+  PATS.de.push([/^Kupon: (.+)$/, "Gutschein: $1"]);
+  PATS.en.push([/^Ez a kuponkód lejárt \(utolsó nap: (.+)\)\.$/, "This coupon code has expired (last day: $1)."]);
+  PATS.de.push([/^Ez a kuponkód lejárt \(utolsó nap: (.+)\)\.$/, "Dieser Gutscheincode ist abgelaufen (letzter Tag: $1)."]);
+  PATS.en.push([/^Ez a kuponkód még nem érvényes \(első nap: (.+)\)\.$/, "This coupon code is not valid yet (first day: $1)."]);
+  PATS.de.push([/^Ez a kuponkód még nem érvényes \(első nap: (.+)\)\.$/, "Dieser Gutscheincode ist noch nicht gültig (erster Tag: $1)."]);
+  PATS.en.push([/^Ez a kuponkód elfogyott: mind a (\d+) beváltás felhasználva\.$/, "This coupon code is used up: all $1 redemptions have been used."]);
+  PATS.de.push([/^Ez a kuponkód elfogyott: mind a (\d+) beváltás felhasználva\.$/, "Dieser Gutscheincode ist aufgebraucht: alle $1 Einlösungen sind verbraucht."]);
+  PATS.en.push([/^Ez a kuponkód legalább (\d+) éjszakás foglalásra érvényes, most (\d+) éjszakát választottál\.$/, function (m) { return "This coupon code is valid for bookings of at least " + pl(m[1], "night", "nights") + "; you have selected " + pl(m[2], "night", "nights") + "."; }]);
+  PATS.de.push([/^Ez a kuponkód legalább (\d+) éjszakás foglalásra érvényes, most (\d+) éjszakát választottál\.$/, function (m) { return "Dieser Gutscheincode gilt für Buchungen ab " + pl(m[1], "Nacht", "Nächten") + "; du hast " + pl(m[2], "Nacht", "Nächte") + " gewählt."; }]);
+  PATS.en.push([/^(.+?) ?Távolítsd el a kuponkódot, vagy adj meg másikat\.$/, function (m, lo) { return lo(m[1]) + " Remove the coupon code or enter another one."; }]);
+  PATS.de.push([/^(.+?) ?Távolítsd el a kuponkódot, vagy adj meg másikat\.$/, function (m, lo) { return lo(m[1]) + " Entferne den Gutscheincode oder gib einen anderen ein."; }]);
+  PATS.en.push([/^Elmentve: a (.+) kód mostantól beváltható a foglalásnál\.$/, "Saved: the code $1 can now be redeemed when booking."]);
+  PATS.de.push([/^Elmentve: a (.+) kód mostantól beváltható a foglalásnál\.$/, "Gespeichert: Der Code $1 kann ab jetzt bei der Buchung eingelöst werden."]);
+  PATS.en.push([/^Százalékos kedvezmény egész szám legyen, legfeljebb (\d+)%\.$/, "A percentage discount must be a whole number, at most $1%."]);
+  PATS.de.push([/^Százalékos kedvezmény egész szám legyen, legfeljebb (\d+)%\.$/, "Ein Prozentrabatt muss eine ganze Zahl sein, höchstens $1 %."]);
+  PATS.en.push([/^Legfeljebb (\d+)%\.$/, "At most $1%."]);
+  PATS.de.push([/^Legfeljebb (\d+)%\.$/, "Höchstens $1 %."]);
   /* elöl, hogy az általánosabb minták ne előzzék meg */
   P.en = PATS.en.concat(P.en); P.de = PATS.de.concat(P.de);
 })(typeof window !== "undefined" ? window : globalThis);

@@ -1124,6 +1124,19 @@
       q.parts.push(P); q.lines = q.lines.concat(P.lines); q.total += P.subtotal;
     });
     var sn = Object.keys(seasonNames); if (sn.length) q.seasonNote = "Szezonár az árban: " + sn.join(", ");
+    /* v24: kuponkód. Az akciós árból számol (a kedvezmény alapja a végösszeg az akció után, az idegenforgalmi adó nélkül), külön sorban,
+       egységhez nem kötve. Érvénytelen kódnál a foglalás nem bukik: a kedvezmény elmarad, és q.couponErr mondja meg, miért. */
+    q.couponTotal = 0;
+    if (o.coupon) {
+      var cc = checkCoupon(p, o.coupon, nights);
+      if (!cc.ok) q.couponErr = { err: cc.err, msg: cc.msg, code: cc.code };
+      else {
+        var cbase = Math.max(0, q.total - q.ifaTotal), camt = couponAmount(cc.coupon, cbase);
+        q.coupon = { id: cc.coupon.id, code: cc.coupon.code, type: cc.coupon.type, value: cc.coupon.value, amount: camt, base: cbase, capped: cc.coupon.type === "fix" && cc.coupon.value > cbase };
+        q.couponLine = { label: "Kuponkedvezmény (" + cc.coupon.code + (cc.coupon.type === "pct" ? ", -" + cc.coupon.value + "%" : "") + ")", amount: -camt, neg: true, coupon: true };
+        q.lines.push(q.couponLine); q.total -= camt; q.couponTotal = camt;
+      }
+    }
     q.perNight = (q.accom - q.discount) / nights;
     q.deposit = depositFor(p, q.total);
     q.schedule = paySchedule(p, q.total, from);
@@ -2097,6 +2110,103 @@
     PROPS.forEach(function (p) { verifiedPromos(p).forEach(function (r) { out.push({ propId: p.id, name: p.name, village: p.village, kind: r.kind, from: r.promo.from, to: r.promo.to, price: r.price, low30: r.low30, pct: r.pct }); }); });
     return out.sort(function (a, b) { return (a.kind === b.kind ? 0 : a.kind === "lastminute" ? -1 : 1) || b.pct - a.pct; });
   }
+  /* ---------- v24: KUPONKÓD. A kedvezményt a szállásadó adja, a vendég a foglalásnál váltja be. ----------
+     Szállásonként tároljuk. A kód kis-nagybetű-független, a szóközt levágjuk (normCode), betű/szám/kötőjel, 3-20 karakter.
+     Típus: pct (1-50%) vagy fix (Ft). Érvényesség: a BEVÁLTÁS napja (a foglalás napja, TODAY) essen a from..to közé, mindkét
+     végét beleértve. maxUses: összesen hányszor váltható be (0 = korlátlan). usedCount: a tárolt kiinduló érték + a sikeres
+     foglalásoknál számolt beváltások (COUPON_USE_KEY). minNights: legalább ennyi éjszakás foglalásra jár.
+     ⭐ A DEMÓ SZABÁLYA, ha egy szálláson akció is fut és kupon is: a kupon az AKCIÓS árból számol. A kuponkedvezmény alapja
+     a végösszeg az akció, a last minute és a hosszabb ottlét kedvezmény levonása UTÁN, az idegenforgalmi adó nélkül (az adó nem a
+     szállásadó bevétele, abból kedvezmény nem adható). A fix összeg ezt az alapot nem lépheti át: ott a foglaláskor levágjuk.
+     A kupon a PROMO_* akció-logikától független: nem ad akció-címkét, nem számít a havi 14 napos keretbe, nem kerül a hírlevélbe,
+     és nem változtatja az egy éjre jutó (keresőben mutatott) árat. */
+  var COUPON_DEMO = [
+    { id: "k-kucko-nyar", propId: "bukki-kucko", code: "NYAR10", type: "pct", value: 10, from: -30, to: 90, maxUses: 50, usedCount: 12, minNights: 2, status: "aktiv" },
+    { id: "k-kucko-hetvege", propId: "bukki-kucko", code: "HETVEGE5000", type: "fix", value: 5000, from: -7, to: 60, maxUses: 20, usedCount: 4, minNights: 1, status: "aktiv" },
+    { id: "k-tokaj-borut", propId: "tokaji-kuria", code: "BORUT15", type: "pct", value: 15, from: -14, to: 120, maxUses: 30, usedCount: 2, minNights: 2, status: "aktiv" }
+  ];
+  var COUPON_KEY = KEY2 + ":kuponok", COUPON_USE_KEY = KEY2 + ":kupon-bevaltasok";
+  var COUPON_MAX_PCT = 50, COUPON_MAX_FIX = 1000000, COUPON_CODE_RE = /^[A-Z0-9-]{3,20}$/;
+  var COUPON_TYPES = { pct: "Százalék", fix: "Fix összeg" };
+  function normCode(v) { return String(v == null ? "" : v).replace(/\s+/g, "").toUpperCase(); }
+  function storedCoupons() { var a = readJSON(COUPON_KEY, []); return Array.isArray(a) ? a.filter(function (x) { return x && typeof x === "object" && typeof x.id === "string"; }) : []; }
+  function couponUses() { var o = readJSON(COUPON_USE_KEY, {}); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; }
+  function couponList(propId) {
+    var st = storedCoupons(), uses = couponUses(), over = {};
+    st.forEach(function (x) { if (x.status === "lemondva") over[x.id] = 1; });
+    function fin(x) { x.usedCount = (x.usedCount | 0) + Math.max(0, uses[x.id] | 0); x.state = couponState(x); return x; }
+    var demo = COUPON_DEMO.filter(function (x) { return x.propId === propId; }).map(function (x) {
+      return fin({ id: x.id, propId: x.propId, code: x.code, type: x.type, value: x.value, from: dspec(x.from), to: dspec(x.to), maxUses: x.maxUses, usedCount: x.usedCount, minNights: x.minNights, status: over[x.id] ? "lemondva" : x.status, demo: true }); });
+    var own = st.filter(function (x) { return x.propId === propId && typeof x.code === "string" && isDate(x.from) && isDate(x.to); }).map(function (x) {
+      return fin({ id: x.id, propId: x.propId, code: normCode(x.code), type: x.type === "fix" ? "fix" : "pct", value: +x.value || 0, from: x.from, to: x.to, maxUses: Math.max(0, x.maxUses | 0), usedCount: x.usedCount | 0, minNights: Math.max(1, x.minNights | 0), status: x.status === "lemondva" ? "lemondva" : "aktiv", createdAt: x.createdAt }); });
+    return demo.concat(own);
+  }
+  /* állapot a mai nap szerint: lemondva > lejárt > még nem érvényes > elfogyott > aktív */
+  function couponState(c) {
+    if (c.status === "lemondva") return "lemondva";
+    if (TODAY > c.to) return "lejart";
+    if (TODAY < c.from) return "kesobb";
+    if (c.maxUses > 0 && c.usedCount >= c.maxUses) return "elfogyott";
+    return "aktiv";
+  }
+  var COUPON_STATE = { aktiv: "Érvényes", lejart: "Lejárt", kesobb: "Még nem érvényes", elfogyott: "Elfogyott", lemondva: "Kikapcsolva" };
+  function couponValueTxt(c) { return c.type === "pct" ? "-" + c.value + "%" : "-" + ft(c.value); }
+  /* a vendég beváltása: { ok, err, msg, coupon }. nights: a kiválasztott éjszakák száma (0 = még nincs dátum, akkor az éjszaka-feltételt a quote ellenőrzi) */
+  function checkCoupon(p, code, nights) {
+    var k = normCode(code), r = { ok: false, err: "", msg: "", code: k, coupon: null };
+    function no(e, m) { r.err = e; r.msg = m; return r; }
+    if (!k) return no("ures", "Írd be a kuponkódot.");
+    if (!p || !p.sajatFoglalo) return no("ismeretlen", "Ennél a szállásnál nem lehet kuponkódot beváltani.");
+    var hit = couponList(p.id).filter(function (c) { return c.code === k; });
+    if (!hit.length) return no("ismeretlen", "Ismeretlen kuponkód. Ellenőrizd, hogy pontosan így kaptad-e a szállásadótól.");
+    var live = hit.filter(function (c) { return c.state === "aktiv"; }), c = live[0] || hit[hit.length - 1];
+    r.coupon = c;
+    if (c.state === "lemondva") return no("lemondva", "Ezt a kuponkódot a szállásadó kikapcsolta, már nem váltható be.");
+    if (c.state === "lejart") return no("lejart", "Ez a kuponkód lejárt (utolsó nap: " + hd(c.to) + ").");
+    if (c.state === "kesobb") return no("kesobb", "Ez a kuponkód még nem érvényes (első nap: " + hd(c.from) + ").");
+    if (c.state === "elfogyott") return no("elfogyott", c.maxUses === 1 ? "Ez a kuponkód elfogyott: az egyetlen beváltása már megtörtént." : "Ez a kuponkód elfogyott: mind a " + c.maxUses + " beváltás felhasználva.");
+    if (nights > 0 && nights < c.minNights) return no("ejszaka", "Ez a kuponkód legalább " + c.minNights + " éjszakás foglalásra érvényes, most " + nights + " éjszakát választottál.");
+    r.ok = true; r.msg = "Beváltva: " + k + " (" + couponValueTxt(c) + ")."; return r;
+  }
+  /* a kedvezmény összege: alap = végösszeg az akció után, adó nélkül; pct: kerekítve 100 Ft-ra; fix: legfeljebb az alap */
+  function couponAmount(c, base) {
+    base = Math.max(0, base || 0);
+    var a = c.type === "pct" ? round100(base * c.value / 100) : c.value;
+    return Math.max(0, Math.min(base, a));
+  }
+  /* szállásadói létrehozás: { ok, errors: [[kód, üzenet]], coupon } */
+  function validateCouponInput(p, inp) {
+    var E = [], x = { propId: p.id, code: normCode(inp.code), type: inp.type === "fix" ? "fix" : "pct", value: +inp.value, from: inp.from, to: inp.to,
+      maxUses: inp.maxUses === "" || inp.maxUses == null ? 0 : +inp.maxUses, minNights: inp.minNights === "" || inp.minNights == null ? 1 : +inp.minNights, status: "aktiv", usedCount: 0 };
+    if (!p.sajatFoglalo) E.push(["foglalo", "Foglaló nélküli (hirdetési) módban kuponkód nem adható: a foglalás a saját oldaladon történik."]);
+    if (!x.code) E.push(["kod", "Add meg a kódot (például NYAR10)."]);
+    else if (!COUPON_CODE_RE.test(x.code)) E.push(["kod", "A kód 3-20 karakter legyen, csak betű (ékezet nélkül), szám és kötőjel."]);
+    else if (couponList(p.id).some(function (c) { return c.code === x.code && c.status !== "lemondva"; })) E.push(["kod", "Ez a kód már létezik ennél a szállásnál. Válassz másikat, vagy előbb kapcsold ki a régit."]);
+    if (!isFinite(x.value) || x.value <= 0) E.push(["ertek", "A kedvezmény értéke legyen nagyobb nullánál."]);
+    else if (x.type === "pct" && (x.value > COUPON_MAX_PCT || x.value !== Math.round(x.value))) E.push(["ertek", "Százalékos kedvezmény egész szám legyen, legfeljebb " + COUPON_MAX_PCT + "%."]);
+    else if (x.type === "fix" && (x.value > COUPON_MAX_FIX || x.value !== Math.round(x.value))) E.push(["ertek", "A fix kedvezmény egész forint legyen, legfeljebb " + ft(COUPON_MAX_FIX) + ". Ha a foglalás ennél kevesebb, a foglaláskor a végösszegig levágjuk."]);
+    if (!isDate(x.from) || !isDate(x.to)) E.push(["datum", "Add meg az érvényesség első és utolsó napját."]);
+    else if (x.to < x.from) E.push(["datum", "Az utolsó nap nem lehet korábbi az első napnál."]);
+    else if (x.to < TODAY) E.push(["datum", "Az utolsó nap már elmúlt: így a kód rögtön lejárt lenne."]);
+    if (!isFinite(x.maxUses) || x.maxUses < 0 || x.maxUses !== Math.round(x.maxUses) || x.maxUses > 100000) E.push(["db", "A beváltások száma 0 (korlátlan) vagy pozitív egész szám legyen."]);
+    if (!isFinite(x.minNights) || x.minNights < 1 || x.minNights > 60 || x.minNights !== Math.round(x.minNights)) E.push(["ej", "A legkevesebb éjszaka 1 és 60 közötti egész szám legyen."]);
+    return { ok: !E.length, errors: E, coupon: x };
+  }
+  function saveCoupon(p, inp) {
+    var v = validateCouponInput(p, inp); if (!v.ok) return v;
+    var a = storedCoupons(), x = v.coupon; x.id = "ku-" + p.id + "-" + Date.now().toString(36) + "-" + Math.floor(Math.random() * 1e6).toString(36); x.createdAt = new Date().toISOString();
+    a.push(x); v.saved = writeJSON(COUPON_KEY, a); if (!v.saved) { v.ok = false; v.errors = [["tar", "Nem sikerült menteni: ebben a böngészőben nem érhető el a tár."]]; }
+    return v;
+  }
+  /* kikapcsolás: azonnal, a már megkötött foglalások kedvezménye megmarad */
+  function cancelCoupon(id) {
+    var a = storedCoupons(), hit = false;
+    a.forEach(function (x) { if (x.id === id) { x.status = "lemondva"; hit = true; } });
+    if (!hit) a.push({ id: id, status: "lemondva" });
+    return writeJSON(COUPON_KEY, a);
+  }
+  /* sikeres foglaláskor: a beváltás számlálója eggyel nő */
+  function useCoupon(id) { var o = couponUses(); o[id] = (o[id] | 0) + 1; return writeJSON(COUPON_USE_KEY, o); }
   /* rendezés a keresőben; azonos feltételek mellett a saját foglalós szállás előrébb kerül. x: {p, ok, perNight} */
   function promoPct(p) { var b = bestPromo(p); return b ? b.pct : -1; }
   function resultCmp(sort) {
@@ -2208,6 +2318,8 @@
     PROMO_DEMO: PROMO_DEMO, PROMO_KEY: PROMO_KEY, PROMO_CODES: PROMO_CODES, PROMO_MIN_PCT: PROMO_MIN_PCT, PROMO_MONTH_MAX: PROMO_MONTH_MAX, LM_DAYS: LM_DAYS, promoList: promoList, checkPromo: checkPromo,
     verifyPromos: verifyPromos, verifiedPromos: verifiedPromos, bestPromo: bestPromo, validatePromoInput: validatePromoInput, savePromo: savePromo, cancelPromo: cancelPromo, newsletterList: newsletterList,
     resultCmp: resultCmp, promoPct: promoPct, PAY_DEMO: PAY_DEMO, BANK_DEMO: BANK_DEMO, PAY_ST: PAY_ST, PAYMARK_KEY: PAYMARK_KEY, normRef: normRef, paymentRows: paymentRows, setPayMark: setPayMark, payMarks: payMarks,
+    COUPON_DEMO: COUPON_DEMO, COUPON_KEY: COUPON_KEY, COUPON_USE_KEY: COUPON_USE_KEY, COUPON_MAX_PCT: COUPON_MAX_PCT, COUPON_TYPES: COUPON_TYPES, COUPON_STATE: COUPON_STATE, normCode: normCode, couponList: couponList, couponState: couponState,
+    couponValueTxt: couponValueTxt, checkCoupon: checkCoupon, couponAmount: couponAmount, validateCouponInput: validateCouponInput, saveCoupon: saveCoupon, cancelCoupon: cancelCoupon, useCoupon: useCoupon,
     BSTATE: BSTATE, payState: payState, nightStatus: nightStatus, hostBookings: hostBookings, unitFreeRooms: unitFreeRooms, unitMealPrice: unitMealPrice, BOARD_KEYS: BOARD_KEYS
   };
   if (typeof module !== "undefined" && module.exports) module.exports = SH; else root.SH = SH;

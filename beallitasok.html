@@ -384,7 +384,7 @@ footer .wrap{padding-block:16px 26px}
   try { new URLSearchParams(location.search).forEach(function(v,k){ params[k] = v; }); } catch(e) {}
   try { new URLSearchParams(location.hash.replace(/^#/, "")).forEach(function(v,k){ if(!(k in params)) params[k] = v; }); } catch(e) {}
 
-  var TABS = [["egysegek","Egységek"],["arazas","Árazás"],["ellatas","Ellátás"],["szabalyok","Szabályok"],["extrak","Extrák"],["fizetes","Fizetés, lemondás"],["kornyek","Környék, nyelvek"],["kepek","Képek"],["megjelenes","Megjelenés"],["ertekelesek","Értékelések"],["weboldal","Saját weboldal"],["forditas","Fordítás"],["uzenetek","Vendégüzenetek"],["erdeklodesek","Érdeklődések"],["csomag","Csomag"],["akciok","Akciók"],["fizetesek","Fizetések"],["naptar","Naptár, foglalások"]];
+  var TABS = [["egysegek","Egységek"],["arazas","Árazás"],["ellatas","Ellátás"],["szabalyok","Szabályok"],["extrak","Extrák"],["fizetes","Fizetés, lemondás"],["kornyek","Környék, nyelvek"],["kepek","Képek"],["megjelenes","Megjelenés"],["ertekelesek","Értékelések"],["weboldal","Saját weboldal"],["forditas","Fordítás"],["uzenetek","Vendégüzenetek"],["erdeklodesek","Érdeklődések"],["csomag","Csomag"],["akciok","Akciók"],["kuponok","Kuponkódok"],["fizetesek","Fizetések"],["naptar","Naptár, foglalások"]];
   var propId = S.getDef(params.szallas) ? params.szallas : "bukki-kucko";
   var tab = TABS.some(function(t){ return t[0] === params.ful; }) ? params.ful : "egysegek";
   var D = null, savedJSON = "", pending = null, triedSave = false, CAL = {unit:"", ym:S.TODAY.slice(0,7)}, ST = {unit:"", ym:S.TODAY.slice(0,7), day:""};
@@ -1050,6 +1050,48 @@ footer .wrap{padding-block:16px 26px}
     AK = { kind: AK.kind, from: "", to: "", pct: "", errs: [], msg: "Elmentve és ellenőrizve. Megjelenik a keresőben és a szállás oldalán." };
     renderAll("ak-save"); preview(true); toast(AK.msg);
   });
+  /* v24: kuponkódok. A kedvezményt a szállásadó adja; a vendég a foglalásnál váltja be, a rendszer azonnal ellenőrzi.
+     Az akcióktól (PROMO_*) független: nem ad akció-címkét, és ha egy időszakban akció is fut, a kupon az akciós árból számol. Ez a fül azonnal ment. */
+  var KP = { code: "", type: "pct", value: "", from: "", to: "", maxUses: "", minNights: "1", errs: [], msg: "" };
+  var KP_CLS = { aktiv: "ok", lejart: "bad", kesobb: "warn", elfogyott: "bad", lemondva: "" };
+  function pKuponok(){
+    var pp = promoProp(), L = S.couponList(propId);
+    var h = '<h2>Kuponkódok</h2><p class="hint">Kódot adhatsz a vendégeidnek (például hírlevélben vagy visszatérő vendégnek). A vendég a foglalásnál beírja, a rendszer azonnal ellenőrzi, és a kedvezmény külön sorban látszik az árösszesítőben. A kedvezményt te adod. Ez a fül azonnal ment, nem a fenti Mentés gombbal.</p>' +
+      '<ol class="rules" id="kp-rules"><li>A kód kis- és nagybetűtől független, a szóközt nem számoljuk.</li><li>Százalékos kedvezmény legfeljebb ' + S.COUPON_MAX_PCT + '%; a fix összeg a foglaláskor legfeljebb a végösszegig jár.</li><li>A kód csak az érvényességi időszakban váltható be (a foglalás napja számít), és legfeljebb annyiszor, ahányszor megadod (0 = korlátlan).</li><li>Ha akció is fut, a kupon az akciós árból számol. Az idegenforgalmi adóból kedvezmény nem jár.</li><li>A kikapcsolt kód azonnal nem váltható be; a már megkötött foglalások kedvezménye megmarad.</li></ol>' +
+      (!pp.sajatFoglalo ? '<p class="msg warn" id="kp-na">Ez a szállás foglaló nélkül (hirdetési) módban szerepel: a vendég nálunk nem foglal, ezért kuponkód sem váltható be.</p>' : '');
+    h += '<h3 style="font-size:1.05rem;margin:14px 0 6px">Kódjaid</h3>';
+    if(!L.length) h += '<p class="hint" id="kp-empty">Még nincs kuponkódod.</p>';
+    else h += '<div class="aq-wrap"><table class="aq-tbl" id="kp-tbl"><thead><tr><th scope="col">Kód</th><th scope="col" class="n">Kedvezmény</th><th scope="col">Érvényes</th><th scope="col" class="n">Beváltva</th><th scope="col" class="n">Legkevesebb éj</th><th scope="col">Állapot</th><th scope="col">Művelet</th></tr></thead><tbody>' +
+      L.map(function(c){
+        return '<tr data-kp-id="' + esc(c.id) + '" data-kp-code="' + esc(c.code) + '" data-kp-state="' + c.state + '"><td><b>' + esc(c.code) + '</b></td><td class="n">' + esc(S.couponValueTxt(c)) + '</td><td>' + esc(S.hrange(c.from, c.to)) + '</td>' +
+          '<td class="n" data-kp-used="' + c.usedCount + '">' + c.usedCount + ' / ' + (c.maxUses ? c.maxUses : '∞') + '</td><td class="n">' + c.minNights + '</td><td><span class="pst ' + KP_CLS[c.state] + '">' + esc(S.COUPON_STATE[c.state]) + '</span></td>' +
+          '<td>' + (c.status !== "lemondva" ? '<button type="button" class="btn line small danger" data-kp-off="' + esc(c.id) + '">Kikapcsolás</button>' : '') + '</td></tr>'; }).join("") + '</tbody></table></div>';
+    h += '<h3 style="font-size:1.05rem;margin:16px 0 6px">Új kuponkód</h3><div class="grid">' +
+      '<div class="f"><label for="kp-code">Kód</label><input type="text" id="kp-code" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="NYAR10" value="' + esc(KP.code) + '"><span class="hint">3-20 karakter: betű, szám, kötőjel.</span></div>' +
+      '<div class="f"><label for="kp-type">Kedvezmény típusa</label><select id="kp-type"><option value="pct"' + (KP.type === "pct" ? ' selected' : '') + '>Százalék (%)</option><option value="fix"' + (KP.type === "fix" ? ' selected' : '') + '>Fix összeg (Ft)</option></select></div>' +
+      '<div class="f"><label for="kp-value">Érték</label><span class="fx"><input type="number" id="kp-value" min="1" step="1" inputmode="numeric" value="' + esc(KP.value) + '"><span>' + (KP.type === "fix" ? 'Ft' : '%') + '</span></span><span class="hint">' + (KP.type === "fix" ? 'A foglaláskor legfeljebb a végösszegig jár.' : 'Legfeljebb ' + S.COUPON_MAX_PCT + '%.') + '</span></div>' +
+      '<div class="f"><label for="kp-from">Érvényes ettől</label><input type="date" id="kp-from" value="' + esc(KP.from) + '"></div>' +
+      '<div class="f"><label for="kp-to">Érvényes eddig</label><input type="date" id="kp-to" value="' + esc(KP.to) + '" min="' + S.TODAY + '"></div>' +
+      '<div class="f"><label for="kp-maxUses">Hányszor váltható be</label><input type="number" id="kp-maxUses" min="0" step="1" inputmode="numeric" value="' + esc(KP.maxUses) + '"><span class="hint">Összesen, minden vendégre. 0 vagy üres = korlátlan.</span></div>' +
+      '<div class="f"><label for="kp-minNights">Legkevesebb éjszaka</label><input type="number" id="kp-minNights" min="1" max="60" step="1" inputmode="numeric" value="' + esc(KP.minNights) + '"></div></div>' +
+      (KP.errs.length ? '<div class="ak-errs" id="kp-errs" role="alert"><b>Nem mentettem:</b><ul>' + KP.errs.map(function(x){ return '<li data-kp-err="' + esc(x[0]) + '">' + esc(x[1]) + '</li>'; }).join("") + '</ul></div>' : '<div id="kp-errs" role="alert" hidden></div>') +
+      '<p style="margin:8px 0 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="btn" id="kp-save">Kuponkód mentése</button><span id="kp-msg" role="status">' + esc(KP.msg) + '</span></p>';
+    return h;
+  }
+  var KP_FIELDS = ["code","type","value","from","to","maxUses","minNights"];
+  function kpRead(){ KP_FIELDS.forEach(function(k){ var el = document.getElementById("kp-" + k); if(el) KP[k] = el.value; }); }
+  document.addEventListener("input", function(e){ var t = e.target; if(t.id && /^kp-/.test(t.id) && KP_FIELDS.indexOf(t.id.slice(3)) >= 0) KP[t.id.slice(3)] = t.value; });
+  document.addEventListener("change", function(e){ var t = e.target; if(!t.id || !/^kp-/.test(t.id) || KP_FIELDS.indexOf(t.id.slice(3)) < 0) return; KP[t.id.slice(3)] = t.value; if(t.id === "kp-type") renderAll("kp-type"); });
+  document.addEventListener("click", function(e){
+    var c = e.target.closest("[data-kp-off]");
+    if(c){ var ok = S.cancelCoupon(c.getAttribute("data-kp-off")); KP.msg = ok ? "Kikapcsolva: a kód azonnal nem váltható be. A már megkötött foglalások kedvezménye megmarad." : "Nem sikerült: ebben a böngészőben nem érhető el a tár."; KP.errs = []; renderAll("kp-save"); toast(KP.msg, !ok); return; }
+    if(!e.target.closest("#kp-save")) return;
+    kpRead();
+    var res = S.saveCoupon(promoProp(), KP);
+    if(!res.ok){ KP.errs = res.errors; KP.msg = ""; renderAll("kp-save"); var bx = $("#kp-errs"); if(bx) bx.scrollIntoView({block:"nearest"}); return; }
+    KP = { code: "", type: KP.type, value: "", from: "", to: "", maxUses: "", minNights: "1", errs: [], msg: "Elmentve: a " + res.coupon.code + " kód mostantól beváltható a foglalásnál." };
+    renderAll("kp-save"); toast(KP.msg);
+  });
   /* fizetések: bemutató foglalások és banki tételek; Alap: csak kézi bejelölés; prémium / Pro: automatikus párosítás is */
   var PAY_CLS = { var: "", parositva: "ok", lejart: "bad", kezi: "ok" };
   function pFizetesek(){
@@ -1132,7 +1174,7 @@ footer .wrap{padding-block:16px 26px}
     }
     var to = S.addDays(S.TODAY, 62), L = S.hostBookings(pp, u, S.TODAY, to);
     h += '<h3 style="font-size:1.05rem;margin:16px 0 6px">Foglalások a következő 2 hónapban (' + esc(u.name) + ')</h3><div class="aq-wrap"><table class="aq-tbl" id="st-list"><thead><tr><th scope="col">Foglalás</th><th scope="col">Időszak</th><th scope="col">Állapot</th><th scope="col">Fizetési határidő</th><th scope="col">Művelet</th></tr></thead><tbody>' +
-      (L.length ? L.map(function(x){ return '<tr data-st-no="' + esc(x.b.no || "") + '" data-bst="' + x.s.st + '"><td>' + esc(x.b.no || "bemutató") + '</td><td>' + esc(S.hrange(x.b.from, x.b.to)) + '</td><td>' + stPill(x.s) + '</td><td>' + (x.s.due ? esc(S.hd(x.s.due)) + (x.s.late && x.s.st === "fuggoben" ? ' <span class="hint">(lejárt)</span>' : '') : '<span class="hint">–</span>') + '</td><td>' + stAction(x) + '</td></tr>'; }).join("")
+      (L.length ? L.map(function(x){ return '<tr data-st-no="' + esc(x.b.no || "") + '" data-bst="' + x.s.st + '"><td>' + esc(x.b.no || "bemutató") + (x.b.coupon && x.b.coupon.code ? '<br><span class="hint" data-st-coupon="' + esc(x.b.coupon.code) + '">Kupon: ' + esc(x.b.coupon.code) + ', ' + ft(-(x.b.coupon.amount || 0)) + '</span>' : '') + '</td><td>' + esc(S.hrange(x.b.from, x.b.to)) + '</td><td>' + stPill(x.s) + '</td><td>' + (x.s.due ? esc(S.hd(x.s.due)) + (x.s.late && x.s.st === "fuggoben" ? ' <span class="hint">(lejárt)</span>' : '') : '<span class="hint">–</span>') + '</td><td>' + stAction(x) + '</td></tr>'; }).join("")
         : '<tr><td colspan="5" class="hint">Nincs foglalás.</td></tr>') + '</tbody></table></div>';
     return h;
   }
@@ -1145,7 +1187,7 @@ footer .wrap{padding-block:16px 26px}
     renderAll((on ? "st-u-" : "st-m-") + no); toast(ok ? (on ? no + ": előleg megérkezett, Foglalva." : no + ": visszaállítva Függőbe.") : "Nem sikerült: ebben a böngészőben nem érhető el a tár.", !ok);
   });
   document.addEventListener("change", function(e){ if(e.target && e.target.id === "st-unit"){ ST.unit = e.target.value; ST.day = ""; renderAll("st-unit"); } });
-  var PANES = {egysegek:pEgysegek, arazas:pArazas, ellatas:pEllatas, szabalyok:pSzabalyok, extrak:pExtrak, fizetes:pFizetes, kornyek:pKornyek, kepek:pKepek, megjelenes:pMegjelenes, ertekelesek:pErtekelesek, weboldal:pWeboldal, forditas:pForditas, uzenetek:pUzenetek, erdeklodesek:pErdeklodesek, csomag:pCsomag, akciok:pAkciok, fizetesek:pFizetesek, naptar:pNaptar};
+  var PANES = {egysegek:pEgysegek, arazas:pArazas, ellatas:pEllatas, szabalyok:pSzabalyok, extrak:pExtrak, fizetes:pFizetes, kornyek:pKornyek, kepek:pKepek, megjelenes:pMegjelenes, ertekelesek:pErtekelesek, weboldal:pWeboldal, forditas:pForditas, uzenetek:pUzenetek, erdeklodesek:pErdeklodesek, csomag:pCsomag, akciok:pAkciok, kuponok:pKuponok, fizetesek:pFizetesek, naptar:pNaptar};
 
   /* ---------- kirajzolás ---------- */
   function renderAll(focusId){

@@ -264,6 +264,16 @@ legend{font-family:var(--f-display);font-size:1.1rem;padding:0;margin-bottom:6px
 .lines li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px dashed var(--line)}
 .lines li span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
 .lines li.neg span:last-child{color:var(--free)}
+/* v24: kuponkód az összesítőben */
+.cp{margin-top:10px;padding:10px 0 0;border-top:1px solid var(--line)}
+.cp label{display:block;font-weight:700;font-size:.92rem;margin-bottom:4px}
+.cp-row{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
+.cp-row input{flex:1 1 140px;min-width:0;min-height:40px;padding:6px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;text-transform:uppercase;letter-spacing:.04em}
+.cp-row input[aria-invalid="true"]{border-color:var(--busy)}
+.cp-state{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0;font-size:.92rem}
+.cp-state b{letter-spacing:.04em}
+.cp-note{margin:6px 0 0;font-size:.88rem}
+.cp-note.ok{color:var(--free);font-weight:700}
 .total{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:10px;font-family:var(--f-display);font-size:1.5rem;font-variant-numeric:tabular-nums}
 .total small{font-family:var(--f-body);font-size:.9rem}
 .dep{font-size:.92rem;margin-top:6px}
@@ -1153,7 +1163,7 @@ html.embed .booking{margin-top:14px}
     step: 1, from: "", to: "", adults: 2, children: 0, dog: false, extras: {}, units: [],
     ym: S.TODAY.slice(0,7), info: {name:"", email:"", phone:"", bname:"", zip:"", city:"", street:"", company:"", tax:"", note:"", accept:false},
     pay: {amount:"eloleg", method: C.payment.card.on ? "kartya" : "utalas"}, gate: false, gateMsg: "", result: null, notice: "",
-    ages: [], cribFor: [], kidFor: [], meal: S.defaultMeal(p), smart: {nights:Math.max(2, p.minWeekend), mode:"hetvege", weeks:8, flex:2, res:null, open:false}
+    ages: [], cribFor: [], kidFor: [], coupon: "", cpInput: "", cpMsg: "", meal: S.defaultMeal(p), smart: {nights:Math.max(2, p.minWeekend), mode:"hetvege", weeks:8, flex:2, res:null, open:false}
   };
   if(S.isDate(params.erkezes)) B.from = params.erkezes;
   if(B.from && S.isDate(params.tavozas) && params.tavozas > B.from) B.to = params.tavozas;
@@ -1173,7 +1183,8 @@ html.embed .booking{margin-top:14px}
   if(p.multi && params.egyseg && !(initU && initU.length)) B.notice = "A keresett lakóegység most nem foglalható, válassz egy másikat.";
 
   function calUnits(){ return B.units.length ? B.units : null; }
-  function q(){ return S.quote(p, B.from, B.to, {units:B.units, adults:B.adults, children:B.children, dog:B.dog, extras:B.extras, meal:B.meal, cribs:cribsN(), kidBeds:kidN()}); }
+  /* v24: a kuponkódot a quote számolja (S.checkCoupon + külön sor); a 4. lépésen már a mentett foglalás kedvezménye látszik */
+  function q(){ return S.quote(p, B.from, B.to, {units:B.units, adults:B.adults, children:B.children, dog:B.dog, extras:B.extras, meal:B.meal, cribs:cribsN(), kidBeds:kidN(), coupon:B.step === 4 ? "" : B.coupon}); }
   function cribsN(){ return S.cribCount(B.cribFor); }
   function kidN(){ return S.cribCount(B.kidFor); }
   function selUnitsInit(){ var ids = S.normUnits(p, params.egyseg); return ids && ids.length ? ids.map(function(id){ return S.getUnit(p, id); }) : p.units; }
@@ -1227,9 +1238,11 @@ html.embed .booking{margin-top:14px}
       h += '<ul class="lines" id="sum-lines">' + x.parts.map(function(pt){
         return (multiPart ? '<li class="uh"><span>' + esc(pt.name) + ', ' + pt.persons + ' fő</span><span>' + ft(pt.subtotal) + '</span></li>' : '') +
           pt.lines.map(function(l){ return '<li class="' + (l.neg ? 'neg' : '') + (multiPart ? ' sub' : '') + '"><span>' + esc(l.label) + '</span><span data-amount="' + l.amount + '">' + ft(l.amount) + '</span></li>'; }).join("");
-      }).join("") + '</ul>';
+      }).join("") + couponLineHtml(x) + '</ul>';
       if(x.seasonNote) h += '<p class="hint" style="margin:6px 0 0">' + esc(x.seasonNote) + '</p>';
-      h += '<div class="total"><small>Összesen</small><span id="sum-total" data-total="' + x.total + '">' + ft(x.total) + '</span></div>';
+      if(B.step < 4) h += couponBox(x);
+      var shownTotal = B.step === 4 && B.result ? B.result.total : x.total;
+      h += '<div class="total"><small>Összesen</small><span id="sum-total" data-total="' + shownTotal + '">' + ft(shownTotal) + '</span></div>';
       var sc = x.schedule;
       h += sc.onsiteOnly
         ? '<p class="dep" id="sum-pay">Előre nem kell fizetni: a teljes összeget, <b class="num">' + ft(x.total) + '</b>-ot a helyszínen, érkezéskor fizetitek.</p>'
@@ -1238,8 +1251,41 @@ html.embed .booking{margin-top:14px}
     }
     if(!x.ok) h += '<p class="err" style="margin:8px 0 0">' + esc(x.errors[0]) + '</p>';
     $("#sum").innerHTML = h;
-    if(x.parts.length) bumpTotal(x.total);
+    if(x.parts.length) bumpTotal(B.step === 4 && B.result ? B.result.total : x.total);
   }
+  /* ---------- v24: kuponkód ---------- */
+  function couponLineHtml(x){
+    var c = B.step === 4 && B.result ? B.result.coupon : x.coupon;
+    if(!c) return "";
+    return '<li class="neg" id="sum-coupon-line" data-coupon="' + esc(c.code) + '"><span>Kuponkedvezmény (' + esc(c.code) + (c.type === "pct" ? ', -' + c.value + '%' : '') + ')</span><span data-amount="' + (-c.amount) + '">' + ft(-c.amount) + '</span></li>';
+  }
+  function couponBox(x){
+    var h = '<div class="cp" id="cp-box">';
+    if(B.coupon){
+      h += '<p class="cp-state"><span>Kuponkód: <b id="cp-code">' + esc(B.coupon) + '</b></span><button type="button" class="btn line small" id="cp-remove">Eltávolítás</button></p>';
+      if(x.coupon) h += '<p class="cp-note ok" id="cp-msg" role="status" data-cp="ok">Beváltva: ' + esc(x.coupon.code) + ' (' + esc(x.coupon.type === "pct" ? "-" + x.coupon.value + "%" : "-" + ft(x.coupon.value)) + ').</p>' +
+        (x.coupon.capped ? '<p class="cp-note hint" id="cp-capped">A kupon értéke nagyobb a foglalás összegénél, ezért a kedvezményt a végösszegig vágtuk le.</p>' : '');
+      else if(x.couponErr) h += '<p class="cp-note err" id="cp-msg" role="alert" data-cp="' + esc(x.couponErr.err) + '">' + esc(x.couponErr.msg) + '</p><p class="cp-note hint">Ezzel a foglalással a kedvezmény nem jár.</p>';
+    } else {
+      h += '<label for="cp-in">Kuponkód</label><div class="cp-row"><input type="text" id="cp-in" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="30" value="' + esc(B.cpInput) + '"' + (B.cpMsg ? ' aria-invalid="true" aria-describedby="cp-msg"' : '') + '><button type="button" class="btn line small" id="cp-apply">Beváltás</button></div>' +
+        (B.cpMsg ? '<p class="cp-note err" id="cp-msg" role="alert" data-cp="' + esc(B.cpErr) + '">' + esc(B.cpMsg) + '</p>' : '');
+    }
+    return h + '</div>';
+  }
+  function couponRerender(focusId){ if(B.step === 3) render(); else renderSum(); var f = document.getElementById(focusId); if(f) f.focus({preventScroll:true}); }
+  function couponApply(){
+    var el = document.getElementById("cp-in"); if(el) B.cpInput = el.value;
+    var c = S.checkCoupon(p, B.cpInput, B.from && B.to && B.to > B.from ? S.diffDays(B.from, B.to) : 0);
+    if(c.ok){ B.coupon = c.code; B.cpInput = ""; B.cpMsg = ""; B.cpErr = ""; couponRerender("cp-remove"); }
+    else { B.cpMsg = c.msg; B.cpErr = c.err; couponRerender("cp-in"); }
+  }
+  $("#sum").addEventListener("click", function(e){
+    var t = e.target.closest("button"); if(!t) return;
+    if(t.id === "cp-apply") couponApply();
+    else if(t.id === "cp-remove"){ B.coupon = ""; B.cpMsg = ""; B.cpErr = ""; couponRerender("cp-in"); }
+  });
+  $("#sum").addEventListener("input", function(e){ if(e.target.id === "cp-in"){ B.cpInput = e.target.value; } });
+  $("#sum").addEventListener("keydown", function(e){ if(e.target.id === "cp-in" && e.key === "Enter"){ e.preventDefault(); couponApply(); } });
   /* a végösszeg változáskor villan és számlál (reduced-motion alatt nem) */
   function bumpTotal(total){
     var prev = lastTotal; lastTotal = total;
@@ -1529,7 +1575,7 @@ html.embed .booking{margin-top:14px}
       ? '<b>A foglalásod visszaigazolt.</b> A tesztfizetés sikeres volt: ' + ft(r.paid) + '. Pénz nem mozdult.'
       : '<b>A foglalás rögzítve, a fizetésre várunk.</b> Az időpontot ' + transferDue(r.from, r.schedule.items[0]) + '-ig tartjuk. Ha addig megérkezik az átutalás, visszaigazoljuk.') + '</div>';
     h += '<dl class="kv"><dt>Szállás</dt><dd>' + esc(p.name) + '</dd>' + (p.multi ? '<dt>Lakóegység</dt><dd id="conf-units">' + esc(r.unitNames) + '</dd>' : '') + '<dt>Időpont</dt><dd>' + S.hrange(r.from, r.to) + ', ' + r.nights + ' éj</dd><dt>Vendégek</dt><dd>' + r.adults + ' felnőtt' + (r.children ? ', ' + r.children + ' gyerek' : '') + '</dd>' +
-      '<dt>Ellátás</dt><dd>' + esc(S.MEALS[r.meal]) + (typeof r.crib === "number" ? (r.crib ? ', ' + r.crib + ' babaágy kérve' : '') : r.crib ? ', babaágy kérve' : '') + (r.kidBeds ? ', ' + r.kidBeds + ' gyerekágy kérve' : '') + '</dd><dt>Név</dt><dd>' + esc(r.name) + '</dd><dt>Végösszeg</dt><dd id="conf-total">' + ft(r.total) + '</dd><dt>Kifizetve</dt><dd id="conf-paid">' + ft(r.paid) + '</dd><dt>Lemondás</dt><dd>' + esc(r.cancel) + '</dd></dl>' +
+      '<dt>Ellátás</dt><dd>' + esc(S.MEALS[r.meal]) + (typeof r.crib === "number" ? (r.crib ? ', ' + r.crib + ' babaágy kérve' : '') : r.crib ? ', babaágy kérve' : '') + (r.kidBeds ? ', ' + r.kidBeds + ' gyerekágy kérve' : '') + '</dd><dt>Név</dt><dd>' + esc(r.name) + '</dd>' + (r.coupon ? '<dt>Kuponkedvezmény</dt><dd id="conf-coupon" data-coupon="' + esc(r.coupon.code) + '">' + esc(r.coupon.code) + ', ' + ft(-r.coupon.amount) + '</dd>' : '') + '<dt>Végösszeg</dt><dd id="conf-total">' + ft(r.total) + '</dd><dt>Kifizetve</dt><dd id="conf-paid">' + ft(r.paid) + '</dd><dt>Lemondás</dt><dd>' + esc(r.cancel) + '</dd></dl>' +
       '<p style="margin:8px 0 0"><b>Fizetési ütemterv</b></p>' + schedHtml(r.schedule, r.paid, "conf-sched");
     /* mindkét fél elérhetősége: a vendég látja a szállásét, és látja, mit kap meg a szállásadó az övéből (demó-adat) */
     h += '<div class="contacts" id="conf-contacts"><div id="conf-host"><h4>A szállás elérhetősége</h4><p>' + esc(p.host) + ', ' + esc(p.name) + '</p><p>Telefon: ' + esc(HOST_TEL) + '</p><p>E-mail: ' + esc(email) + '</p></div>' +
@@ -1553,13 +1599,17 @@ html.embed .booking{margin-top:14px}
   function finalize(method, paidOk){
     var x = q();
     if(!x.ok){ B.step = 1; B.gate = false; B.notice = ""; render("#panel h3"); return; }
+    /* v24: ha a beírt kupon közben érvénytelenné vált (például elfogyott), nem foglalunk csendben kedvezmény nélkül */
+    if(B.coupon && !x.coupon){ B.step = 1; B.gate = false; B.notice = (x.couponErr ? x.couponErr.msg + " " : "") + "Távolítsd el a kuponkódot, vagy adj meg másikat."; render("#panel h3"); return; }
     var sc = x.schedule, onsite = method === "helyszin";
     var amt = onsite ? 0 : B.pay.amount === "teljes" ? x.total : nowPay(sc);
     var r = {no:S.bookingNo(p), propId:p.id, units:x.units.slice(), unitNames:S.unitNames(p, x.units), from:B.from, to:B.to, nights:x.nights, adults:B.adults, children:B.children, ages:B.ages.slice(), crib:cribsN(), cribFor:B.cribFor.slice(), kidBeds:kidN(), kidBedFor:B.kidFor.slice(), meal:B.meal, dog:B.dog,
       name:B.info.name.trim(), email:B.info.email.trim(), phone:String(B.info.phone || "").trim(), total:x.total, method:method, due:amt, paid:paidOk ? amt : 0, schedule:sc, cancel:cancelTxt(),
       status:paidOk || onsite ? "visszaigazolt" : "fizetesre-var", createdAt:new Date().toISOString(), test:true};
     if(r.status === "fizetesre-var") r.payBy = payByDate(B.from, sc.items[0]);
+    if(x.coupon) r.coupon = {id:x.coupon.id, code:x.coupon.code, type:x.coupon.type, value:x.coupon.value, amount:x.coupon.amount};
     r.saved = S.saveBooking(r);
+    if(r.saved && x.coupon) S.useCoupon(x.coupon.id);
     B.result = r; B.step = 4; B.gate = false;
     render("#conf-no");
     toBooking();
@@ -1605,7 +1655,7 @@ html.embed .booking{margin-top:14px}
       case "to-onsite": finalize("helyszin", false); break;
       case "s-go": B.smart.open = true; smartRun(); render(B.smart.res && B.smart.res.length ? "#s-res .alt" : "#s-go"); break;
       case "forget-me": { var nf = S.forgetGuestData(true); if(B.result){ delete B.result.name; delete B.result.email; delete B.result.phone; } if(B.info){ B.info.name = ""; B.info.email = ""; B.info.phone = ""; } var cg = $("#conf-guest"); if(cg && B.result) cg.innerHTML = guestContactHtml(B.result); var pb = $("#pii-box"); if(pb){ pb.textContent = nf ? "Töröltük a nevedet, az e-mail-címedet és a telefonszámodat ebből a böngészőből (" + nf + " foglalásból). A foglalás dátuma a teszt-naptárban megmarad." : "Ebben a böngészőben nincs tárolt név vagy e-mail-cím."; pb.setAttribute("role", "status"); } return; }
-      case "new-booking": B = Object.assign(B, {step:1, from:"", to:"", dog:false, extras:{}, result:null, notice:"", gate:false, cribFor:[], kidFor:[]}); fixAges(); B.info.accept = false; showErr = false; render("#b-from"); break;
+      case "new-booking": B = Object.assign(B, {step:1, from:"", to:"", dog:false, extras:{}, result:null, notice:"", gate:false, cribFor:[], kidFor:[], coupon:"", cpInput:"", cpMsg:"", cpErr:""}); fixAges(); B.info.accept = false; showErr = false; render("#b-from"); break;
     }
   });
   panel.addEventListener("change", function(e){
