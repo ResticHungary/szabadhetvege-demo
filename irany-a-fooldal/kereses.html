@@ -30,6 +30,7 @@ if(d.body)cover();else d.addEventListener("DOMContentLoaded",cover)})();
 <meta name="description" content="Szabad Hétvége: vidéki szállások keresése. A legtöbb szállás itt is foglalható, a szállás saját foglalójával; a foglalás közvetlenül a szállásadónál jön létre, jutalék nélkül. Teszt-weboldal.">
 <link rel="stylesheet" href="fonts/betuk-irany.css">
 <script src="tema.js"></script>
+<script src="szin.js"></script>
 <script>
 /* animációk csak akkor, ha az IntersectionObserver létezik és nincs reduced-motion; különben a tartalom végig látszik */
 (function(){try{var d=document.documentElement;if("IntersectionObserver" in window&&!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)){d.classList.add("js-anim");setTimeout(function(){if(!window.__rvReady)d.classList.add("rv-done")},4000)}}catch(e){}})();
@@ -299,6 +300,7 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
 @media (prefers-reduced-motion: reduce){ *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important} .js-anim .rv{opacity:1!important} }
 </style>
 <link rel="stylesheet" href="irany.css">
+<link rel="stylesheet" href="szinek.css">
 
 <header class="top">
   <div class="heroart"><img src="img/hero-portal.jpg" alt="Vidéki vendégházak a dombok és erdők között" loading="eager" fetchpriority="high" decoding="async" onerror="this.parentNode.remove()"></div>

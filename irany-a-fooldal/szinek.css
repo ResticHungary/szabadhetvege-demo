@@ -1,0 +1,29 @@
+/* Szabad Hétvége, főoldal-minta: 5 színváltozat (Robi, 2026-12-10). GENERÁLT FÁJL: _eszkoz/szinek.py írja, kézzel ne szerkeszd.
+   Csak színtokenek; az elrendezés és a betűk az irany.css-ben. A <html data-szin> attribútumot a szin.js állítja (alap: 1).
+   --promo: az akció / last minute jelzés színe. 3 = a mostani papírszínű változat (változatlan referencia). */
+:root{--promo:var(--busy)}
+/* 1. Erdőzöld */
+:root[data-szin="1"]{--paper:#F7F5EF;--surface:#FCFBF7;--surface-2:#ECE9E0;--ink:#1F2420;--muted:#555B54;--line:#D3D0C4;--rule:#1F2420;--brand:#234A33;--brand-ink:#F4F7F1;--brand-soft:#DDE7DC;--accent:#2E6A44;--accent-ink:#FFFFFF;--promo:#A2452A;--pine:#234A33;--pine-ink:#F4F7F1;--honey:#2E6A44;--honey-ink:#FFFFFF;--honey-soft:#DDE7DC}
+@media (prefers-color-scheme: dark){ :root[data-szin="1"]:not([data-theme="light"]){--paper:#141915;--surface:#1B211C;--surface-2:#242C26;--ink:#E6EAE3;--muted:#A9B1A6;--line:#35403A;--rule:#C9D1C6;--brand:#1E3A28;--brand-ink:#EAF2EA;--brand-soft:#27402F;--accent:#8CC79E;--accent-ink:#0D1F13;--promo:#E99D7F;--pine:#1E3A28;--pine-ink:#EAF2EA;--honey:#8CC79E;--honey-ink:#0D1F13;--honey-soft:#27402F;color-scheme:dark} }
+:root[data-szin="1"][data-theme="dark"]{--paper:#141915;--surface:#1B211C;--surface-2:#242C26;--ink:#E6EAE3;--muted:#A9B1A6;--line:#35403A;--rule:#C9D1C6;--brand:#1E3A28;--brand-ink:#EAF2EA;--brand-soft:#27402F;--accent:#8CC79E;--accent-ink:#0D1F13;--promo:#E99D7F;--pine:#1E3A28;--pine-ink:#EAF2EA;--honey:#8CC79E;--honey-ink:#0D1F13;--honey-soft:#27402F;color-scheme:dark}
+/* 2. Petrol */
+:root[data-szin="2"]{--paper:#F6F6F2;--surface:#FCFCFA;--surface-2:#E7EBE8;--ink:#1B2426;--muted:#525C5E;--line:#CDD5D3;--rule:#1B2426;--brand:#0F4C55;--brand-ink:#F1F8F8;--brand-soft:#D9E8E8;--accent:#125F6C;--accent-ink:#FFFFFF;--promo:#7A5E00;--pine:#0F4C55;--pine-ink:#F1F8F8;--honey:#125F6C;--honey-ink:#FFFFFF;--honey-soft:#D9E8E8}
+@media (prefers-color-scheme: dark){ :root[data-szin="2"]:not([data-theme="light"]){--paper:#111A1C;--surface:#172224;--surface-2:#202C2F;--ink:#E3EAEA;--muted:#A3B0B1;--line:#33413F;--rule:#C4D0CF;--brand:#133A40;--brand-ink:#E6F1F2;--brand-soft:#1D4248;--accent:#7CC6CF;--accent-ink:#062024;--promo:#E2C25A;--pine:#133A40;--pine-ink:#E6F1F2;--honey:#7CC6CF;--honey-ink:#062024;--honey-soft:#1D4248;color-scheme:dark} }
+:root[data-szin="2"][data-theme="dark"]{--paper:#111A1C;--surface:#172224;--surface-2:#202C2F;--ink:#E3EAEA;--muted:#A3B0B1;--line:#33413F;--rule:#C4D0CF;--brand:#133A40;--brand-ink:#E6F1F2;--brand-soft:#1D4248;--accent:#7CC6CF;--accent-ink:#062024;--promo:#E2C25A;--pine:#133A40;--pine-ink:#E6F1F2;--honey:#7CC6CF;--honey-ink:#062024;--honey-soft:#1D4248;color-scheme:dark}
+/* 4. Éjkék */
+:root[data-szin="4"]{--paper:#F4EEE2;--surface:#FAF6EE;--surface-2:#E8DFCD;--ink:#1A2233;--muted:#535868;--line:#D5CAB4;--rule:#1A2233;--brand:#1B2A4A;--brand-ink:#F3F1EA;--brand-soft:#DCE1EC;--accent:#25417A;--accent-ink:#FFFFFF;--promo:#AE3F2B;--pine:#1B2A4A;--pine-ink:#F3F1EA;--honey:#25417A;--honey-ink:#FFFFFF;--honey-soft:#DCE1EC}
+@media (prefers-color-scheme: dark){ :root[data-szin="4"]:not([data-theme="light"]){--paper:#121725;--surface:#191F2F;--surface-2:#22293B;--ink:#E8E4DA;--muted:#ACABB2;--line:#363D52;--rule:#CFC9BA;--brand:#1E2A47;--brand-ink:#EEF0F6;--brand-soft:#27324F;--accent:#9DB5EA;--accent-ink:#0C1428;--promo:#F29A85;--pine:#1E2A47;--pine-ink:#EEF0F6;--honey:#9DB5EA;--honey-ink:#0C1428;--honey-soft:#27324F;color-scheme:dark} }
+:root[data-szin="4"][data-theme="dark"]{--paper:#121725;--surface:#191F2F;--surface-2:#22293B;--ink:#E8E4DA;--muted:#ACABB2;--line:#363D52;--rule:#CFC9BA;--brand:#1E2A47;--brand-ink:#EEF0F6;--brand-soft:#27324F;--accent:#9DB5EA;--accent-ink:#0C1428;--promo:#F29A85;--pine:#1E2A47;--pine-ink:#EEF0F6;--honey:#9DB5EA;--honey-ink:#0C1428;--honey-soft:#27324F;color-scheme:dark}
+/* 5. Olíva */
+:root[data-szin="5"]{--paper:#F1EADC;--surface:#F8F3E9;--surface-2:#E4DAC5;--ink:#2A2A1E;--muted:#5A5846;--line:#D2C6AC;--rule:#2A2A1E;--brand:#46561F;--brand-ink:#F6F5EA;--brand-soft:#E2E5CC;--accent:#4F5F1C;--accent-ink:#FFFFFF;--promo:#A03A21;--pine:#46561F;--pine-ink:#F6F5EA;--honey:#4F5F1C;--honey-ink:#FFFFFF;--honey-soft:#E2E5CC}
+@media (prefers-color-scheme: dark){ :root[data-szin="5"]:not([data-theme="light"]){--paper:#1A1912;--surface:#212017;--surface-2:#2B2A1F;--ink:#ECE6D6;--muted:#B4AD96;--line:#403E2E;--rule:#D2CAB2;--brand:#333D18;--brand-ink:#EFF0E2;--brand-soft:#3A4420;--accent:#BFCB7E;--accent-ink:#1C2008;--promo:#EE9A7E;--pine:#333D18;--pine-ink:#EFF0E2;--honey:#BFCB7E;--honey-ink:#1C2008;--honey-soft:#3A4420;color-scheme:dark} }
+:root[data-szin="5"][data-theme="dark"]{--paper:#1A1912;--surface:#212017;--surface-2:#2B2A1F;--ink:#ECE6D6;--muted:#B4AD96;--line:#403E2E;--rule:#D2CAB2;--brand:#333D18;--brand-ink:#EFF0E2;--brand-soft:#3A4420;--accent:#BFCB7E;--accent-ink:#1C2008;--promo:#EE9A7E;--pine:#333D18;--pine-ink:#EFF0E2;--honey:#BFCB7E;--honey-ink:#1C2008;--honey-soft:#3A4420;color-scheme:dark}
+.chip.promo,.fo-deals .kind{color:var(--promo)!important}
+.hero-promo .pk{background:var(--promo)!important;color:var(--paper)!important}
+/* a színkapcsoló a fejlécben */
+.szin-kapcs{display:inline-flex;align-items:center;gap:4px;font-size:.88rem;white-space:nowrap}
+.szin-kapcs .szk-l{margin-right:2px}
+.szin-kapcs button{font:inherit;font-weight:600;min-width:34px;min-height:36px;padding:2px 6px;background:transparent;color:inherit;border:1px solid color-mix(in srgb, currentColor 45%, transparent);cursor:pointer;font-feature-settings:"lnum" 1}
+.szin-kapcs button[aria-pressed="true"]{background:currentColor}
+.szin-kapcs button[aria-pressed="true"] span{color:var(--paper)}
+.szin-kapcs button:hover{background:color-mix(in srgb, currentColor 12%, transparent)}
