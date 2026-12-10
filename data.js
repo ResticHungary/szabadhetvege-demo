@@ -299,6 +299,98 @@
       cancel: { free: true, days: 3, fee: "pct", feePct: 100 },
       pay: { depositDays: 0, second: { mode: "nincs", pct: 0, days: 2 } },
       pics: { amen: { kandallo: "img/matrai-menedek-2-nappali.jpg" } }
+    },
+    /* v23: HOTEL / PANZIÓ: a lakóegységek itt SZOBATÍPUSOK, mindegyiknek darabszáma (count) van: egy foglalás egy szobát
+       foglal le a típusból, és a típus egy éjszakára akkor telt, ha mind a count darab szoba foglalt. mealPrices: a reggeli
+       és a félpanzió felára fő / éj, szobatípusonként (ha nincs megadva, a szállás Ellátás fülön megadott ára él).
+       Mindkét hotel KITALÁLT, egyértelműen demó név; a képek rajzolt illusztrációk, nem fotók. */
+    {
+      id: "minta-hotel-bukk", name: "Bükki Mintahotel (demó)", village: "Felsőtárkány környéke", region: "Bükk", hue: [24, 30], kind: "hotel",
+      rating: 4.6, reviews: 57, maxGuests: 2, rooms: 1, baths: 1, basePrice: 32000, weekendPct: 15, minNights: 1, minWeekend: 2,
+      inclGuests: 2, extraGuestFee: 6000, cleaning: 0, ifa: 500, dogFee: 0, depositPct: 30,
+      amen: ["wifi", "parkolas", "kert", "akadaly", "legkondi", "furdo", "franciaagy"], extras: ["kesoi"],
+      short: "Kitalált bemutató hotel 10 szobával, három szobatípussal: kétágyas szoba, családi szoba és egy erdőre néző lakosztály, étteremmel. A demóban minden adata kitalált.",
+      host: "a Bükki Mintahotel recepciója (demó)", plan: "premium",
+      address: "3324 Felsőtárkány, Minta utca 1. (kitalált cím)", geo: [47.9745, 20.4192],
+      meals: { onellato: { on: true }, reggeli: { on: true, price: 4500, note: "svédasztalos reggeli az étteremben" }, felpanzio: { on: true, price: 9500, note: "reggeli és háromfogásos vacsora" } },
+      area: ["erdei", "csaladbarat"], langs: ["hu", "en", "de"], paym: ["keszpenz", "kartya", "szep"],
+      cancel: { free: true, days: 7, fee: "eloleg", feePct: 50 },
+      pay: { depositDays: 3, second: { mode: "nincs", pct: 0, days: 2 } },
+      pics: { meals: { reggeli: "img/minta-hotel-bukk-2-etterem.jpg", felpanzio: "img/minta-hotel-bukk-2-etterem.jpg" } },
+      units: [
+        {
+          id: "ketagyas", name: "Kétágyas szoba", kind: "Szobatípus, 6 szoba", count: 6,
+          short: "Világos szoba saját fürdővel és íróasztallal, a kertre vagy az udvarra néz.",
+          sleep: "franciaágy vagy két különálló ágy",
+          beds: 2, extraBeds: 0, rooms: 1, baths: 1, basePrice: 32000, weekendPct: 15, minNights: 1, minWeekend: 2,
+          extraGuestFee: 0, cleaning: 0, dogFee: 0, mealPrices: { reggeli: 4500, felpanzio: 9500 },
+          amen: ["wifi", "parkolas", "legkondi", "furdo", "franciaagy", "egyagy", "akadaly"], extras: ["kesoi"],
+          img: "img/minta-hotel-bukk-ketagyas.jpg", img2: "img/minta-hotel-bukk-3-szoba.jpg", illus: "halo"
+        },
+        {
+          id: "csaladi", name: "Családi szoba", kind: "Szobatípus, 3 szoba", count: 3,
+          short: "Nagyobb szoba franciaággyal és emeletes ággyal, pótággyal négy főig. Babaágy kérhető.",
+          sleep: "franciaágy + emeletes ágy, pótágy kérésre",
+          beds: 3, extraBeds: 1, rooms: 1, baths: 1, basePrice: 41000, weekendPct: 15, minNights: 1, minWeekend: 2,
+          extraGuestFee: 6000, cleaning: 0, dogFee: 0, mealPrices: { reggeli: 4000, felpanzio: 8500 }, cribs: 1,
+          amen: ["wifi", "parkolas", "legkondi", "furdo", "franciaagy", "egyagy", "gyerek", "etetoszek"], extras: ["kesoi", "agynemu"],
+          img: "img/minta-hotel-bukk-csaladi.jpg", illus: "halo"
+        },
+        {
+          id: "lakosztaly", name: "Erdőre néző lakosztály", kind: "Szobatípus, 1 lakosztály", count: 1,
+          short: "Hálószoba és külön nappali, jakuzzi a fürdőben, erkély az erdőre.",
+          sleep: "franciaágy + kanapéágy a nappaliban",
+          beds: 2, extraBeds: 1, rooms: 1, baths: 1, basePrice: 58000, weekendPct: 20, minNights: 2, minWeekend: 2,
+          extraGuestFee: 8000, cleaning: 0, dogFee: 0, mealPrices: { reggeli: 5500, felpanzio: 11000 },
+          amen: ["wifi", "parkolas", "legkondi", "jakuzzi", "nappali", "furdo", "franciaagy"], extras: ["kesoi"],
+          img: "img/minta-hotel-bukk-lakosztaly.jpg", illus: "belso"
+        }
+      ]
+    },
+    {
+      id: "minta-panzio-matra", name: "Mátrai Mintapanzió (demó)", village: "Mátrafüred környéke", region: "Mátra", hue: [200, 26], kind: "hotel",
+      sajatFoglalo: false, kulsoUrl: "https://www.mintapanzio-matra.example/foglalas", plan: "premium",
+      /* v23: hirdetési mód (foglaló nélküli Prémium: hotelnél ez a várható választás): a szabad szobák a panzió saját
+         rendszeréből, szobatípusonként iCal-ból átvéve (demó: statikus adat, a napok a mai naptól; a megadott napokon az a típus telt) */
+      ical: { url: "https://example.com/mintapanzio-matra/naptar.ics", synced: "ma 06:00 (helyi idő)",
+        busyByUnit: { "egyagyas": [[3, 5], [17, 19], [31, 33]], "ketagyas": [[1, 3], [8, 10], [15, 17], [22, 24], [29, 31]], "csaladi": [[2, 6], [9, 12], [16, 19], [23, 26], [30, 33], [37, 40]] } },
+      rating: 4.5, reviews: 33, maxGuests: 2, rooms: 1, baths: 1, basePrice: 22000, weekendPct: 15, minNights: 1, minWeekend: 2,
+      inclGuests: 2, extraGuestFee: 0, cleaning: 0, ifa: 400, dogFee: 0, depositPct: 30,
+      amen: ["wifi", "parkolas", "kert", "furdo", "franciaagy"], extras: ["kesoi"],
+      short: "Kitalált bemutató panzió 9 szobával, a foglalás a panzió saját oldalán történik. A demóban minden adata kitalált.",
+      host: "a Mátrai Mintapanzió (demó)",
+      address: "3232 Mátrafüred, Minta köz 5. (kitalált cím)", geo: [47.8302, 19.9681],
+      meals: { reggeli: { on: true, price: 3500, note: "házias reggeli" }, felpanzio: { on: true, price: 7500, note: "reggeli és vacsora" } },
+      area: ["erdei", "kilatas"], langs: ["hu", "en"], paym: ["keszpenz", "kartya", "szep"],
+      cancel: { free: true, days: 3, fee: "eloleg", feePct: 50 },
+      pay: { depositDays: 0, second: { mode: "nincs", pct: 0, days: 2 } },
+      pics: { meals: { reggeli: "img/minta-panzio-matra-2-reggelizo.jpg" } },
+      units: [
+        {
+          id: "egyagyas", name: "Egyágyas szoba", kind: "Szobatípus, 2 szoba", count: 2,
+          short: "Kis szoba egy főnek, saját fürdővel.", sleep: "egy különálló ágy",
+          beds: 1, extraBeds: 0, rooms: 1, baths: 1, basePrice: 16000, weekendPct: 10, minNights: 1, minWeekend: 1,
+          extraGuestFee: 0, cleaning: 0, dogFee: 0, mealPrices: { reggeli: 3500, felpanzio: 7500 },
+          amen: ["wifi", "parkolas", "furdo", "egyagy"], extras: ["kesoi"],
+          img: "img/minta-panzio-matra-egyagyas.jpg", illus: "halo"
+        },
+        {
+          id: "ketagyas", name: "Kétágyas szoba", kind: "Szobatípus, 5 szoba", count: 5,
+          short: "Kétágyas szoba saját fürdővel, a völgyre néző ablakkal.", sleep: "franciaágy",
+          beds: 2, extraBeds: 0, rooms: 1, baths: 1, basePrice: 22000, weekendPct: 15, minNights: 1, minWeekend: 2,
+          extraGuestFee: 0, cleaning: 0, dogFee: 0, mealPrices: { reggeli: 3500, felpanzio: 7500 },
+          amen: ["wifi", "parkolas", "furdo", "franciaagy"], extras: ["kesoi"],
+          img: "img/minta-panzio-matra-ketagyas.jpg", img2: "img/minta-panzio-matra-3-szoba.jpg", illus: "halo"
+        },
+        {
+          id: "csaladi", name: "Négyágyas családi szoba", kind: "Szobatípus, 2 szoba", count: 2,
+          short: "Két légterű családi szoba franciaággyal és két különálló ággyal.", sleep: "franciaágy + 2 különálló ágy",
+          beds: 4, extraBeds: 0, rooms: 2, baths: 1, basePrice: 34000, weekendPct: 15, minNights: 2, minWeekend: 2,
+          extraGuestFee: 0, cleaning: 0, dogFee: 0, mealPrices: { reggeli: 3000, felpanzio: 6500 },
+          amen: ["wifi", "parkolas", "furdo", "franciaagy", "egyagy", "gyerek"], extras: ["kesoi"],
+          img: "img/minta-panzio-matra-csaladi.jpg", illus: "halo"
+        }
+      ]
     }
   ];
   var DEMO_PROPS = [], DEMO_PHOTOS = {};  /* v17: a lenti demó-blokk tölti fel */
@@ -357,7 +449,7 @@
     return m;
   }
   function defaultCfg(d) {
-    var units = (d.units && d.units.length ? d.units : [defaultUnit(d)]).map(function (u) { var c = clone(u); c.active = true; if (!c.weekendMode) { c.weekendMode = "pct"; c.weekendFt = 0; } c.cribs = cribsOf(u); c.kidBeds = kidBedsOf(u); c.amen = c.amen.filter(function (k) { return DERIVED_AMEN.indexOf(k) < 0; }); return c; });
+    var units = (d.units && d.units.length ? d.units : [defaultUnit(d)]).map(function (u) { var c = clone(u); c.active = true; c.count = Math.max(1, u.count | 0 || 1); c.mealPrices = cleanMealPrices(u.mealPrices); if (!c.weekendMode) { c.weekendMode = "pct"; c.weekendFt = 0; } c.cribs = cribsOf(u); c.kidBeds = kidBedsOf(u); c.amen = c.amen.filter(function (k) { return DERIVED_AMEN.indexOf(k) < 0; }); return c; });
     var cancel = clone(d.cancel || { free: true, days: 14, fee: "eloleg", feePct: 50 }), pay = d.pay || {};
     return {
       meals: defMeals(d), area: (d.area || []).slice(), langs: (d.langs || ["hu"]).slice(), paym: (d.paym || ["keszpenz"]).slice(), cancel: cancel,
@@ -375,7 +467,9 @@
         videoAt: d.look && typeof d.look.videoAt === "number" ? d.look.videoAt : -1 },
       portal: { own: d.sajatFoglalo !== false, url: urlOk(d.kulsoUrl) ? d.kulsoUrl : "" },
       /* v22: előfizetési szint (alap / premium / pro); a foglaló nélküli (hirdetési) mód a portal.own=false */
-      plan: { tier: TIERS.indexOf(d.plan) >= 0 ? d.plan : "alap" }
+      plan: { tier: TIERS.indexOf(d.plan) >= 0 ? d.plan : "alap" },
+      /* v23: szálláslap-típus: egész ház / apartman (haz) vagy hotel / panzió (hotel, szobatípusokkal) */
+      kind: d.kind === "hotel" ? "hotel" : "haz"
     };
   }
   function num(v, def, lo, hi) {
@@ -420,6 +514,12 @@
       ["orsegi-porta-3-tornac", "kulso", "Tornác", "Virágos tornác faoszlopokkal és asztallal"], ["orsegi-porta-4-kert", "kert", "Kert", "A porta kertje gyümölcsfákkal és fakerítéssel"]],
     "tokaji-kuria": [["tokaji-kuria", "kulso", "A kúria", "A sárga kúria medencével, a szőlőhegy alatt"], ["tokaji-kuria-2-etterem", "belso", "Étterem", "A kúria étterme megterített asztallal"],
       ["tokaji-kuria-3-lakosztaly", "halo", "Lakosztály", "Lakosztály franciaággyal és csillárral"], ["tokaji-kuria-4-szolo", "kert", "A szőlő", "A dűlők szőlősorai naplementében, háttérben a kúria"]],
+    "minta-hotel-bukk": [["minta-hotel-bukk", "kulso", "Az épület (illusztráció)", "A Bükki Mintahotel épülete, rajzolt illusztráció (demó)"], ["minta-hotel-bukk-2-etterem", "belso", "Étterem (illusztráció)", "A hotel étterme, rajzolt illusztráció (demó)"],
+      ["minta-hotel-bukk-3-szoba", "halo", "Kétágyas szoba (illusztráció)", "Kétágyas szoba, rajzolt illusztráció (demó)"], ["minta-hotel-bukk-4-kert", "kert", "Kert (illusztráció)", "A hotel kertje és a kilátás, rajzolt illusztráció (demó)"],
+      ["minta-hotel-bukk-ketagyas", "halo", "Kétágyas szoba", "Kétágyas szoba, rajzolt illusztráció (demó)"], ["minta-hotel-bukk-csaladi", "halo", "Családi szoba", "Családi szoba emeletes ággyal, rajzolt illusztráció (demó)"], ["minta-hotel-bukk-lakosztaly", "halo", "Lakosztály", "Erdőre néző lakosztály, rajzolt illusztráció (demó)"]],
+    "minta-panzio-matra": [["minta-panzio-matra", "kulso", "Az épület (illusztráció)", "A Mátrai Mintapanzió épülete, rajzolt illusztráció (demó)"], ["minta-panzio-matra-2-reggelizo", "belso", "Reggeliző (illusztráció)", "A panzió reggelizője, rajzolt illusztráció (demó)"],
+      ["minta-panzio-matra-3-szoba", "halo", "Kétágyas szoba (illusztráció)", "Kétágyas szoba, rajzolt illusztráció (demó)"], ["minta-panzio-matra-4-kilatas", "kert", "Kilátás (illusztráció)", "Kilátás a Mátra gerincére, rajzolt illusztráció (demó)"],
+      ["minta-panzio-matra-egyagyas", "halo", "Egyágyas szoba", "Egyágyas szoba, rajzolt illusztráció (demó)"], ["minta-panzio-matra-ketagyas", "halo", "Kétágyas szoba", "Kétágyas szoba, rajzolt illusztráció (demó)"], ["minta-panzio-matra-csaladi", "halo", "Családi szoba", "Négyágyas családi szoba, rajzolt illusztráció (demó)"]],
     "matrai-menedek": [["matrai-menedek", "kulso", "A faház", "A hegyi faház a havas fenyvesben, esti fényekkel"], ["matrai-menedek-2-nappali", "belso", "Nappali", "Nappali kőkandallóval"],
       ["matrai-menedek-3-szauna", "belso", "Szauna", "Faburkolatos szauna, ablakkal a havas erdőre"], ["matrai-menedek-4-kilatas", "kert", "Kilátás", "Fedett terasz kilátással a Mátra gerincére"]]
   };
@@ -434,7 +534,7 @@
   function defGallery(d) {
     if (d.id === "bukki-kucko") return KUCKO_GALLERY.slice();
     if (DEMO_PHOTOS[d.id]) return DEMO_PHOTOS[d.id].slice();
-    return uniq(photoSet(d.id).map(function (x) { return x.src; }).filter(function (x) { return IMG_RE.test(x); }));
+    return uniq(photoSet(d.id).map(function (x) { return x.src; }).filter(function (x) { return IMG_RE.test(x); })).slice(0, d.kind === "hotel" ? 4 : 99);
   }
   function picMap(v, keys) { var o = {}; if (v && typeof v === "object" && !Array.isArray(v)) Object.keys(v).forEach(function (k) { if (keys.hasOwnProperty(k) && imgOk(v[k])) o[k] = v[k]; }); return o; }
   /* régi kulcsok: a "szauna" a finn szauna lett */
@@ -452,8 +552,16 @@
       amen: Array.isArray(u.amen) ? uniq(u.amen.map(function (k) { return AMEN_OLD[k] || k; }).filter(function (k) { return AMEN.hasOwnProperty(k) && DERIVED_AMEN.indexOf(k) < 0; })) : [],
       extras: Array.isArray(u.extras) ? uniq(u.extras.filter(function (x) { return typeof x === "string"; })) : [],
       img: imgOk(u.img) ? u.img : "", img2: imgOk(u.img2) ? u.img2 : "",
-      illus: { kulso: 1, belso: 1, halo: 1, kert: 1 }[u.illus] ? u.illus : null
+      illus: { kulso: 1, belso: 1, halo: 1, kert: 1 }[u.illus] ? u.illus : null,
+      /* v23: hotel-szobatípus: darabszám és szobatípusonkénti ellátás-felár (régi mentésben nincs: 1 db, a szállás ára él) */
+      count: int(u.count, 1, 1, 200), mealPrices: cleanMealPrices(u.mealPrices)
     };
+  }
+  var BOARD_KEYS = ["reggeli", "felpanzio"];
+  function cleanMealPrices(v) {
+    var o = {}; if (!v || typeof v !== "object" || Array.isArray(v)) return o;
+    BOARD_KEYS.forEach(function (k) { var x = v[k]; if (typeof x === "string" && x.trim() !== "") x = +x; if (typeof x === "number" && isFinite(x) && x >= 0) o[k] = Math.min(1e6, Math.round(x)); });
+    return o;
   }
   function mergeCfg(d, sv) {
     var c = defaultCfg(d);
@@ -526,6 +634,7 @@
     /* külső cím nélkül a keresőnek nincs hova vinnie: ilyenkor a saját foglaló marad */
     if (!c.portal.own && !c.portal.url) c.portal.own = true;
     if (sv.plan && typeof sv.plan === "object" && TIERS.indexOf(sv.plan.tier) >= 0) c.plan = { tier: sv.plan.tier };
+    if (sv.kind === "hotel" || sv.kind === "haz") c.kind = sv.kind;
     return c;
   }
   /* a futó szállás-objektum: az alapadat + a beállítás; a szállás-szintű mezők az AKTÍV egységekből összesítve */
@@ -533,7 +642,7 @@
     var p = {}; for (var k in d) if (k !== "units") p[k] = d[k];
     p.cfg = cfg;
     p.allUnits = cfg.units.map(function (u) {
-      var c = clone(u); c.extraBeds = c.extraBeds || 0; c.inclGuests = c.beds; c.maxGuests = c.beds + c.extraBeds;
+      var c = clone(u); c.extraBeds = c.extraBeds || 0; c.inclGuests = c.beds; c.maxGuests = c.beds + c.extraBeds; c.count = Math.max(1, c.count | 0 || 1); c.mealPrices = c.mealPrices || {};
       c.cribs = cribsOf(u); c.amen = c.amen.filter(function (k) { return DERIVED_AMEN.indexOf(k) < 0; }); if (c.extraBeds > 0) c.amen.push("potagy"); if (c.cribs > 0) c.amen.push("gyerekagy");
       c.kidBeds = kidBedsOf(u); if (c.kidBeds > 0) c.amen.push("gyermekagy");
       if (c.amen.indexOf("kutya") < 0) c.dogFee = 0; return c;
@@ -572,6 +681,8 @@
     p.sajatFoglalo = cfg.portal.own; p.kulsoUrl = cfg.portal.own ? "" : cfg.portal.url;
     /* v22: szint és hirdetési mód; a foglaló nélküli szállás szabad napjai az iCal-ból jönnek */
     p.tier = cfg.plan.tier; p.hirdetes = !p.sajatFoglalo; p.icalSrc = p.hirdetes && d.ical ? d.ical : null;
+    /* v23: hotel / panzió: a lakóegységek szobatípusok, darabszámmal */
+    p.hotel = cfg.kind === "hotel"; p.roomTotal = sum(us, function (u) { return u.count; });
     /* v7: az átlag és a darabszám az ellenőrzött értékelésekből (alap + új értékelések − eltávolítottak); nem saját foglalós szállásnál nincs ellenőrzött értékelés */
     p.baseRating = p.rating; p.baseReviews = p.reviews;
     var rs = reviewStats(p); p.rating = Math.round(rs.avg * 100) / 100; p.reviews = rs.count; p.ratingOk = !!p.sajatFoglalo;
@@ -621,15 +732,24 @@
 
   var SEEDED = {};
   function seededBookings(p, u) {
-    var key = p.id + "/" + u.id + (p.sajatFoglalo === false ? "/kulso" : "");
+    var key = p.id + "/" + u.id + (p.sajatFoglalo === false ? "/kulso" : "") + "/" + (u.count || 1);
     if (SEEDED[key]) return SEEDED[key];
-    /* v22: hirdetési mód: a foglaltság a szállás saját naptárából, iCal-ból átvéve (a demóban statikus napok a mai naptól) */
-    if (p.sajatFoglalo === false && p.ical && p.ical.busy) {
-      SEEDED[key] = p.ical.busy.map(function (b) { return { from: addDays(TODAY, b[0]), to: addDays(TODAY, b[1]), seeded: true, ical: true }; });
+    /* v22: hirdetési mód: a foglaltság a szállás saját naptárából, iCal-ból átvéve (a demóban statikus napok a mai naptól)
+       v23: hotelnél szobatípusonként (busyByUnit); az iCal-os nap az egész típust lefoglalja (all) */
+    if (p.sajatFoglalo === false && p.ical && (p.ical.busy || p.ical.busyByUnit)) {
+      var ib = p.ical.busyByUnit ? (p.ical.busyByUnit[u.id] || []) : p.ical.busy;
+      SEEDED[key] = ib.map(function (b) { return { from: addDays(TODAY, b[0]), to: addDays(TODAY, b[1]), seeded: true, ical: true, all: true, pay: "foglalva" }; });
       return SEEDED[key];
     }
-    /* az alapértelmezett egység a régi seedet kapja, így az egy-egységes szállások foglaltsága nem változott */
-    var r = rng(hash((u.isDefault ? p.id : p.id + ":" + u.id) + TODAY.slice(0, 7))), out = [];
+    /* v23: darabszámos szobatípus: szobánként külön seedelt sor; a 0. szoba a régi seedet kapja, így az egy-egységes
+       (count = 1) szállások foglaltsága nem változott */
+    var out = [];
+    for (var k = 0; k < (u.count || 1); k++) out = out.concat(seedRoom(p, u, k));
+    SEEDED[key] = out;
+    return out;
+  }
+  function seedRoom(p, u, k) {
+    var r = rng(hash((u.isDefault ? p.id : p.id + ":" + u.id) + (k ? ":" + k : "") + TODAY.slice(0, 7))), out = [];
     var d = addDays(TODAY, -10 + Math.floor(r() * 4)), end = addDays(TODAY, 125);
     while (d < end) {
       d = addDays(d, Math.floor(r() * 9));
@@ -645,7 +765,7 @@
     if (p.ownSite) {
       var f = nextFriday(addDays(TODAY, 1));
       out = out.filter(function (b) { return !(b.from < addDays(f, 2) && b.to > f); });
-      if (u === p.units[0]) out.push({ from: f, to: addDays(f, 2), seeded: true });
+      if (u === p.units[0] && !k) out.push({ from: f, to: addDays(f, 2), seeded: true });
     }
     /* v22: a bemutató last minute ajánlat ablaka a demóban szabadon marad (a vendégfoglalás ettől még elviheti) */
     PROMO_DEMO.forEach(function (x) {
@@ -653,7 +773,22 @@
       var f = dspec(x.from), t = dspec(x.to);
       out = out.filter(function (b) { return !(b.from < t && b.to > f); });
     });
-    SEEDED[key] = out;
+    out.forEach(function (b) { b.pay = "foglalva"; b.room = k; });
+    /* v23: a v22 fizetés-bemutató foglalásai (SZH-1041..1046) a saját foglalós szállás ELSŐ egységének 0. szobáján valódi
+       foglalásként állnak a naptárban; az állapotukat a Fizetések fül párosítása adja (payState). Ami ütközne a kötelezően
+       foglalt/szabad bemutató-ablakkal, az a naptárba nem kerül be (a Fizetések listában ettől még ott van). */
+    if (!k && u === p.units[0] && p.sajatFoglalo !== false) {
+      var guard = [];
+      if (p.ownSite) { var g = nextFriday(addDays(TODAY, 1)); guard.push([g, addDays(g, 2)]); }
+      PROMO_DEMO.forEach(function (x) { if (x.propId === p.id && x.kind === "lastminute" && x.keepFree === true) guard.push([dspec(x.from), dspec(x.to)]); });
+      PAY_DEMO.forEach(function (x) {
+        var f2 = addDays(TODAY, x.from), t2 = addDays(TODAY, x.to);
+        if (guard.some(function (gw) { return f2 < gw[1] && t2 > gw[0]; })) return;
+        out = out.filter(function (b) { return !(b.from < t2 && b.to > f2); });
+        out.push({ from: f2, to: t2, seeded: true, no: x.no, payDemo: true, room: 0 });
+      });
+      out.sort(function (a, b) { return a.from < b.from ? -1 : 1; });
+    }
     return out;
   }
   /* tárolt foglalás ellenőrzése: ami nem ilyen alakú, azt figyelmen kívül hagyjuk (régi vagy sérült adat nem töri el az oldalt) */
@@ -677,7 +812,33 @@
   function unitBookings(p, u) {
     return seededBookings(p, u).concat(userBookings().filter(function (b) {
       return b.propId === p.id && b.status !== "lemondva" && (b.units == null || b.units.indexOf(u.id) >= 0);
-    }));
+    })).filter(function (b) { return payState(p, b).st !== "felszabadult"; });
+  }
+
+  /* ---------- v23: foglalási állapot (Foglalva / Függőben / Szabad) ----------
+     Foglalva: kifizetve, vagy legalább az előleg beérkezett (automatikus párosítás vagy kézi bejelölés), illetve előre
+       fizetés nélküli (helyszíni) foglalás, és a bemutató seedelt foglalások.
+     Függőben: lefoglalva, de még nincs fizetve; a fizetési határidő látszik. Prémium/Pro csomagban a határidő lejártakor
+       felszabadul (a v22 utalásfigyelés szabálya); Alap csomagban függőben marad, amíg a szállásadó kézzel nem dönt.
+     A VENDÉG ebből semmit nem lát: neki a függőben lévő nap is egyszerűen foglalt (nem választható). */
+  var BSTATE = { foglalva: "Foglalva", fuggoben: "Függőben", szabad: "Szabad", lezarva: "Kézzel lezárva", felszabadult: "Lejárt, felszabadítva" };
+  var PAYV = 0, PS_C = { key: "", map: {} };
+  function payRowMap(p) {
+    var key = p.id + "|" + p.tier + "|" + PAYV + "|" + readRaw(PAYMARK_KEY) + "|" + UB.raw;
+    if (PS_C.key !== key) PS_C = { key: key, map: {} };
+    if (!PS_C.map[p.id]) { var m = {}; paymentRows(p.id, p.tier).rows.forEach(function (r) { m[r.no] = r; }); PS_C.map[p.id] = m; }
+    return PS_C.map[p.id];
+  }
+  function payState(p, b) {
+    if (b.ical) return { st: "foglalva", ical: true };
+    if (b.payDemo || (b.test && b.status === "fizetesre-var")) {
+      userBookings(); var r = payRowMap(p)[b.no];
+      if (!r) return { st: "foglalva" };
+      if (r.st === "parositva" || r.st === "kezi") return { st: "foglalva", pay: r.st, due: r.due };
+      if (r.st === "lejart") return { st: "felszabadult", pay: r.st, due: r.due };
+      return { st: "fuggoben", pay: r.st, due: r.due, late: r.due < TODAY };
+    }
+    return { st: "foglalva" };
   }
   /* egységgel: annak a foglalásai; nélküle: minden egység foglalásai, egység-jelöléssel */
   function bookingsFor(p, unitId) {
@@ -686,7 +847,35 @@
   }
   function unitNightBooked(p, u, d) {
     var cl = p.cfg && p.cfg.closed[u.id]; if (cl && cl.indexOf(d) >= 0) return true;
-    var bs = unitBookings(p, u); for (var i = 0; i < bs.length; i++) if (bs[i].from <= d && d < bs[i].to) return true; return false; }
+    var c = u.count || 1, n = 0;
+    var bs = unitBookings(p, u); for (var i = 0; i < bs.length; i++) if (bs[i].from <= d && d < bs[i].to) { n += bs[i].all ? c : 1; if (n >= c) return true; } return false; }
+  /* v23: egy éjszaka állapota egy egységben / szobatípusban, a SZÁLLÁSADÓNAK: hány szoba foglalt, függőben, szabad */
+  function nightStatus(p, u, d) {
+    var c = u.count || 1, o = { total: c, paid: 0, pending: 0, free: c, closed: false, list: [] };
+    var cl = p.cfg && p.cfg.closed[u.id]; if (cl && cl.indexOf(d) >= 0) { o.closed = true; o.free = 0; o.st = "lezarva"; return o; }
+    unitBookings(p, u).forEach(function (b) {
+      if (!(b.from <= d && d < b.to)) return;
+      var s = payState(p, b), n = b.all ? c : 1;
+      if (s.st === "fuggoben") o.pending += n; else o.paid += n;
+      o.list.push({ b: b, s: s });
+    });
+    o.paid = Math.min(c, o.paid); o.pending = Math.min(c - o.paid, o.pending); o.free = c - o.paid - o.pending;
+    o.st = o.free > 0 ? "szabad" : o.pending > 0 ? "fuggoben" : "foglalva";
+    return o;
+  }
+  /* v23: a szállásadó foglalás-listája egy egységre / szobatípusra, from..to között (a felszabadult is látszik, jelölve) */
+  function hostBookings(p, u, from, to) {
+    var all = seededBookings(p, u).concat(userBookings().filter(function (b) { return b.propId === p.id && b.status !== "lemondva" && (b.units == null || b.units.indexOf(u.id) >= 0); }));
+    return all.filter(function (b) { return b.to > from && b.from < to; }).map(function (b) { return { b: b, s: payState(p, b) }; })
+      .sort(function (a, b) { return a.b.from < b.b.from ? -1 : a.b.from > b.b.from ? 1 : 0; });
+  }
+  /* v23: szabad szobák száma a teljes időszakra (a legszűkebb éjszaka szerint) */
+  function unitFreeRooms(p, u, from, to) {
+    if (!isDate(from) || !isDate(to) || to <= from) return null;
+    var m = u.count || 1;
+    for (var d = from; d < to; d = addDays(d, 1)) { var s = nightStatus(p, u, d); if (s.free < m) m = s.free; if (!m) break; }
+    return m;
+  }
   function unitRangeFree(p, u, from, to) { for (var d = from; d < to; d = addDays(d, 1)) if (unitNightBooked(p, u, d)) return false; return true; }
   /* units megadva: foglalt, ha BÁRMELYIK kijelölt egység foglalt; nélküle: foglalt, ha MINDEN egység foglalt */
   function nightBooked(p, d, units) {
@@ -906,8 +1095,8 @@
       var pd = promoDiscount(p, u, from, to);
       if (pd.sum) { q.discount += pd.sum; q.promo = pd.v; line(pd.label, -pd.sum, true); }
       if (o.dog && u === dogU && u.dogFee) { q.dogTotal += u.dogFee * nights; line("Kisállat: " + nights + " éj × " + ft(u.dogFee), u.dogFee * nights); }
-      var mc = C.meals[meal];
-      if (mc && MEAL_PRICED[meal] && mc.price > 0 && pa.persons) { var ms = pa.persons * nights * mc.price; q.mealTotal += ms; line(MEALS[meal] + ": " + pa.persons + " fő × " + nights + " éj × " + ft(mc.price), ms); }
+      var mc = C.meals[meal], mp = mc ? unitMealPrice(p, u, meal) : 0;
+      if (mc && MEAL_PRICED[meal] && mp > 0 && pa.persons) { var ms = pa.persons * nights * mp; q.mealTotal += ms; line(MEALS[meal] + (p.multi && u.mealPrices && u.mealPrices.hasOwnProperty(meal) ? " (" + u.name + ")" : "") + ": " + pa.persons + " fő × " + nights + " éj × " + ft(mp), ms); }
       if (u.cleaning > 0) { q.cleaningTotal += u.cleaning; line("Takarítási díj", u.cleaning); }
       u.extras.forEach(function (id) {
         var e = p.EX[id]; if (!e || !ex[id]) return;
@@ -965,6 +1154,8 @@
     if (x.cribFor && x.cribFor.length) return "&babaagyak=" + x.cribFor.map(function (v) { return v ? 1 : 0; }).join(",");
     return x.crib != null ? "&babaagy=" + (x.crib ? 1 : 0) : "";
   }
+  /* v23: az ellátás felára fő / éj egy egységben: a szobatípus saját ára, ha megadta, különben a szállásé */
+  function unitMealPrice(p, u, k) { var m = p.cfg.meals[k]; if (!m || !m.on) return 0; return u && u.mealPrices && u.mealPrices.hasOwnProperty(k) ? u.mealPrices[k] : (m.price || 0); }
   function defaultMeal(p) { var C = p.cfg; for (var i = 0; i < MEAL_KEYS.length; i++) if (C.meals[MEAL_KEYS[i]].on) return MEAL_KEYS[i]; return "onellato"; }
   function mealPriceTxt(p, k) { var m = p.cfg.meals[k]; return !m || !m.on ? "" : MEAL_PRICED[k] ? (m.price > 0 ? "+" + ft(m.price) + " / fő / éj" : "felár nélkül") : MEAL_INCL_KEYS[k] ? "az árban" : "felár nélkül"; }
   /* v12: a keresett (szűrő vagy URL) ellátás-kulcsból a szálláson bekapcsolt kulcs; a „felpanzio” / „allinclusive” csoport
@@ -1299,7 +1490,7 @@
     var datesOk = isDate(from) && isDate(to) && to > from;
     var info = p.units.map(function (u) {
       var q = quote(p, from, to, qo([u.id])), match = need.every(function (k) { return u.amen.indexOf(k) >= 0; });
-      return { unit: u, id: u.id, match: match, free: datesOk && unitRangeFree(p, u, from, to), fits: persons <= u.maxGuests, q: q, ok: match && q.ok };
+      return { unit: u, id: u.id, match: match, free: datesOk && unitRangeFree(p, u, from, to), rooms: datesOk && p.hotel ? unitFreeRooms(p, u, from, to) : null, fits: persons <= u.maxGuests, q: q, ok: match && q.ok };
     });
     var options = info.filter(function (x) { return x.ok; }).map(function (x) { return { units: [x.id], q: x.q, total: x.q.total, perNight: x.q.perNight }; });
     var combo = false;
@@ -1944,13 +2135,17 @@
   function normRef(s) { return String(s || "").toUpperCase().replace(/[\s\-_.\/]/g, ""); }
   function payMarks(propId) { var m = readJSON(PAYMARK_KEY, null); if (!m || typeof m !== "object" || !m[propId]) return PAY_MANUAL_DEMO.slice(); return Array.isArray(m[propId]) ? m[propId].filter(function (x) { return typeof x === "string"; }) : []; }
   function setPayMark(propId, no, on) {
+    PAYV++;
     var m = readJSON(PAYMARK_KEY, {}); if (!m || typeof m !== "object" || Array.isArray(m)) m = {};
     var a = payMarks(propId).filter(function (x) { return x !== no; }); if (on) a.push(no); m[propId] = a; return writeJSON(PAYMARK_KEY, m);
   }
   function matchTx(b, txs) { var code = normRef(b.no); for (var i = 0; i < txs.length; i++) { var t = txs[i]; if (t.amount === b.amount && normRef(t.ref).indexOf(code) >= 0) return t; } return null; }
   var PAY_ST = { var: "várja", parositva: "beérkezett, automatikusan párosítva", lejart: "lejárt, felszabadítva", kezi: "kézzel bejelölve" };
   function paymentRows(propId, tier, bookings, txs, marks) {
-    bookings = bookings || PAY_DEMO.map(function (b) { return { no: b.no, guest: b.guest, amount: b.amount, due: addDays(TODAY, b.due), from: addDays(TODAY, b.from), to: addDays(TODAY, b.to) }; });
+    bookings = bookings || PAY_DEMO.map(function (b) { return { no: b.no, guest: b.guest, amount: b.amount, due: addDays(TODAY, b.due), from: addDays(TODAY, b.from), to: addDays(TODAY, b.to) }; })
+      /* v23: a vendég ebben a böngészőben tett, fizetésre váró tesztfoglalásai (előleg + határidő a foglaláskor mentve) */
+      .concat(userBookings().filter(function (b) { return b.propId === propId && b.test && b.status === "fizetesre-var" && isDate(b.payBy) && typeof b.due === "number"; })
+        .map(function (b) { return { no: b.no, guest: "Tesztfoglalás (ebben a böngészőben)", amount: b.due, due: b.payBy, from: b.from, to: b.to, test: true }; }));
     txs = txs || BANK_DEMO.map(function (t) { return { id: t.id, date: addDays(TODAY, t.day), amount: t.amount, ref: t.ref, payer: t.payer }; });
     marks = marks || payMarks(propId);
     var auto = tier === "premium" || tier === "pro", used = {};
@@ -2012,7 +2207,8 @@
     TIERS: TIERS, TIER_NAMES: TIER_NAMES, PLAN_COLS: PLAN_COLS, PLAN_ROWS: PLAN_ROWS, planCol: planCol, planHas: planHas, dspec: dspec, PRICE_HIST: PRICE_HIST, priceHistory: priceHistory, low30: low30,
     PROMO_DEMO: PROMO_DEMO, PROMO_KEY: PROMO_KEY, PROMO_CODES: PROMO_CODES, PROMO_MIN_PCT: PROMO_MIN_PCT, PROMO_MONTH_MAX: PROMO_MONTH_MAX, LM_DAYS: LM_DAYS, promoList: promoList, checkPromo: checkPromo,
     verifyPromos: verifyPromos, verifiedPromos: verifiedPromos, bestPromo: bestPromo, validatePromoInput: validatePromoInput, savePromo: savePromo, cancelPromo: cancelPromo, newsletterList: newsletterList,
-    resultCmp: resultCmp, promoPct: promoPct, PAY_DEMO: PAY_DEMO, BANK_DEMO: BANK_DEMO, PAY_ST: PAY_ST, PAYMARK_KEY: PAYMARK_KEY, normRef: normRef, paymentRows: paymentRows, setPayMark: setPayMark, payMarks: payMarks
+    resultCmp: resultCmp, promoPct: promoPct, PAY_DEMO: PAY_DEMO, BANK_DEMO: BANK_DEMO, PAY_ST: PAY_ST, PAYMARK_KEY: PAYMARK_KEY, normRef: normRef, paymentRows: paymentRows, setPayMark: setPayMark, payMarks: payMarks,
+    BSTATE: BSTATE, payState: payState, nightStatus: nightStatus, hostBookings: hostBookings, unitFreeRooms: unitFreeRooms, unitMealPrice: unitMealPrice, BOARD_KEYS: BOARD_KEYS
   };
   if (typeof module !== "undefined" && module.exports) module.exports = SH; else root.SH = SH;
 })(typeof window !== "undefined" ? window : globalThis);

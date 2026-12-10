@@ -647,11 +647,12 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
     var p = x.p; if(!p.multi || st.mode!=="datum") return "";
     var sp = x.sp, pick = st.upick[p.id];
     var fitIds = sp.options.filter(function(o){ return o.units.length===1; }).map(function(o){ return o.units[0]; });
-    var h = '<div class="ulist"><span class="lbl"><span class="ucount" data-ucount="'+p.id+'">'+sp.unitCount+' egység, '+sp.freeCount+' szabad</span>'+(fitIds.length>1 ? ', válassz egyet:' : '')+'</span><div class="wins">';
+    var h = '<div class="ulist"><span class="lbl"><span class="ucount" data-ucount="'+p.id+'">'+(p.hotel ? sp.unitCount+' szobatípus, '+sp.freeCount+' szabad' : sp.unitCount+' egység, '+sp.freeCount+' szabad')+'</span>'+(fitIds.length>1 ? ', válassz egyet:' : '')+'</span><div class="wins">';
     sp.units.forEach(function(ui){
       var u = ui.unit, opt = sp.options.filter(function(o){ return o.units.length===1 && o.units[0]===u.id; })[0];
-      if(opt) h += '<button type="button" class="win" data-unit="'+p.id+'|'+u.id+'" aria-pressed="'+(pick===u.id?"true":"false")+'"><b>'+S.esc(u.name)+'</b><span>'+u.maxGuests+' fő, '+S.ft(opt.total)+'</span></button>';
-      else h += '<span class="uo" data-ustate="'+(ui.free?"szabad":"foglalt")+'" data-uid="'+u.id+'"><b>'+S.esc(u.name)+'</b>'+(!ui.free ? "foglalt" : !ui.match ? "nincs meg a kért felszereltség" : !ui.fits ? "legfeljebb "+u.maxGuests+" fő" : "nem foglalható így")+'</span>';
+      var rn = p.hotel && ui.rooms != null ? (ui.rooms ? ', '+ui.rooms+' szoba szabad' : '') : '';
+      if(opt) h += '<button type="button" class="win" data-unit="'+p.id+'|'+u.id+'" data-free-rooms="'+(ui.rooms == null ? '' : ui.rooms)+'" aria-pressed="'+(pick===u.id?"true":"false")+'"><b>'+S.esc(u.name)+'</b><span>'+u.maxGuests+' fő, '+S.ft(opt.total)+rn+'</span></button>';
+      else h += '<span class="uo" data-ustate="'+(ui.free?"szabad":"foglalt")+'" data-uid="'+u.id+'"><b>'+S.esc(u.name)+'</b>'+(!ui.free ? (p.hotel ? "nincs szabad szoba" : "foglalt") : !ui.match ? "nincs meg a kért felszereltség" : !ui.fits ? "legfeljebb "+u.maxGuests+" fő" : "nem foglalható így")+'</span>';
     });
     h += '</div>';
     if(sp.combo) h += '<span class="lbl">Egy egységben nem fértek el, de együtt igen: <b>'+S.esc(S.unitNames(p, sp.best.units))+'</b></span>';
@@ -725,7 +726,7 @@ footer .wrap{padding-block:18px 28px;display:flex;justify-content:space-between;
     var dt = target || (st.mode==="datum" ? {from:st.from, to:st.to, units:null} : null);
     var dhref = S.esc(S.detailUrl(p, dt && dt.from, dt && dt.to, st.adults, st.children, dt && dt.units, curX()));
     var ddata = p.id+'|'+(dt ? dt.from+'|'+dt.to+'|'+(dt.units||[]).join(",") : '||');
-    var unitMeta = p.multi ? '<span>'+p.units.length+' lakóegység</span><span>összesen legfeljebb '+p.maxGuests+' fő</span>' : '<span>Legfeljebb '+p.maxGuests+' fő</span><span>'+p.rooms+' hálószoba</span>';
+    var unitMeta = p.hotel ? '<span data-hotel-meta>Hotel / panzió, '+p.roomTotal+' szoba, '+p.units.length+' szobatípus</span><span>egy szobában legfeljebb '+p.maxSingle+' fő</span>' : p.multi ? '<span>'+p.units.length+' lakóegység</span><span>összesen legfeljebb '+p.maxGuests+' fő</span>' : '<span>Legfeljebb '+p.maxGuests+' fő</span><span>'+p.rooms+' hálószoba</span>';
     /* v17: ha a szállásadó a videót a képsor első helyére tette, a kártya főképe a videó (állókép + lejátszás-jel) */
     var seq0 = S.lookSeq(p)[0], vpic = seq0 && typeof seq0 === "object" && seq0.video;
     var picIn = vpic ? '<video class="ph cardv" muted loop playsinline preload="none" poster="'+S.esc(seq0.poster)+'" data-src="'+S.esc(seq0.video)+'"></video><span class="vplay" aria-hidden="true"></span>'

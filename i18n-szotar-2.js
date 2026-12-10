@@ -30,6 +30,13 @@
     ["Csomag", "Plan", "Paket"],
     ["Akciók", "Offers", "Angebote"],
     ["Fizetések", "Payments", "Zahlungen"],
+    /* v23: hotel / panzió és foglalási állapotok (a felület többi új szövege egyelőre magyar) */
+    ["Naptár, foglalások", "Calendar, bookings", "Kalender, Buchungen"],
+    ["Szobatípusok", "Room types", "Zimmertypen"],
+    ["Szobatípusaink", "Our room types", "Unsere Zimmertypen"],
+    ["Szobatípus", "Room type", "Zimmertyp"],
+    ["Foglalva", "Booked (paid)", "Gebucht (bezahlt)"],
+    ["Függőben", "Pending", "Ausstehend"],
     ["Legnagyobb kedvezmény", "Biggest discount", "Größter Rabatt"],
     ["Szabad napok: iCal-ból átvéve", "Free dates: imported via iCal", "Freie Tage: per iCal übernommen"],
     ["Kérdés a szállásnak", "Ask the property", "Frage an die Unterkunft"],

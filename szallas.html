@@ -233,7 +233,12 @@ legend{font-family:var(--f-display);font-size:1.1rem;padding:0;margin-bottom:6px
 .cal-day.empty{background:transparent}
 .cal-day.free{background:var(--free-bg)}
 .cal-day.free:hover{box-shadow:inset 0 0 0 2px var(--free)}
-.cal-day.booked{background:var(--busy-bg);color:var(--busy);text-decoration:line-through;cursor:not-allowed}
+.cal-day.booked{background:var(--busy-bg) repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--busy) 22%, transparent) 5px 7px);color:var(--busy);text-decoration:line-through;cursor:not-allowed}
+.legend i.lg-busy{background:var(--busy-bg) repeating-linear-gradient(135deg, transparent 0 3px, var(--busy) 3px 4px)}
+.unit .rooms-n{font-weight:700;color:var(--free)}
+.unit .board{margin:0;padding:0;list-style:none;font-size:.9rem;display:grid;gap:2px}
+.unit .pic2{display:flex;gap:6px}
+.unit .pic2 img{width:96px;height:64px;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
 .cal-day.booked.checkout{text-decoration:none;cursor:pointer;box-shadow:inset 0 0 0 2px var(--free)}
 .cal-day.past{background:transparent;color:var(--muted);opacity:.5;cursor:default}
 .cal-day.today .n{text-decoration:underline}
@@ -716,7 +721,7 @@ html.embed .booking{margin-top:14px}
     for(var i=1;i<=p.rooms;i++) rooms.push({name:i + ". hálószoba", beds:(i===1 ? "franciaágy, 2 fő" : (i%2 ? "franciaágy, 2 fő" : "2 különálló ágy, 2 fő")), desc:i===1 ? "Saját fürdőszobával." : "Közös fürdőszobával."});
     return {
       lead: p.short,
-      about: [p.short, p.multi ? "A portán " + p.units.length + " külön lakóegység van, mindegyik saját árral és naptárral. Érkezéskor személyesen fogadunk." : "A házat egyben adjuk ki, egyszerre csak egy társaság van nálunk. Érkezéskor személyesen fogadunk, és szívesen adunk helyi tippeket.",
+      about: [p.short, p.hotel ? "Összesen " + p.roomTotal + " szobánk van, " + p.units.length + " szobatípusban; mindegyik típusnak saját ára és naptára van. Recepció érkezéskor." : p.multi ? "A portán " + p.units.length + " külön lakóegység van, mindegyik saját árral és naptárral. Érkezéskor személyesen fogadunk." : "A házat egyben adjuk ki, egyszerre csak egy társaság van nálunk. Érkezéskor személyesen fogadunk, és szívesen adunk helyi tippeket.",
               "Ez az oldal a Szabad Hétvége tesztjében ugyanazzal a sablonnal készült, mint a többi szállásé: a tartalom a szállásadóé, a foglalás és a fizetés is nála marad."],
       rooms: rooms, ntak: "MA00000000 (teszt)"
     };
@@ -805,8 +810,8 @@ html.embed .booking{margin-top:14px}
   $("#hero-place").textContent = p.village + ", " + p.region;
   $("#hero-title").textContent = p.name; $("#hero-lead").textContent = site.lead;
   if(HL !== "hu"){ var hlEl = $("#hero-lead"); hlEl.setAttribute("data-i18n-skip", ""); if(!htHas(HORIG.lead)) hlEl.setAttribute("lang", "hu"); }
-  $("#hero-facts").innerHTML = (p.multi ? "<span>" + p.units.length + " lakóegység, összesen " + p.maxGuests + " fő</span>" : "<span>Legfeljebb " + p.maxGuests + " fő</span>") +
-    "<span>" + p.rooms + " hálószoba, " + p.baths + " fürdő</span>" + (p.adultsOnly ? '<span class="adultbadge" id="hero-adult">Csak felnőtteknek, gyerekkel nem foglalható</span>' : (p.cribs ? '<span id="hero-cribs">' + p.cribs + ' babaágy</span>' : '') + (p.kidBeds ? '<span id="hero-kidbeds">' + p.kidBeds + ' gyerekágy</span>' : '')) + (p.ratingOk ? "<span id=\"hero-rating\">" + starsHtml(Math.round(p.rating * 10) / 10) + " " + p.rating.toFixed(1).replace(".",",") + " / 5, " + p.reviews + " ellenőrzött vendégvélemény</span>" : "<span id=\"hero-rating\">Értékelés nem elérhető (nem nálunk foglalható)</span>");
+  $("#hero-facts").innerHTML = (p.hotel ? "<span>Hotel / panzió, " + p.roomTotal + " szoba, " + p.units.length + " szobatípus</span>" : p.multi ? "<span>" + p.units.length + " lakóegység, összesen " + p.maxGuests + " fő</span>" : "<span>Legfeljebb " + p.maxGuests + " fő</span>") +
+    (p.hotel ? "" : "<span>" + p.rooms + " hálószoba, " + p.baths + " fürdő</span>") + (p.adultsOnly ? '<span class="adultbadge" id="hero-adult">Csak felnőtteknek, gyerekkel nem foglalható</span>' : (p.cribs ? '<span id="hero-cribs">' + p.cribs + ' babaágy</span>' : '') + (p.kidBeds ? '<span id="hero-kidbeds">' + p.kidBeds + ' gyerekágy</span>' : '')) + (p.ratingOk ? "<span id=\"hero-rating\">" + starsHtml(Math.round(p.rating * 10) / 10) + " " + p.rating.toFixed(1).replace(".",",") + " / 5, " + p.reviews + " ellenőrzött vendégvélemény</span>" : "<span id=\"hero-rating\">Értékelés nem elérhető (nem nálunk foglalható)</span>");
   $("#about").innerHTML = (unknownId ? '<p class="msg warn">A keresett szállás nem található, ezért a bemutató szállást mutatjuk.</p>' : "") + site.about.map(function(t, i){ return "<p" + hattr(HORIG.about[i]) + ">" + esc(t) + "</p>"; }).join("") +
     (HT && HL !== "hu" ? window.I18N.mtNote(HT, [HORIG.lead].concat(HORIG.about)) : "");
   $("#host-av").textContent = p.host.charAt(0); $("#host-name").textContent = p.host;
@@ -816,20 +821,33 @@ html.embed .booking{margin-top:14px}
   $("#stats").innerHTML = [[ft(p.basePrice) + (p.multi ? "-tól" : ""), p.multi ? "a legolcsóbb egység, hétköznap" : "alapár / éj hétköznap"], [wkTxt, wkDays ? "hétvégi éjszaka (" + wkDays + ")" : "nincs hétvégi felár"], [p.minNights + " éj", "minimum, hétvégén " + p.minWeekend], [ft(p.ifa), "idegenforgalmi adó / fő / éj"]]
     .map(function(x){ return "<div><b>" + x[0] + "</b><span>" + x[1] + "</span></div>"; }).join("");
 
+  /* v23: szobatípusonkénti ellátás-felár (reggeli, félpanzió), ha a szálláson be van kapcsolva */
+  function boardHtml(u){
+    if(!p.hotel) return "";
+    var it = S.BOARD_KEYS.filter(function(k){ return C.meals[k] && C.meals[k].on; }).map(function(k){ return '<li data-board="' + k + '">' + (k === "reggeli" ? "Reggelivel" : "Félpanzióval") + ': +' + ft(S.unitMealPrice(p, u, k)) + ' / fő / éj</li>'; });
+    return '<ul class="board" aria-label="Ellátás ebben a szobatípusban"><li>Csak szoba: ' + ft(u.basePrice) + '-tól / éj</li>' + it.join("") + '</ul>';
+  }
+  function pic2Html(u){ return p.hotel && u.img2 ? '<div class="pic2"><img src="' + esc(u.img2) + '" alt="' + esc(S.imgAlt(u.img2, u.name)) + '" loading="lazy" decoding="async" onerror="this.remove()"></div>' : ''; }
   /* lakóegységek (többegységes szállásnál ez váltja a szobalistát) */
   if(p.multi){
     $("#szobak").hidden = true; $("#egysegek").hidden = false;
-    var nav = $("#nav-szobak"); if(nav){ nav.href = "#egysegek"; nav.textContent = "Lakóegységek"; }
+    var nav = $("#nav-szobak"); if(nav){ nav.href = "#egysegek"; nav.textContent = p.hotel ? "Szobatípusok" : "Lakóegységek"; }
+    /* v23: hotel / panzió: a lakóegységek szobatípusok, darabszámmal */
+    if(p.hotel){
+      var ey = $("#egysegek .eyebrow"); if(ey) ey.textContent = "Szobatípusok";
+      $("#egysegek-t").textContent = "Szobatípusaink";
+      var ed = $("#egysegek-t").nextElementSibling; if(ed) ed.textContent = "Összesen " + p.roomTotal + " szoba, " + p.units.length + " szobatípusban. Mindegyik típusnak saját ára, felszereltsége és ellátás-felára van; egy foglalásban több típusból is választhattok.";
+    }
     $("#units").innerHTML = p.units.map(function(u){
       var pic = u.img ? S.photo(u.img, p.name + ": " + u.name, p, u.illus || "kulso") : S.illus(p, u.illus || "kulso");
       return '<article class="unit" data-unit-card="' + u.id + '"><div class="pic">' + pic + '</div><div class="in">' +
         '<span class="kind"' + hattr(uo(u, "kind")) + '>' + esc(u.kind) + '</span><h3' + hattr(uo(u, "name")) + '>' + esc(u.name) + '</h3>' +
-        '<p class="ufacts"><span>' + capTxt(u) + '</span><span>' + roomTxt(u) + '</span></p>' +
+        '<p class="ufacts"><span>' + capTxt(u) + '</span><span>' + roomTxt(u) + '</span>' + (p.hotel ? '<span class="rooms-n" data-room-count="' + u.count + '">' + u.count + ' szoba ebből a típusból</span>' : '') + '</p>' +
         '<p' + hattr(uo(u, "short")) + '>' + esc(u.short) + '</p>' + (u.sleep ? '<p class="hint" style="margin:0">Ágyak: <span' + hattr(uo(u, "sleep")) + '>' + esc(u.sleep) + '</span></p>' : '') +
         (HT && HT.has && HL !== "hu" && HORIG.units[u.id] ? window.I18N.mtNote(HT, [uo(u, "name"), uo(u, "kind"), uo(u, "short"), uo(u, "sleep")]) : '') +
-        '<div class="tags">' + amenTags(u) + '</div>' +
+        '<div class="tags">' + amenTags(u) + '</div>' + boardHtml(u) + pic2Html(u) +
         (u.extras.length ? '<p class="hint" style="margin:0">Kérhető: <span' + (HL === "hu" ? '' : ' data-i18n-skip') + '>' + esc(u.extras.map(function(id){ return p.EX[id].name; }).join(", ")) + '</span></p>' : '') +
-        '<div class="ufoot"><span class="from"><b>' + ft(u.basePrice) + '</b>-tól / éj</span><button type="button" class="btn small" data-choose="' + u.id + '">Ezt választom</button></div>' +
+        '<div class="ufoot"><span class="from"><b>' + ft(u.basePrice) + '</b>-tól / ' + (p.hotel ? 'szoba / ' : '') + 'éj</span>' + (p.sajatFoglalo ? '<button type="button" class="btn small" data-choose="' + u.id + '">Ezt választom</button>' : '<a class="btn small" href="' + esc(p.kulsoUrl) + '" target="_blank" rel="noopener" data-ext data-ext-unit="' + u.id + '">Foglalás a ' + (p.hotel ? 'hotel' : 'szállás') + ' oldalán <span aria-hidden="true">↗</span><span class="sr"> (új lapon nyílik)</span></a>') + '</div>' +
         '</div></article>';
     }).join("");
     var shared = p.units.reduce(function(acc, u, i){ return i ? acc.filter(function(k){ return u.amen.indexOf(k) >= 0; }) : u.amen.slice(); }, []);
@@ -1180,6 +1198,8 @@ html.embed .booking{margin-top:14px}
   function goBlock(x){ return !x.ok ? "" : agesMissing() ? "Add meg minden gyerek életkorát." : ""; }
   /* fizetési ütemterv a beállításból (S.paySchedule): részletek valós dátummal, a maradék a helyszínen.
      Átutalásnál a határidő az első részleté; ha az azonnali, akkor a megadott napok száma, legkésőbb az érkezés előtti nap. */
+  /* v23: a transferDue dátumként (a szállásadói Függőben állapot fizetési határideje) */
+  function payByDate(from, it){ if(it && !it.now) return it.due; var d = S.addDays(S.TODAY, PAY.transfer.days), lim = S.addDays(from, -1); if(d > lim) d = lim; return d < S.TODAY ? S.TODAY : d; }
   function transferDue(from, it){ if(it && !it.now) return S.hd(it.due); var d = S.addDays(S.TODAY, PAY.transfer.days), lim = S.addDays(from, -1); if(d > lim) d = lim; return d <= S.TODAY ? "ma" : S.hd(d); }
   function schedHtml(sc, paid, idp){
     var acc = 0;
@@ -1299,11 +1319,11 @@ html.embed .booking{margin-top:14px}
   function pickerHtml(){
     if(!p.multi) return "";
     var dates = B.from && B.to && B.to > B.from;
-    return '<fieldset style="margin-top:0" id="upick-fs"><legend>Lakóegység</legend><p class="hint" style="margin:0 0 8px">Egy vagy több egységet is kijelölhetsz; nagyobb társaság több egységet foglalhat egyszerre.</p><div class="upick">' +
+    return '<fieldset style="margin-top:0" id="upick-fs"><legend>' + (p.hotel ? 'Szobatípus' : 'Lakóegység') + '</legend><p class="hint" style="margin:0 0 8px">' + (p.hotel ? 'Egy vagy több szobatípusból is választhatsz (típusonként egy szoba); a dátum kiválasztása után látod, hány szoba szabad.' : 'Egy vagy több egységet is kijelölhetsz; nagyobb társaság több egységet foglalhat egyszerre.') + '</p><div class="upick">' +
       p.units.map(function(u){
-        var on = B.units.indexOf(u.id) >= 0, free = dates ? S.unitRangeFree(p, u, B.from, B.to) : null;
-        return '<label class="opt"><input type="checkbox" id="b-u-' + u.id + '" data-unit="' + u.id + '"' + (on ? " checked" : "") + '><span><b>' + esc(u.name) + '</b><small>' + capTxt(u) + ', ' + roomTxt(u) + '</small>' +
-          (dates ? '<small class="ust ' + (free ? "free" : "busy") + '">' + (free ? "Szabad a kiválasztott napokra" : "Foglalt a kiválasztott napokra") + '</small>' : '') +
+        var on = B.units.indexOf(u.id) >= 0, free = dates ? S.unitRangeFree(p, u, B.from, B.to) : null, nr = dates && p.hotel ? S.unitFreeRooms(p, u, B.from, B.to) : null;
+        return '<label class="opt"><input type="checkbox" id="b-u-' + u.id + '" data-unit="' + u.id + '"' + (on ? " checked" : "") + '><span><b>' + esc(u.name) + '</b><small>' + capTxt(u) + ', ' + roomTxt(u) + (p.hotel ? ', ' + u.count + ' szoba' : '') + '</small>' +
+          (dates ? '<small class="ust ' + (free ? "free" : "busy") + '"' + (p.hotel ? ' data-free-rooms="' + nr + '"' : '') + '>' + (p.hotel ? (free ? nr + ' szoba szabad a kiválasztott napokra' : 'Nincs szabad szoba a kiválasztott napokra') : free ? "Szabad a kiválasztott napokra" : "Foglalt a kiválasztott napokra") + '</small>' : '') +
           '</span><span class="amount">' + ft(u.basePrice) + '-tól</span></label>';
       }).join("") + '</div></fieldset>';
   }
@@ -1313,7 +1333,7 @@ html.embed .booking{margin-top:14px}
     var dogU = sel.filter(function(u){ return u.amen.indexOf("kutya") >= 0; });
     var exIds = []; sel.forEach(function(u){ u.extras.forEach(function(id){ if(exIds.indexOf(id) < 0) exIds.push(id); }); });
     var cap = B.units.length ? x.capacity || sel.reduce(function(a, u){ return a + u.maxGuests; }, 0) : p.maxGuests;
-    var h = '<h3>1. ' + (p.multi ? 'Lakóegység, időpont és létszám' : 'Időpont és létszám') + '</h3>' + pickerHtml() +
+    var h = '<h3>1. ' + (p.multi ? (p.hotel ? 'Szobatípus' : 'Lakóegység') + ', időpont és létszám' : 'Időpont és létszám') + '</h3>' + pickerHtml() +
       '<div class="grid four"' + (p.multi ? ' style="margin-top:14px"' : '') + '>' +
         '<div class="f"><label for="b-from">Érkezés</label><input type="date" id="b-from" min="' + S.firstBookable(p) + '" max="' + S.lastBookable(p) + '" value="' + B.from + '"></div>' +
         '<div class="f"><label for="b-to">Távozás</label><input type="date" id="b-to" min="' + S.addDays(B.from || S.TODAY, 1) + '" value="' + B.to + '"></div>' +
@@ -1324,7 +1344,7 @@ html.embed .booking{margin-top:14px}
       '<div class="calwrap"><div class="calnav"><button type="button" class="btn line small" id="cal-prev"' + (B.ym <= S.TODAY.slice(0,7) ? " disabled" : "") + ' aria-label="Előző hónap">‹ Előző</button>' +
       '<span class="hint">Az ár ezer forintban, éjszakánként' + (p.multi && B.units.length > 1 ? ', a kijelölt egységek együtt' : '') + '</span><button type="button" class="btn line small" id="cal-next" aria-label="Következő hónap">Következő ›</button></div>' +
       '<div class="cals" id="cals" data-units="' + B.units.join(",") + '">' + S.calendarHtml(p, B.ym, {from:B.from, to:B.to}, calUnits()) + S.calendarHtml(p, S.monthAdd(B.ym, 1), {from:B.from, to:B.to}, calUnits()) + '</div>' +
-      '<div class="legend"><span><i style="background:var(--free-bg)"></i>Szabad</span><span><i style="background:var(--busy-bg)"></i>Foglalt</span><span><i style="background:var(--honey)"></i>Kiválasztva</span></div></div>' +
+      '<div class="legend" id="guest-legend"><span><i style="background:var(--free-bg)"></i>Szabad</span><span><i class="lg-busy"></i><s>Foglalt</s> (nem választható)</span><span><i style="background:var(--honey)"></i>Kiválasztva</span></div></div>' +
       msgHtml() + smartHtml() + cribHtml() + kidHtml() + mealHtml() +
       '<fieldset><legend>Extrák</legend>' +
       (dogU.length ? '<label class="chk"><input type="checkbox" id="b-dog"' + (B.dog ? " checked" : "") + '><span>Kisállattal jövünk<small>' + ft(dogU[0].dogFee) + ' / éj' + (p.multi ? ', csak: ' + esc(dogU.map(function(u){ return u.name; }).join(", ")) : '') + '</small></span></label>' : '') +
@@ -1538,6 +1558,7 @@ html.embed .booking{margin-top:14px}
     var r = {no:S.bookingNo(p), propId:p.id, units:x.units.slice(), unitNames:S.unitNames(p, x.units), from:B.from, to:B.to, nights:x.nights, adults:B.adults, children:B.children, ages:B.ages.slice(), crib:cribsN(), cribFor:B.cribFor.slice(), kidBeds:kidN(), kidBedFor:B.kidFor.slice(), meal:B.meal, dog:B.dog,
       name:B.info.name.trim(), email:B.info.email.trim(), phone:String(B.info.phone || "").trim(), total:x.total, method:method, due:amt, paid:paidOk ? amt : 0, schedule:sc, cancel:cancelTxt(),
       status:paidOk || onsite ? "visszaigazolt" : "fizetesre-var", createdAt:new Date().toISOString(), test:true};
+    if(r.status === "fizetesre-var") r.payBy = payByDate(B.from, sc.items[0]);
     r.saved = S.saveBooking(r);
     B.result = r; B.step = 4; B.gate = false;
     render("#conf-no");
