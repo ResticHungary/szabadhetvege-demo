@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org https://cdnjs.cloudflare.com; media-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; worker-src 'none'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<script>
+/* keretezés elleni védelem (kattintás-eltérítés ellen): idegen eredetű keretben az oldal nem kattintható, csak egy
+   „Megnyitás új lapon” link látszik. A saját eredetű keret (a beállító felület előnézete) szabad. GitHub Pages-en
+   fejléc (frame-ancestors, X-Frame-Options) nem adható, a frame-ancestors meta-ban nem hat, ezért JS. */
+(function(){var w=window,d=document,L=location,ok=true;if(L.protocol==="file:")return;
+try{if(w.top!==w.self){ok=w.top.location.origin===L.origin&&w.parent.location.origin===L.origin;var ao=L.ancestorOrigins;if(ao)for(var i=0;i<ao.length;i++)if(ao[i]!==L.origin)ok=false}}catch(e){ok=false}
+if(ok)return;d.documentElement.classList.add("xfr");
+var s=d.createElement("style");s.textContent="html.xfr body>*:not(#xfr-cover){visibility:hidden!important}html.xfr body{overflow:hidden!important}#xfr-cover{position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;background:#fff;color:#17221D;font:16px/1.4 system-ui,sans-serif;text-align:center}#xfr-cover a{color:#1D4A42;font-weight:700}";(d.head||d.documentElement).appendChild(s);
+function block(e){var c=d.getElementById("xfr-cover");if(!c||!c.contains(e.target)){e.preventDefault();e.stopImmediatePropagation()}}
+["click","dblclick","auxclick","contextmenu","mousedown","mouseup","pointerdown","pointerup","touchstart","touchend","keydown","keypress","submit","input","change"].forEach(function(t){w.addEventListener(t,block,{capture:true,passive:false})});
+function cover(){if(d.getElementById("xfr-cover"))return;var c=d.createElement("div");c.id="xfr-cover";var p=d.createElement("p");p.textContent="Biztonsági okból ez az oldal más weboldalba ágyazva nem használható.";var a=d.createElement("a");a.href=L.href;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Megnyitás új lapon";c.appendChild(p);c.appendChild(a);d.body.appendChild(c)}
+if(d.body)cover();else d.addEventListener("DOMContentLoaded",cover)})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="i18n-szotar.js"></script>
+<script src="i18n-szotar-2.js"></script>
+<script src="i18n-forditasok.js"></script>
+<script src="i18n.js"></script>
+<link rel="alternate" hreflang="hu" href="ertekeles.html?lang=hu">
+<link rel="alternate" hreflang="en" href="ertekeles.html?lang=en">
+<link rel="alternate" hreflang="de" href="ertekeles.html?lang=de">
+<link rel="alternate" hreflang="x-default" href="ertekeles.html?lang=hu">
+<title>Értékelés a foglalás után</title>
+<meta name="description" content="Ellenőrzött vendégértékelés a Szabad Hétvége foglalón létrejött, lezárt foglalás után. Teszt-weboldal, kitalált adatokkal.">
+<link rel="stylesheet" href="fonts/betuk-irany.css">
+<script src="tema.js"></script>
+<style>
+[hidden]{display:none!important}
+:root{
+  --paper:#EDEFE6; --surface:#FBFBF7; --surface-2:#E2E6DA; --ink:#20271F; --muted:#59614F; --line:#CDD3C2;
+  --pine:#2E4934; --pine-ink:#F2F4EC; --honey:#B5711A; --honey-ink:#FFFFFF; --honey-soft:#F4E4C9;
+  --free:#2F6E3E; --free-bg:#DCEBD8; --busy:#8E2F45; --busy-bg:#EBD3D8; --warn:#7E5408; --warn-bg:#F5E7C6;
+  --focus:#1F63C9;
+  --f-display:"Young Serif", Georgia, "Times New Roman", serif;
+  --f-body:"Karla", "Segoe UI", system-ui, -apple-system, sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --paper:#131611; --surface:#1B1F18; --surface-2:#252B21; --ink:#ECEEE5; --muted:#A4AC98; --line:#343C2E;
+  --pine:#1F3324; --pine-ink:#EEF2E8; --honey:#E3A54E; --honey-ink:#1E1404; --honey-soft:#3A2B14;
+  --free:#86CF94; --free-bg:#1C3322; --busy:#EE97AA; --busy-bg:#3B1D25; --warn:#E9C06A; --warn-bg:#382B10;
+  --focus:#86B6FF; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --paper:#131611; --surface:#1B1F18; --surface-2:#252B21; --ink:#ECEEE5; --muted:#A4AC98; --line:#343C2E;
+  --pine:#1F3324; --pine-ink:#EEF2E8; --honey:#E3A54E; --honey-ink:#1E1404; --honey-soft:#3A2B14;
+  --free:#86CF94; --free-bg:#1C3322; --busy:#EE97AA; --busy-bg:#3B1D25; --warn:#E9C06A; --warn-bg:#382B10;
+  --focus:#86B6FF; color-scheme:dark }
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.55;overflow-x:hidden}
+h1,h2,h3{font-family:var(--f-display);font-weight:400;line-height:1.2;margin:0;text-wrap:balance}
+h1{font-size:clamp(1.6rem, 4vw, 2.2rem)}
+h2{font-size:1.35rem}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:4px}
+.wrap{max-width:900px;margin:0 auto;padding-inline:max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right))}
+.muted{color:var(--muted)}
+.hint{font-size:.88rem;color:var(--muted)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.top{background:var(--pine);color:var(--pine-ink)}
+.top .wrap{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;padding-block:14px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand .mono{width:38px;height:38px;border-radius:10px;background:var(--honey);color:var(--honey-ink);display:grid;place-items:center;font-family:var(--f-display);flex:none}
+.brand b{font-family:var(--f-display);font-weight:400;font-size:1.2rem;display:block}
+.brand small{opacity:.8}
+.toplinks{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.92rem}
+.toplinks a{color:inherit;text-underline-offset:3px}
+main{padding-block:24px 40px}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-top:16px;min-width:0}
+.btn{font:inherit;font-weight:700;border:0;border-radius:999px;padding:9px 18px;min-height:44px;cursor:pointer;background:var(--honey);color:var(--honey-ink);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center}
+.btn:hover{filter:brightness(1.06)}
+.btn.line{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.btn.small{padding:5px 12px;min-height:36px;font-size:.9rem}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.msg{border-radius:10px;padding:12px 14px;margin-top:14px;font-size:.95rem}
+.msg.warn{background:var(--warn-bg);border:1px solid var(--warn)}
+.msg.bad{background:var(--busy-bg);border:1px solid var(--busy)}
+.msg.ok{background:var(--free-bg);border:1px solid var(--free)}
+.testflag{display:inline-block;background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn);font-weight:700;font-size:.8rem;letter-spacing:.04em;text-transform:uppercase;border-radius:6px;padding:2px 8px}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;font-size:.95rem;margin:10px 0 0}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;font-weight:700;overflow-wrap:anywhere}
+.f{display:flex;flex-direction:column;gap:4px;min-width:0;margin-top:12px}
+.f label,.lbl{font-size:.88rem;font-weight:700}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--surface);border:1.5px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px;width:100%;min-width:0}
+textarea{min-height:110px;resize:vertical}
+[aria-invalid="true"]{border-color:var(--busy)!important;background:var(--busy-bg)}
+.ferr{color:var(--busy);font-size:.88rem;font-weight:700;margin:2px 0 0}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+legend{padding:0}
+.stars{--v:5;display:inline-block;letter-spacing:1px;line-height:1;background:linear-gradient(90deg, var(--honey) calc(var(--v) / 5 * 100%), color-mix(in srgb, var(--muted) 35%, transparent) 0);-webkit-background-clip:text;background-clip:text;color:transparent}
+.verified{color:var(--free);font-weight:700;font-size:.88rem}
+.reply{margin-top:10px;padding:8px 12px;border-left:3px solid var(--honey);background:var(--surface-2);border-radius:0 8px 8px 0;font-size:.93rem;overflow-wrap:anywhere}
+.reply p{margin:4px 0 0}
+blockquote{margin:8px 0 0;overflow-wrap:anywhere}
+footer.site{border-top:1px solid var(--line);padding-block:18px 28px;font-size:.88rem;color:var(--muted)}
+@media (prefers-reduced-motion: reduce){ *,*::before,*::after{animation:none!important;transition:none!important} }
+/* csillagválasztó: rádiógombok, a címke a csillag; a kijelölésig minden csillag kitöltve */
+.cats{display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 250px), 1fr));gap:4px 20px;margin-top:6px}
+.cat{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.cat legend{float:left;font-weight:700;font-size:.95rem;padding:0;margin:0}
+.starpick{display:inline-flex;gap:2px;position:relative}
+.starpick label{font-size:1.6rem;line-height:1;cursor:pointer;color:color-mix(in srgb, var(--muted) 45%, transparent);padding:4px 3px;min-width:34px;min-height:40px;display:inline-grid;place-items:center;border-radius:6px}
+.starpick input:focus-visible + label{outline:3px solid var(--focus);outline-offset:1px}
+.starpick label.on{color:var(--honey)}
+.cat .ferr{flex-basis:100%}
+.blist{list-style:none;margin:0;padding:0}
+.blist li{border-top:1px solid var(--line);padding:12px 0;display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:space-between;align-items:center}
+.blist li:first-child{border-top:0}
+.sim{border-style:dashed}
+.sim .acts .btn{white-space:normal}
+</style>
+<link rel="stylesheet" href="irany.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand"><span class="mono" aria-hidden="true">SzH</span><span><b>Szabad Hétvége</b><small>Értékelés a foglalás után. Teszt, kitalált adatokkal.</small></span></div>
+    <nav class="toplinks" aria-label="Kapcsolódó oldalak"><a href="./">Főoldal</a><a href="kereses.html">Kereső</a><a href="ertekeles.html" id="to-mine">Foglalásaim</a></nav><span id="lang-slot"></span><span id="tema-slot"></span>
+  </div>
+</header>
+<main class="wrap" id="main" tabindex="-1">
+  <h1 id="title">Értékelés</h1>
+  <div id="app"><p class="hint">Betöltés…</p></div>
+</main>
+<footer class="site"><div class="wrap">Szabad Hétvége, teszt-weboldal. Élesben az értékelő linket e-mailben kapja meg a vendég a távozás után; itt a link a foglalás visszaigazolásán és a Foglalásaim listán érhető el. A dátum-szimuláció csak a tesztben van. <a href="moderacio.html" id="foot-mod">Moderáció (belső)</a></div></footer>
+
+<script src="data.js"></script>
+<script>
+(function(){
+  "use strict";
+  var S = window.SH, $ = function(s){ return document.querySelector(s); };
+  if(!S){ document.getElementById("app").textContent = "A data.js nem töltődött be."; return; }
+  var esc = S.esc;
+  var params = {};
+  try { new URLSearchParams(location.search).forEach(function(v,k){ params[k] = v; }); } catch(e) {}
+  var no = params.foglalas || "", token = params.token || "";
+  var F = {cats:{}, text:"", name:""}, ERR = {}, sent = false;
+  function stars(v){ v = Number(v) || 0; return '<span class="stars" style="--v:' + v + '" role="img" aria-label="' + esc(String(v).replace(".", ",")) + ' / 5 csillag">★★★★★</span>'; }
+  var ST = {visszaigazolt:"visszaigazolt", "fizetesre-var":"fizetésre vár"};
+
+  /* ---------- Foglalásaim (link nélkül) ---------- */
+  function listView(){
+    document.title = "Foglalásaim"; $("#title").textContent = "Foglalásaim";
+    var L = S.userBookings().slice().reverse();
+    var h = '<p class="muted" style="max-width:66ch">A tesztfoglalásaid ebben a böngészőben. Értékelni a visszaigazolt foglalás után lehet, a távozást követő ' + S.REV_DAYS + ' napban, foglalásonként egyszer. Élesben az értékelő linket e-mailben küldjük.</p>';
+    if(!L.length) return h + '<div class="box"><p style="margin:0">Még nincs tesztfoglalás ebben a böngészőben. <a href="kereses.html">Foglalj a keresőben</a>, és a visszaigazolás után itt is megjelenik.</p></div>';
+    return h + '<div class="box"><ul class="blist" id="blist">' + L.map(function(b){
+      var p = S.getProp(b.propId), rv = S.reviewOf(b.no), el = S.reviewEligibility(b.no, S.reviewToken(b.no));
+      var st = rv ? "Értékelve" : el.ok ? "Most értékelhető, " + S.hd(el.last) + "-ig" : el.code === "korai" ? "Értékelhető a távozás után" : el.code === "lejart" ? "Az értékelés határideje lejárt" : el.code === "kulso" ? "Nem értékelhető (nem nálunk foglalható)" : el.code === "nemvisszaigazolt" ? "Nem értékelhető (nincs visszaigazolva)" : "";
+      return '<li data-no="' + esc(b.no) + '"><span><b>' + esc(p ? p.name : b.propId) + '</b><br><span class="muted">' + S.hrange(b.from, b.to) + ', ' + S.diffDays(b.from, b.to) + ' éj · ' + esc(b.no) + (b.status ? ' · ' + esc(ST[b.status] || b.status) : '') + '</span><br><span class="hint">' + esc(st) + '</span></span>' +
+        (el.code === "kulso" || el.code === "nincs" ? '' : '<a class="btn small line" href="' + esc(S.reviewUrl(b.no)) + '">Értékelő link (teszt)</a>') + '</li>';
+    }).join("") + '</ul></div>';
+  }
+
+  /* ---------- egy foglalás értékelése ---------- */
+  function catHtml(c){
+    var k = c[0], v = F.cats[k] || 0, er = ERR[k];
+    var h = '<fieldset class="cat" data-catpick="' + k + '"' + (er ? ' aria-describedby="e-' + k + '"' : '') + '><legend>' + esc(c[1]) + '</legend><span class="starpick">';
+    for(var i = 1; i <= 5; i++) h += '<input class="sr" type="radio" name="c-' + k + '" id="c-' + k + '-' + i + '" value="' + i + '"' + (v === i ? ' checked' : '') + '><label for="c-' + k + '-' + i + '"' + (i <= v ? ' class="on"' : '') + '><span aria-hidden="true">★</span><span class="sr">' + i + ' csillag</span></label>';
+    return h + '</span>' + (er ? '<p class="ferr" id="e-' + k + '">' + esc(er) + '</p>' : '') + '</fieldset>';
+  }
+  function reviewCard(r){
+    return '<article class="box" id="my-review" data-rev="' + esc(r.id) + '"><div>' + stars(r.score) + ' <b>' + (Number(r.score) || 0).toFixed(1).replace(".", ",") + '</b></div><blockquote>„' + esc(r.text) + '”</blockquote>' +
+      '<p class="hint" style="margin:8px 0 0"><b style="color:var(--ink)">' + esc(r.who) + '</b><br><span class="verified">✓ ' + esc(S.stayLabel(r)) + '</span></p>' +
+      '<ul class="hint" style="margin:8px 0 0;padding-left:18px">' + S.REVIEW_CATS.map(function(c){ return '<li>' + esc(c[1]) + ': ' + esc(r.cats[c[0]]) + ' / 5</li>'; }).join("") + '</ul>' +
+      (r.reply ? '<div class="reply"><b>A szállásadó válasza</b> <span class="muted">(' + esc(S.fullDate(r.reply.at)) + ')</span><p>' + esc(r.reply.text) + '</p></div>' : '') +
+      (r.removed ? '<p class="msg warn">Ezt az értékelést a Szabad Hétvége eltávolította: ' + esc(S.pairLabel(S.REMOVE_REASONS, r.report.decision.reason)) + '.</p>' : '') + '</article>';
+  }
+  function oneView(){
+    var e = S.reviewEligibility(no, token), b = e.booking, p = e.prop || (b && S.getProp(b.propId));
+    document.title = "Értékelés" + (p ? ": " + p.name : ""); $("#title").textContent = p ? "Milyen volt: " + p.name + "?" : "Értékelés";
+    if(e.code === "nincs" || e.code === "token") return '<p class="msg bad" id="rv-msg" data-code="' + e.code + '">' + esc(e.msg) + '</p><p><a href="ertekeles.html">Vissza a foglalásaimhoz</a></p>';
+    var h = '<div class="box"><span class="testflag">Teszt</span><dl class="kv"><dt>Szállás</dt><dd>' + esc(p ? p.name : b.propId) + '</dd><dt>Időpont</dt><dd>' + S.hrange(b.from, b.to) + ', ' + S.diffDays(b.from, b.to) + ' éj</dd><dt>Foglalási szám</dt><dd>' + esc(b.no) + '</dd><dt>Állapot</dt><dd>' + esc(ST[b.status] || b.status || "") + '</dd>' +
+      (e.code !== "kulso" ? '<dt>Értékelhető</dt><dd>' + S.hd(S.addDays(b.to, 1)) + ' – ' + S.hd(e.last) + '</dd>' : '') + '</dl></div>';
+    if(e.code !== "kulso"){
+      var sim = e.today !== S.TODAY;
+      h += '<div class="box sim" id="sim"><h2>Teszt: dátum-szimuláció</h2><p class="hint" style="margin:4px 0 0">Élesben az értékelő link csak a távozás után működik. A teszthez itt „átugorhatod” a dátumot (csak ennél a foglalásnál, csak ebben a böngészőben).</p>' +
+        '<p style="margin:8px 0 0">Mai nap a szimulációban: <b id="sim-today">' + S.hd(e.today) + '</b>' + (sim ? ' <span class="hint">(valójában ' + S.hd(S.TODAY) + ')</span>' : '') + '</p>' +
+        '<div class="acts"><button type="button" class="btn small" data-sim="1" id="sim-left">Tegyük fel, hogy a vendég már távozott</button><button type="button" class="btn small line" data-sim="14" id="sim-14">Ugrás a távozás utáni 14. napra</button><button type="button" class="btn small line" data-sim="15" id="sim-15">Ugrás a 15. napra (lejárt)</button>' + (sim ? '<button type="button" class="btn small line" data-sim="0" id="sim-real">Vissza a valódi mai napra</button>' : '') + '</div></div>';
+    }
+    if(e.code === "mar"){
+      return h + (sent ? '<p class="msg ok" id="rv-msg" data-code="kuldve" tabindex="-1"><b>Köszönjük, az értékelésed megjelent</b> a szállás oldalán, „Ellenőrzött vendég” jelöléssel. Beküldés után nem szerkeszthető.</p>' : '<p class="msg warn" id="rv-msg" data-code="mar">' + esc(e.msg) + '</p>') +
+        reviewCard(e.review) + '<p><a href="szallas.html?szallas=' + encodeURIComponent(b.propId) + '#ertekelesek" id="to-prop">Megnézem a szállás oldalán</a></p>';
+    }
+    if(!e.ok) return h + '<p class="msg warn" id="rv-msg" data-code="' + e.code + '">' + esc(e.msg) + '</p>';
+    var nE = Object.keys(ERR).length;
+    return h + '<form class="box" id="rv-form" novalidate><h2>Az értékelésed</h2><p class="hint" style="margin:4px 0 0">Foglalásonként egyszer értékelhetsz, ' + S.hd(e.last) + '-ig. Beküldés után nem szerkeszthető. A szállásadó nem törölheti, de egyszer nyilvánosan válaszolhat rá.</p>' +
+      (nE ? '<p class="msg bad" id="rv-errs" role="alert" tabindex="-1">Nézd át a jelölt mezőket (' + nE + ').</p>' : '') +
+      '<div class="cats">' + S.REVIEW_CATS.map(catHtml).join("") + '</div>' +
+      '<div class="f"><label for="rv-text">Milyen volt a szállás?</label><textarea id="rv-text" maxlength="1500"' + (ERR.text ? ' aria-invalid="true" aria-describedby="e-text"' : '') + '>' + esc(F.text) + '</textarea>' + (ERR.text ? '<p class="ferr" id="e-text">' + esc(ERR.text) + '</p>' : '<p class="hint" style="margin:0">Legalább 20 karakter. Kérjük, ne írj bele nevet, telefonszámot vagy más személyes adatot.</p>') + '</div>' +
+      '<div class="f"><label for="rv-name">Név (nem kötelező)</label><input id="rv-name" autocomplete="given-name" maxlength="60" value="' + esc(F.name) + '"><p class="hint" style="margin:0" id="rv-name-hint">Csak a keresztneved és a vezetékneved kezdőbetűje jelenik meg (például „Kovács Anna” → „Anna K.”). Üresen „Vendég”.</p></div>' +
+      '<div class="acts"><button type="submit" class="btn" id="rv-send">Értékelés beküldése</button></div></form>';
+  }
+  function render(focusSel){
+    $("#app").innerHTML = no ? oneView() : listView();
+    if(focusSel){ var f = document.querySelector(focusSel); if(f) f.focus(); }
+  }
+  function collect(){ var t = $("#rv-text"), n = $("#rv-name"); if(t) F.text = t.value; if(n) F.name = n.value; }
+  document.addEventListener("change", function(ev){
+    var t = ev.target; if(!t.name || t.name.indexOf("c-") !== 0) return;
+    var k = t.name.slice(2), v = +t.value; F.cats[k] = v; delete ERR[k];
+    var fs = t.closest("[data-catpick]"); Array.prototype.forEach.call(fs.querySelectorAll("label"), function(l, i){ l.classList.toggle("on", i < v); });
+    var er = fs.querySelector(".ferr"); if(er){ er.remove(); fs.removeAttribute("aria-describedby"); }
+  });
+  document.addEventListener("click", function(ev){
+    var b = ev.target.closest("[data-sim]"); if(!b) return;
+    var bk = S.bookingByNo(no); if(!bk) return; collect();
+    var k = +b.getAttribute("data-sim");
+    S.setSimToday(no, k ? S.addDays(bk.to, k) : null);
+    render("#" + b.id) ; if(!document.activeElement || document.activeElement === document.body){ var s = $("#sim-left"); if(s) s.focus(); }
+  });
+  document.addEventListener("submit", function(ev){
+    if(ev.target.id !== "rv-form") return; ev.preventDefault(); collect();
+    var r = S.submitReview(no, token, {cats:F.cats, text:F.text, name:F.name});
+    if(r.ok){ sent = true; ERR = {}; render("#rv-msg"); return; }
+    ERR = r.errs || {}; if(!r.errs){ render(); var m = document.createElement("p"); m.className = "msg bad"; m.id = "rv-msg"; m.setAttribute("role", "alert"); m.textContent = r.msg; $("#app").appendChild(m); return; }
+    var first = S.REVIEW_CATS.filter(function(c){ return ERR[c[0]]; })[0];
+    render(first ? "#c-" + first[0] + "-1" : ERR.text ? "#rv-text" : "#rv-errs");
+  });
+  render();
+})();
+</script>
+</body>
+</html>
