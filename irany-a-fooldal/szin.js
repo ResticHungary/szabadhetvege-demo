@@ -1,12 +1,12 @@
 /* Szabad Hétvége, főoldal-minta: színváltozat-kapcsoló (Robi, 2026-12-10). „Szín: 1 2 3 4 5 6” a fejlécben, a téma-kapcsoló előtt.
    A választás a <html data-szin> attribútumot állítja, és localStorage-ba kerül (try/catch: tár nélkül is működik, csak nem emlékszik).
-   Alapértelmezés: 1. A színek a szinek.css-ben vannak, ez a fájl csak a kapcsoló. A <head>-ben, a tema.js után töltődik. */
+   Alapértelmezés: 6 (szilva; Szilvi TG 39631 + Robi TG 39638, 2026-12-11). A színek a szinek.css-ben vannak, ez a fájl csak a kapcsoló. A <head>-ben, a tema.js után töltődik. */
 (function () {
   "use strict";
   var KEY = "szabad-hetvege-szin", d = document, root = d.documentElement, N = ["1", "2", "3", "4", "5", "6"];
   var NEV = { "1": "erdőzöld", "2": "petrol", "3": "papír (mostani)", "4": "éjkék", "5": "olíva", "6": "szilva" };
   var embed = /[?&](beagyazott|embed)=1(&|$)/.test(location.search);
-  function read() { try { var q = /[?&]szin=([1-6])(&|$)/.exec(location.search); if (q) return q[1]; var v = localStorage.getItem(KEY); return N.indexOf(v) >= 0 ? v : "1"; } catch (e) { return "1"; } }
+  function read() { try { var q = /[?&]szin=([1-6])(&|$)/.exec(location.search); if (q) return q[1]; var v = localStorage.getItem(KEY); return N.indexOf(v) >= 0 ? v : "6"; } catch (e) { return "6"; } }
   function write(v) { try { localStorage.setItem(KEY, v); } catch (e) {} }
   var cur = read();
   function apply(v) {
