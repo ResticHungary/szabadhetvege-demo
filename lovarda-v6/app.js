@@ -23,7 +23,8 @@
       var t = localStorage.getItem(ADAT_KULCS);
       if (t) {
         var x = JSON.parse(t);
-        if (x && x.verzio === L.ADAT_VERZIO && Array.isArray(x.lovardak) && x.lovardak.length) {
+        // v6 / A4: a tárolt állapot csak egyező adat-verzió ÉS kiadás-bélyeg mellett marad; különben a minta szó nélkül újratöltődik
+        if (x && x.verzio === L.ADAT_VERZIO && x.kiadas === L.KIADAS && Array.isArray(x.lovardak) && x.lovardak.length) {
           T = x; T.lovardak.forEach(function (lv) { L.v4Kiegeszit(lv.adat); }); aktival(); return;
         }
       }
@@ -2130,29 +2131,17 @@
   }
 
   /* =================== v5 – 1. ütem felület: szerepkör-menük, beállítások, tagok, bértartó, oktató, lovász, ápoló, munkalovas =================== */
-  var UZENET_TIPUS = { rosszido: '☔ Rossz idő', utkozes: '⚠ Ütközés az ismétlődő foglalásban', napvege: '🌙 Nap végi összegző', visszajelzes: '📨 Óra utáni visszajelzés', atfoglalas: '↪ Átfoglalás',
-                      palyalezaras: '🚧 Pálya lezárva', feladat: '📋 Feladat', atadas: '🔁 Óra-átadás', szabadsag: '🌴 Szabadság', lemondasidij: '💳 Lemondási díj' };
+  var UZENET_TIPUS = { rosszido: '☔ Rossz idő', utkozes: '⚠ Ütközés az ismétlődő foglalásban', napvege: '🌙 Ma kimaradt', visszajelzes: '📨 Óra utáni visszajelzés', atfoglalas: '↪ Átfoglalás',
+                      palyalezaras: '🚧 Pálya lezárva', feladat: '📋 Feladat', atadas: '🔁 Óra-átadás', szabadsag: '🌴 Szabadság', lemondasidij: '💳 Lemondási díj',
+                      // v6 / A4: vezetői egy soros értesítések
+                      elmaradt: '⏰ Nem történt meg', almolas: '🧹 Almolás', jelzes: '🩺 Jelzés', kerelem: '✋ Kérelem', rendezetlen: '🧾 Rendezetlen óra' };
   /* A fülek a logikában rögzített szerepkör-menüből jönnek: minden szerepkör csak a saját menüjét látja. */
   function menuFulek(szerep, aktiv, act, db) {
     return fulek(L.szerepMenu(szerep).map(function (x) { var n = (db || {})[x[0]]; return [x[0], x[1] + (n ? ' (' + n + ')' : '')]; }), aktiv, act);
   }
   function menuben(szerep, ful) { return L.szerepMenu(szerep).some(function (x) { return x[0] === ful; }); }
   function aktivSzemelyzet(szerep) { return S.szemelyzet.filter(function (s) { return s.szerep === szerep && !s.torolve; }); }
-  /* v6 / A3: a teljes napi lista nem az értesítésben, hanem kattintásra nyílik. */
-  function teljesNapiLista(datum) {
-    var sorok = L.napiRutin(S, datum).sorok.map(function (r) { return { ido: r.ido, cim: r.cim, kesz: r.kesz }; })
-      .concat(L.napiFeladatok(S, datum).filter(function (x) { return !x.csakLista; }).map(function (x) { return { ido: x.ido, cim: x.cim, kesz: x.kesz }; }))
-      .sort(function (a, b) { return (a.ido || '99') < (b.ido || '99') ? -1 : (a.ido || '99') > (b.ido || '99') ? 1 : 0; });
-    var kesz = sorok.filter(function (x) { return x.kesz; }).length;
-    // v6 / A3-javítás: az értesítés csak darabszámot ad; a kivételek TÉTELESEN (box, jelzés leírása, óra neve) itt vannak
-    var kiv = L.napVegiKivetelek(S, datum, most()).tetelek;
-    return '<details class="teljes-lista kicsi"><summary>Teljes napi lista (' + kesz + ' / ' + sorok.length + ' kész)</summary>' +
-      (kiv.length ? '<p class="kicsi"><strong>Kivételek tételesen</strong></p><ul class="lista kivetel-lista">' + kiv.map(function (x) {
-        return '<li>' + esc((x.ido ? x.ido + ' ' : '') + x.cim) + '</li>';
-      }).join('') + '</ul><p class="kicsi"><strong>A napi lista</strong></p>' : '') + '<ul class="lista">' + sorok.map(function (x) {
-      return '<li>' + (x.kesz ? '✓ ' : '✗ ') + esc((x.ido ? x.ido + ' ' : '') + x.cim) + '</li>';
-    }).join('') + '</ul></details>';
-  }
+  /* v6 / A4: a vezetői értesítésben nincs napi lista (az a Feladatok nézetben van); a „Teljes napi lista” lenyíló megszűnt. */
   function uzenetPanel(kulcs) {
     var l = L.uzenetekNekem(S, kulcs).slice(0, 8);
     if (!l.length) return '';
@@ -2160,9 +2149,9 @@
     return '<section class="kartya uzenetek" id="uzenetek"><div class="sor-szet"><h2>🔔 Értesítések' + (uj ? ' (' + uj + ' új)' : '') + '</h2>' +
       (uj ? '<button type="button" class="gomb gomb-szellem gomb-kicsi" data-act="uzenetolvas">Mind olvasott</button>' : '') + '</div>' +
       '<ul class="lista">' + l.map(function (u) {
-        return '<li class="uzenet' + (u.olvasva ? '' : ' uj') + '" data-tipus="' + esc(u.tipus) + '"><div class="kicsi halvany">' + esc(UZENET_TIPUS[u.tipus] || u.tipus) +
-          (u.ido ? ' · ' + esc(idoSzoveg(u.ido)) : '') + '</div><div class="uzenet-szoveg">' + esc(u.szoveg) + '</div>' +
-          (u.tipus === 'napvege' && u.datum && kulcs === 'vezeto' ? teljesNapiLista(u.datum) : '') + '</li>';
+        // v6 / A4: a sürgős kiemelve, a rendeződött „rendezve” jelöléssel (nem tűnik el)
+        return '<li class="uzenet' + (u.olvasva ? '' : ' uj') + (u.surgos ? ' surgos' : '') + (u.rendezve ? ' rendezve' : '') + '" data-tipus="' + esc(u.tipus) + '"><div class="kicsi halvany">' + esc(UZENET_TIPUS[u.tipus] || u.tipus) +
+          (u.ido ? ' · ' + esc(idoSzoveg(u.ido)) : '') + (u.rendezve ? ' · ✓ rendezve' : '') + '</div><div class="uzenet-szoveg">' + esc(u.szoveg) + '</div></li>';
       }).join('') + '</ul></section>';
   }
   function idoOpciokVeg(ertek) {
@@ -2188,8 +2177,10 @@
       '<div class="mezo-teljes"><label>Lóbeosztás</label><div class="radio-sor">' + radiok('loBeosztas', L.LO_BEOSZTAS, b.loBeosztas) + '</div></div>' +
       '<div><label for="be-tr">Trágyaszedés (naponként)</label><input id="be-tr" name="alomTragya" type="number" min="1" max="60" step="1" value="' + esc(c.tragya) + '"></div>' +
       '<div><label for="be-cs">Teljes almolás-csere (naponként)</label><input id="be-cs" name="alomCsere" type="number" min="1" max="60" step="1" value="' + esc(c.csere) + '"></div>' +
-      '<div><label for="be-nv">Nap végi összegző ideje</label><input id="be-nv" name="napVegeIdo" type="time" value="' + esc(b.napVegeIdo) + '"></div>' +
-      '<div><label for="be-nu">Ha nincs kivétel</label><select id="be-nu" name="napVegeUres">' + opciok(Object.keys(L.NAPVEGE_URES).map(function (k) { return { v: k, t: L.NAPVEGE_URES[k] }; }), L.beallitas(S, 'napVegeUres')) + '</select></div>' +
+      // v6 / A4: nap végi vezetői összegző nincs; helyette a két türelmi idő az egy soros értesítésekhez
+      '<div><label for="be-rg">Elmaradt feladat jelzése (perc a határidő után)</label><input id="be-rg" name="routine_grace_minutes" type="number" min="0" max="720" step="5" value="' + esc(L.beallitas(S, 'routine_grace_minutes')) + '"></div>' +
+      '<div><label for="be-sg">Rendezetlen óra jelzése (óra az óra vége után)</label><input id="be-sg" name="settlement_grace_hours" type="number" min="0" max="168" step="1" value="' + esc(L.beallitas(S, 'settlement_grace_hours')) + '"></div>' +
+      '<p class="mezo-teljes halvany kicsi">Nap végi összegző nincs: csak arról kapsz egy soros értesítést, ami baj, vagy ami nem történt meg (0 = azonnal a határidőnél).</p>' +
       '<div><label for="be-lh">Lemondási határidő (óra az óra előtt)</label><input id="be-lh" name="lemondasiHatarOra" type="number" min="0" max="168" step="1" value="' + esc(L.beallitas(S, 'lemondasiHatarOra')) + '"></div>' +
       '<p class="mezo-teljes halvany kicsi">Ezen belül a tanítvány (kiskorúnál a szülő) is lemondhatja az órát az óra kezdetéig, de a bérlet-alkalom levonódik (alkalmi óránál a díj rendezendő tétel lesz, amit elengedhetsz); ezt a lemondás előtt látja.</p>' +
       '<div><label for="be-ah">Óra-átadás határideje (óra az óra előtt)</label><input id="be-ah" name="atadasHatarOra" type="number" min="0" max="168" step="1" value="' + esc(L.beallitas(S, 'atadasHatarOra')) + '"></div>' +
@@ -2496,7 +2487,10 @@
     azonositoRendbe();
     // v5: időzített értesítések (ismétlődő foglalás ütközése, nap végi összegző): a demóban minden megjelenítéskor ellenőrizve
     var mm = most();
-    if (L.utkozesFigyelo(S, mm).length + L.napVegiErtesites(S, L.napHozzaad(MA, -1), mm).length + L.napVegiErtesites(S, MA, mm).length + L.atadasFigyelo(S, mm).length) ment();
+    // v6 / A4: a vezetői egy soros értesítések figyelője (elmaradt rutin, box-almolás, rendezetlen óra); a nap végi ellenőrzés
+    // már csak a dolgozói „Ma kimaradt” emlékeztetőt küldi
+    if (L.utkozesFigyelo(S, mm).length + L.napVegiErtesites(S, L.napHozzaad(MA, -1), mm).length + L.napVegiErtesites(S, MA, mm).length + L.atadasFigyelo(S, mm).length +
+        L.vezetoErtesitesFigyelo(S, mm).length) ment();
     fiokSor();
     var eng = engedettSzerepek();
     document.querySelectorAll('.szerepek button').forEach(function (b) {
@@ -3133,7 +3127,7 @@
       }
       case 'szabadsag': {
         if (v('datum') && v('datum') < MA) { UI.szabHiba = ['Múltbeli napra nem kérhető.']; break; }
-        var sk = L.szabadsagKer(S, { szemelyId: sajatSzemelyId(), datum: v('datum'), ig: v('ig') || '', tipus: v('tipus'), megjegyzes: v('megjegyzes') });
+        var sk = L.szabadsagKer(S, { szemelyId: sajatSzemelyId(), datum: v('datum'), ig: v('ig') || '', tipus: v('tipus'), megjegyzes: v('megjegyzes'), most: most() });
         UI.szabHiba = sk.ok ? [] : [sk.hiba];
         if (sk.ok) { ment(); toast('Elküldve a vezetőnek elfogadásra.'); }
         break;
@@ -3184,7 +3178,7 @@
       }
       case 'beallitas': {
         var bm = L.beallitasMent(S, { ablakTol: v('ablakTol'), ablakIg: v('ablakIg'), tanuloOktato: v('tanuloOktato'), loBeosztas: v('loBeosztas'),
-                                      alomTragya: v('alomTragya'), alomCsere: v('alomCsere'), napVegeIdo: v('napVegeIdo'), napVegeUres: v('napVegeUres'), lemondasiHatarOra: v('lemondasiHatarOra'), visszajelzesSablon: v('visszajelzesSablon'),
+                                      alomTragya: v('alomTragya'), alomCsere: v('alomCsere'), routine_grace_minutes: v('routine_grace_minutes'), settlement_grace_hours: v('settlement_grace_hours'), lemondasiHatarOra: v('lemondasiHatarOra'), visszajelzesSablon: v('visszajelzesSablon'),
                                       atadasHatarOra: v('atadasHatarOra'), elokeszitesOpcio: v('elokeszitesOpcio') || null,
                                       atadasRovidAblakOra: v('atadasRovidAblakOra'), atadasAblakZarasPerc: v('atadasAblakZarasPerc'), elokeszitesElottePerc: v('elokeszitesElottePerc') }, enV4());
         UI.beallHiba = bm.ok ? [] : bm.hibak;
@@ -3385,7 +3379,9 @@
         var jj = { id: ujId('j'), loId: v('loId'), kuldo: kuldo, kuldoNev: kulcsNev(kuldo), tipus: v('tipus'), surgosseg: surg, szoveg: v('szoveg'),
                    ido: L.ma() + 'T' + mostIdo(), allapot: 'nyitott', nyugtazva: {} };
         jj.cimzettek = L.jelzesCimzettek(S, kuldo, jj.loId, surg === 'sürgős');
-        S.jelzesek.push(jj); ment();
+        S.jelzesek.push(jj);
+        L.jelzesErtesites(S, jj, jj.ido); // v6 / A4: egészségügyi vagy sürgős jelzés: azonnal egy sor a vezetőnek
+        ment();
         toast('Jelzés elküldve: ' + jj.cimzettek.map(kulcsNev).join(', ') + (surg === 'sürgős' ? ' (hangjelzéssel; élesben push + SMS).' : '.')); break;
       }
       case 'foglal': {
