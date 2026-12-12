@@ -2401,7 +2401,7 @@
      A vezető összegzője legfeljebb kb. 300, a dolgozó „Ma kimaradt” üzenete legfeljebb kb. 200 karakter. A lejárt rutin és a
      kimaradt feladat csoportonként DARABSZÁMMAL (1-2 tételnél név szerint), név szerint csak az egészségügyi jelzés és a kérelem;
      a tételes lista a „Teljes napi lista” lenyitóban (vezető) és a dolgozó saját feladatlistájában marad. */
-  var VEZETO_ERTESITES_MAX = 300, DOLGOZO_ERTESITES_MAX = 200, NEVVEL_MAX = 2, NEV_HOSSZ_MAX = 45, SURGOS_NEV_MAX = 3;
+  var VEZETO_ERTESITES_MAX = 300, DOLGOZO_ERTESITES_MAX = 200, NEVVEL_MAX = 2, DOLGOZO_NEVVEL_MAX = 4, NEV_HOSSZ_MAX = 45, SURGOS_NEV_MAX = 3;
   var RUTIN_CSOPORTOK = [['etetes', 'etetés'], ['karam', 'karám'], ['egyeb', 'egyéb'], ['csere', 'almolás-csere'], ['tragya', 'trágyaszedés']];
   var DOLGOZO_CSOPORTOK = [['etetes', 'etetés'], ['karam', 'karám'], ['feladat', 'egyedi feladat'], ['keres', 'kérés'], ['egyeb', 'egyéb rutin'], ['almolas', 'almolás']];
   /* v6 / A3b: az „ebből” összegzés, ezért a box egyenként egy tétel (a lovász boxonként dolgozik); a korábbi napok rendezetlen
@@ -2439,9 +2439,12 @@
   }
   function lovaszNapVegeSzoveg(datum, l) {
     var fej = 'Ma kimaradt (' + datumSzoveg(datum) + '): ', veg = ' Ha megvolt, pipáld ki utólag.';
+    // v6 / A3c: a dolgozónál a névszerinti határ 4 tétel (a box egyenként), 5-től darabszám; ha a névsor nem fér 200 karakterbe,
+    // akkor is darabszám
     var n = egysegOsszeg(l);
-    if (n <= NEVVEL_MAX) {
-      return fej + n + ' tétel: ' + l.map(function (x) { return (x.ido ? x.ido + ' ' : '') + rovidNev(x.rovid || x.cim); }).join('; ') + '.' + veg;
+    if (n <= DOLGOZO_NEVVEL_MAX) {
+      var nevvel = fej + n + ' tétel: ' + l.map(function (x) { return (x.ido ? x.ido + ' ' : '') + rovidNev(x.rovid || x.cim); }).join('; ') + '.' + veg;
+      if (nevvel.length <= DOLGOZO_ERTESITES_MAX) return nevvel;
     }
     var cs = l.map(function (x) { return { csoport: dolgozoCsoport(x), db: x.db }; });
     return fej + n + ' tétel, ebből ' + csoportBontas(cs, DOLGOZO_CSOPORTOK, ['almolas']) + '. A tételek a ' + datumMelleknev(datum) + ' feladatlistádban.' + veg;
@@ -2803,7 +2806,8 @@
      rendezetlen óra. Kivétel nélkül: egy sor („Minden rendben, x/y feladat kész”) vagy semmi, a vezető beállítása szerint. */
   var NAPVEGE_URES = { egysor: 'Egy sor: „Minden rendben, x/y feladat kész”', semmi: 'Nincs értesítés' };
   var EGESZSEGUGYI_JELZESEK = ['Sántít', 'Nem evett', 'Sérülés', 'Kólika gyanú'];
-  var RUTIN_FELADAT_TIPUSOK = ['etetes', 'karamba'];
+  // v6 / A3c: a takarmány-kiegészítő (gyógyszer, ízületvédő, ásványi) kimaradása etetési kivétel, a vezetőnek látnia kell
+  var RUTIN_FELADAT_TIPUSOK = ['etetes', 'karamba', 'kiegeszito'];
   function napVegiKivetelek(S, datum, most) {
     var hatar = beallitas(S, 'napVegeIdo'), m = most || (datum + 'T' + hatar), ki = [], osszes = 0, kesz = 0;
     function rutin(ido, cim, k, tipus) {
