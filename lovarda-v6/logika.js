@@ -2401,9 +2401,19 @@
      A vezető összegzője legfeljebb kb. 300, a dolgozó „Ma kimaradt” üzenete legfeljebb kb. 200 karakter. A lejárt rutin és a
      kimaradt feladat csoportonként DARABSZÁMMAL (1-2 tételnél név szerint), név szerint csak az egészségügyi jelzés és a kérelem;
      a tételes lista a „Teljes napi lista” lenyitóban (vezető) és a dolgozó saját feladatlistájában marad. */
-  var VEZETO_ERTESITES_MAX = 300, DOLGOZO_ERTESITES_MAX = 200, NEVVEL_MAX = 2, NEV_HOSSZ_MAX = 45;
-  var RUTIN_CSOPORTOK = [['etetes', 'etetés'], ['karam', 'karám'], ['csere', 'almolás-csere'], ['tragya', 'trágyaszedés'], ['egyeb', 'egyéb']];
-  var DOLGOZO_CSOPORTOK = [['etetes', 'etetés'], ['karam', 'karám'], ['almolas', 'almolás'], ['feladat', 'egyedi feladat'], ['keres', 'kérés'], ['egyeb', 'egyéb rutin']];
+  var VEZETO_ERTESITES_MAX = 300, DOLGOZO_ERTESITES_MAX = 200, NEVVEL_MAX = 2, NEV_HOSSZ_MAX = 45, SURGOS_NEV_MAX = 3;
+  var RUTIN_CSOPORTOK = [['etetes', 'etetés'], ['karam', 'karám'], ['egyeb', 'egyéb'], ['csere', 'almolás-csere'], ['tragya', 'trágyaszedés']];
+  var DOLGOZO_CSOPORTOK = [['etetes', 'etetés'], ['karam', 'karám'], ['feladat', 'egyedi feladat'], ['keres', 'kérés'], ['egyeb', 'egyéb rutin'], ['almolas', 'almolás']];
+  /* v6 / A3b: az „ebből” összegzés, ezért a box egyenként egy tétel (a lovász boxonként dolgozik); a korábbi napok rendezetlen
+     órái (egy összevont kivétel-sor) is óránként számítanak. Ez adja a fej, a „Lejárt rutin: N” és a „Ma kimaradt: N” számát. */
+  function tetelEgyseg(x) {
+    if (x.forras === 'alom') return x.db || 1;
+    if ((x.fajta === 'rutin' && (x.csoport === 'csere' || x.csoport === 'tragya')) || (x.fajta === 'ora' && x.alfajta === 'korabbi')) return x.db || 1;
+    return 1;
+  }
+  function egysegOsszeg(l) { return l.reduce(function (s, x) { return s + tetelEgyseg(x); }, 0); }
+  /* „11-i”: a dátum-szöveg záró pontja helyett „-i” (dec. 11. → dec. 11-i) */
+  function datumMelleknev(datum) { return datumSzoveg(datum).replace(/\.\s*$/, '') + '-i'; }
   function alomRovid(tipus, kodok) { return ALOM_TIPUSOK[tipus] + ' ' + (kodok.length <= 3 ? kodok.join(', ') : kodok.length + ' box'); }
   /* Rutin-csoport: etetés (a takarmány-kiegészítő is), karám (ki és be), egyéb; az almolás-csere és a trágyaszedés a box-sorból jön. */
   function rutinCsoport(cim, tipus) {
@@ -2429,11 +2439,12 @@
   }
   function lovaszNapVegeSzoveg(datum, l) {
     var fej = 'Ma kimaradt (' + datumSzoveg(datum) + '): ', veg = ' Ha megvolt, pipáld ki utólag.';
-    if (l.length <= NEVVEL_MAX) {
-      return fej + l.length + ' tétel: ' + l.map(function (x) { return (x.ido ? x.ido + ' ' : '') + rovidNev(x.rovid || x.cim); }).join('; ') + '.' + veg;
+    var n = egysegOsszeg(l);
+    if (n <= NEVVEL_MAX) {
+      return fej + n + ' tétel: ' + l.map(function (x) { return (x.ido ? x.ido + ' ' : '') + rovidNev(x.rovid || x.cim); }).join('; ') + '.' + veg;
     }
     var cs = l.map(function (x) { return { csoport: dolgozoCsoport(x), db: x.db }; });
-    return fej + l.length + ' tétel, ebből ' + csoportBontas(cs, DOLGOZO_CSOPORTOK, ['almolas']) + '. A tételek a feladatlistádban.' + veg;
+    return fej + n + ' tétel, ebből ' + csoportBontas(cs, DOLGOZO_CSOPORTOK, ['almolas']) + '. A tételek a ' + datumMelleknev(datum) + ' feladatlistádban.' + veg;
   }
   function napVegiOsszegzo(S, datum) {
     var ki = [];
@@ -2851,32 +2862,48 @@
     // v6 / A3-javítás: soronként egy kivétel-fajta, kb. 300 karakterig. Név szerint csak az egészségügyi jelzés (a sürgős
     // elöl, és az mindig név szerint marad) és a kérelem; a lejárt rutin és a rendezetlen óra darabszámmal (1-2 rutinnál névvel).
     function f(fajta, al) { return k.tetelek.filter(function (x) { return x.fajta === fajta && (!al || x.alfajta === al); }); }
-    var jel = f('jelzes').filter(function (x) { return x.surgos; }).concat(f('jelzes').filter(function (x) { return !x.surgos; }));
+    // v6 / A3b: a sürgős jelzésből is legfeljebb 3 név („+N”), így a 300 karakter mindenre kemény korlát. Sürgős jelzésnél
+    // a sor: „Sürgős jelzés (S): név, név, név, +N; egyéb jelzés (T): név” — a sürgős elöl, a többi utána.
+    var surg = f('jelzes').filter(function (x) { return x.surgos; }), tobbi = f('jelzes').filter(function (x) { return !x.surgos; });
     var rutin = f('rutin'), oraMa = f('ora', 'ma').length, korabbi = (f('ora', 'korabbi')[0] || {}).db || 0, dij = f('ora', 'dij').length;
-    var nevesek = [{ cim: 'Egészségügyi jelzés', l: jel, min: jel.filter(function (x) { return x.surgos; }).length },
-                   { cim: 'Szabadság-kérelem', l: f('kerelem', 'szabadsag'), min: 0 },
-                   { cim: 'Óra-átadás, nincs átvevő', l: f('kerelem', 'atadas'), min: 0 }];
-    nevesek.forEach(function (n) { n.mutat = n.l.length; });
-    function nevSor(n) {
-      if (!n.l.length) return '';
-      if (!n.mutat) return n.cim + ': ' + n.l.length + '.';
-      var rejt = n.l.length - n.mutat;
-      return n.cim + (n.l.length > 1 ? ' (' + n.l.length + ')' : '') + ': ' + n.l.slice(0, n.mutat).map(function (x) { return rovidNev(x.rovid || x.cim); }).join(', ') +
-        (rejt ? ', +' + rejt + ' további' : '') + '.';
+    // a „Sürgős jelzés” sorban a név mellől a „(sürgős)” elmarad (a sor címe mondja)
+    function nevek(l, db, vege) {
+      return l.slice(0, db).map(function (x) { return rovidNev(String(x.rovid || x.cim).replace(/ \(sürgős\)$/, '')); }).join(', ') +
+        (l.length > db ? ', +' + (l.length - db) + ' ' + vege : '');
     }
-    var rutinSor = !rutin.length ? '' : 'Lejárt rutin: ' + rutin.length + (rutin.length <= NEVVEL_MAX
+    function lista(cim, l, db, vege) {
+      if (!l.length) return '';
+      if (!db) return cim + ': ' + l.length;
+      return cim + (l.length > 1 ? ' (' + l.length + ')' : '') + ': ' + nevek(l, db, vege || 'további');
+    }
+    var nevesek = [{ l: tobbi, min: 0 }, { l: surg, min: Math.min(surg.length, 1) },
+                   { l: f('kerelem', 'szabadsag'), min: 0 }, { l: f('kerelem', 'atadas'), min: 0 }];
+    nevesek.forEach(function (n) { n.mutat = n.l.length; });
+    nevesek[1].mutat = Math.min(surg.length, SURGOS_NEV_MAX);
+    function jelSor() {
+      if (!surg.length) return tobbi.length ? lista('Egészségügyi jelzés', tobbi, nevesek[0].mutat) + '.' : '';
+      // ha a sürgősből nem fér ki minden név, a darabszám a „+N sürgős”-ből adódik (a címben nincs külön szám); a nem sürgős
+      // jelzés névvel „; egyéb jelzés (T): …”, csak darabszámmal „, +T egyéb”
+      var sm = nevesek[1].mutat, tm = nevesek[0].mutat;
+      var eleje = sm < surg.length ? 'Sürgős jelzés: ' + nevek(surg, sm, 'sürgős') : lista('Sürgős jelzés', surg, sm);
+      return eleje + (!tobbi.length ? '' : tm ? '; ' + lista('egyéb jelzés', tobbi, tm) : ', +' + tobbi.length + ' egyéb') + '.';
+    }
+    var rutinDb = egysegOsszeg(rutin);
+    var rutinSor = !rutin.length ? '' : 'Lejárt rutin: ' + rutinDb + (rutinDb <= NEVVEL_MAX
       ? ', ' + rutin.map(function (x) { return (x.ido ? x.ido + ' ' : '') + rovidNev(x.rovid || x.cim); }).join('; ')
       : ', ebből ' + csoportBontas(rutin, RUTIN_CSOPORTOK, ['csere', 'tragya'])) + '.';
     var oraReszek = (oraMa ? [oraMa + ' ma'] : []).concat(korabbi ? [korabbi + ' korábbi napokról'] : []);
     var oraSor = (oraReszek.length ? 'Rendezetlen óra: ' + oraReszek.join(', ') : '') + (dij ? (oraReszek.length ? '; nyitott lemondási díj: ' : 'Nyitott lemondási díj: ') + dij : '');
     function szoveg() {
-      return [fej + k.tetelek.length + ' kivétel.', nevSor(nevesek[0]), rutinSor, nevSor(nevesek[1]), nevSor(nevesek[2]), oraSor ? oraSor + '.' : '']
-        .filter(Boolean).join('\n');
+      var sz2 = nevesek[2].l.length ? lista('Szabadság-kérelem', nevesek[2].l, nevesek[2].mutat) + '.' : '';
+      var at = nevesek[3].l.length ? lista('Óra-átadás, nincs átvevő', nevesek[3].l, nevesek[3].mutat) + '.' : '';
+      return [fej + egysegOsszeg(k.tetelek) + ' kivétel.', jelSor(), rutinSor, sz2, at, oraSor ? oraSor + '.' : ''].filter(Boolean).join('\n');
     }
-    // a korláton túl előbb az óra-átadás, aztán a szabadság-kérelem, végül a nem sürgős jelzés neve marad ki („+N további”)
+    // a korláton túl előbb az óra-átadás, aztán a szabadság-kérelem, aztán a nem sürgős jelzés neve marad ki (darabszám marad);
+    // ha még így is hosszú, a sürgős nevek is fogynak, de a legelső (legsürgősebb) mindig név szerint marad
     var sz = szoveg();
     while (sz.length > VEZETO_ERTESITES_MAX) {
-      var n = [nevesek[2], nevesek[1], nevesek[0]].filter(function (x) { return x.mutat > x.min; })[0];
+      var n = [nevesek[3], nevesek[2], nevesek[0], nevesek[1]].filter(function (x) { return x.mutat > x.min; })[0];
       if (!n) break;
       n.mutat--;
       sz = szoveg();
@@ -2887,7 +2914,7 @@
     var k = napVegiKivetelek(S, datum, most), sz = vezetoOsszegzoSzoveg(S, datum, k);
     if (!sz) return null;
     var u = uzenetKuld(S, 'vezeto', 'napvege', sz, most, 'napvege:' + datum + ':vezeto');
-    if (u) { u.datum = datum; u.kivetelDb = k.tetelek.length; }
+    if (u) { u.datum = datum; u.kivetelDb = egysegOsszeg(k.tetelek); }
     return u;
   }
 
