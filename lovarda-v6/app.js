@@ -2144,7 +2144,12 @@
       .concat(L.napiFeladatok(S, datum).filter(function (x) { return !x.csakLista; }).map(function (x) { return { ido: x.ido, cim: x.cim, kesz: x.kesz }; }))
       .sort(function (a, b) { return (a.ido || '99') < (b.ido || '99') ? -1 : (a.ido || '99') > (b.ido || '99') ? 1 : 0; });
     var kesz = sorok.filter(function (x) { return x.kesz; }).length;
-    return '<details class="teljes-lista kicsi"><summary>Teljes napi lista (' + kesz + ' / ' + sorok.length + ' kész)</summary><ul class="lista">' + sorok.map(function (x) {
+    // v6 / A3-javítás: az értesítés csak darabszámot ad; a kivételek TÉTELESEN (box, jelzés leírása, óra neve) itt vannak
+    var kiv = L.napVegiKivetelek(S, datum, most()).tetelek;
+    return '<details class="teljes-lista kicsi"><summary>Teljes napi lista (' + kesz + ' / ' + sorok.length + ' kész)</summary>' +
+      (kiv.length ? '<p class="kicsi"><strong>Kivételek tételesen</strong></p><ul class="lista kivetel-lista">' + kiv.map(function (x) {
+        return '<li>' + esc((x.ido ? x.ido + ' ' : '') + x.cim) + '</li>';
+      }).join('') + '</ul><p class="kicsi"><strong>A napi lista</strong></p>' : '') + '<ul class="lista">' + sorok.map(function (x) {
       return '<li>' + (x.kesz ? '✓ ' : '✗ ') + esc((x.ido ? x.ido + ' ' : '') + x.cim) + '</li>';
     }).join('') + '</ul></details>';
   }

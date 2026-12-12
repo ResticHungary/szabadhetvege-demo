@@ -2396,13 +2396,52 @@
 
   /* ---------- 1.5 nap végi összegző (javaslat: 20:00): ami nincs kipipálva, arról értesítés a lovásznak ÉS a vezetőnek ---------- */
   function felelosKulcs(S, id) { var s = keres(S.szemelyzet, id); return s ? s.szerep + ':' + s.id : 'lovasz'; }
+
+  /* ---------- v6 / A3-javítás (Szilvi 2026-12-12: „ugyanolyan szar”): az értesítés egy pillantással olvasható ----------
+     A vezető összegzője legfeljebb kb. 300, a dolgozó „Ma kimaradt” üzenete legfeljebb kb. 200 karakter. A lejárt rutin és a
+     kimaradt feladat csoportonként DARABSZÁMMAL (1-2 tételnél név szerint), név szerint csak az egészségügyi jelzés és a kérelem;
+     a tételes lista a „Teljes napi lista” lenyitóban (vezető) és a dolgozó saját feladatlistájában marad. */
+  var VEZETO_ERTESITES_MAX = 300, DOLGOZO_ERTESITES_MAX = 200, NEVVEL_MAX = 2, NEV_HOSSZ_MAX = 45;
+  var RUTIN_CSOPORTOK = [['etetes', 'etetés'], ['karam', 'karám'], ['csere', 'almolás-csere'], ['tragya', 'trágyaszedés'], ['egyeb', 'egyéb']];
+  var DOLGOZO_CSOPORTOK = [['etetes', 'etetés'], ['karam', 'karám'], ['almolas', 'almolás'], ['feladat', 'egyedi feladat'], ['keres', 'kérés'], ['egyeb', 'egyéb rutin']];
+  function alomRovid(tipus, kodok) { return ALOM_TIPUSOK[tipus] + ' ' + (kodok.length <= 3 ? kodok.join(', ') : kodok.length + ' box'); }
+  /* Rutin-csoport: etetés (a takarmány-kiegészítő is), karám (ki és be), egyéb; az almolás-csere és a trágyaszedés a box-sorból jön. */
+  function rutinCsoport(cim, tipus) {
+    if (tipus === 'etetes' || tipus === 'kiegeszito' || /etet/i.test(cim || '')) return 'etetes';
+    if (tipus === 'karamba' || /karám|boxba/i.test(cim || '')) return 'karam';
+    return 'egyeb';
+  }
+  function rovidNev(x) { return x.length <= NEV_HOSSZ_MAX ? x : x.slice(0, NEV_HOSSZ_MAX - 1).replace(/[\s,;:–-]+$/, '') + '…'; }
+  /* „etetés 6, karám 4, almolás-csere 3 box” — a box-csoportok boxban, a többi tételben számolva; üres csoport nincs a szövegben. */
+  function csoportBontas(l, csoportok, boxos) {
+    var db = {};
+    l.forEach(function (x) { db[x.csoport] = (db[x.csoport] || 0) + (boxos.indexOf(x.csoport) >= 0 ? (x.db || 1) : 1); });
+    return csoportok.filter(function (c) { return db[c[0]]; }).map(function (c) { return c[1] + ' ' + db[c[0]] + (boxos.indexOf(c[0]) >= 0 ? ' box' : ''); }).join(', ');
+  }
+  function dolgozoCsoport(x) {
+    if (x.forras === 'alom') return 'almolas';
+    if (x.forras === 'feladat') {
+      if (x.tipus === 'keres') return 'keres';
+      var r = rutinCsoport(x.cim, x.tipus);
+      return r === 'egyeb' ? 'feladat' : r;
+    }
+    return rutinCsoport(x.cim);
+  }
+  function lovaszNapVegeSzoveg(datum, l) {
+    var fej = 'Ma kimaradt (' + datumSzoveg(datum) + '): ', veg = ' Ha megvolt, pipáld ki utólag.';
+    if (l.length <= NEVVEL_MAX) {
+      return fej + l.length + ' tétel: ' + l.map(function (x) { return (x.ido ? x.ido + ' ' : '') + rovidNev(x.rovid || x.cim); }).join('; ') + '.' + veg;
+    }
+    var cs = l.map(function (x) { return { csoport: dolgozoCsoport(x), db: x.db }; });
+    return fej + l.length + ' tétel, ebből ' + csoportBontas(cs, DOLGOZO_CSOPORTOK, ['almolas']) + '. A tételek a feladatlistádban.' + veg;
+  }
   function napVegiOsszegzo(S, datum) {
     var ki = [];
     napiRutin(S, datum).sorok.forEach(function (r) {
       if (!r.kesz) ki.push({ forras: 'rutin', ido: r.ido, cim: r.cim, felelos: r.lovaszId ? felelosKulcs(S, r.lovaszId) : 'lovasz' });
     });
     napiFeladatok(S, datum).forEach(function (x) {
-      if (!x.kesz && !x.csakLista) ki.push({ forras: 'feladat', ido: x.ido, cim: x.cim, felelos: x.felelos || 'lovasz', kulcs: x.kulcs });
+      if (!x.kesz && !x.csakLista) ki.push({ forras: 'feladat', ido: x.ido, cim: x.cim, felelos: x.felelos || 'lovasz', kulcs: x.kulcs, tipus: x.tipus || '' });
     });
     // a box-almolás: ami aznap estére nem zöld (esedékes vagy lejárt), az egy-egy sorként kerül be, boxonként felsorolva
     var att = istalloAlomAttekinto(S, datum);
@@ -2411,6 +2450,7 @@
       att.forEach(function (s) { s.boxok.forEach(function (x) { if (!x.ures && x[tipus].szint !== 'zold') b.push(x); }); });
       if (!b.length) return;
       ki.push({ forras: 'alom', ido: '', felelos: 'lovasz', kulcs: 'alom:' + tipus + ':' + b.map(function (x) { return x.kod; }).join(','),
+                tipus: tipus, db: b.length, rovid: alomRovid(tipus, b.map(function (x) { return x.kod; })),
                 cim: ALOM_TIPUSOK[tipus] + ': ' + b.map(function (x) { return x.kod + ' ' + x[tipus].szoveg; }).join(', ') });
     });
     return ki;
@@ -2421,18 +2461,14 @@
     if (mostPerc(most) < idopontPerc(datum, beallitas(S, 'napVegeIdo'))) return [];
     var lista = napVegiOsszegzo(S, datum), uj = [];
     S.napVegeKuldve[datum] = most;
-    // minden tétel név szerint (az egyedi feladatok és a kérések elöl, utánuk a napi rutin): ne vesszen el a felsorolás végén
-    function sorok(l) {
-      return l.filter(function (x) { return x.forras !== 'rutin'; }).concat(l.filter(function (x) { return x.forras === 'rutin'; }))
-        .map(function (x) { return (x.ido ? x.ido + ' ' : '') + x.cim; }).join('; ');
-    }
     // v6 / A3: a vezető KIZÁRÓLAG a kivételeket kapja (a teljes napi lista kattintásra érhető el, nem az értesítésben)
     var u = vezetoOsszegzoKuld(S, datum, most);
     if (u) uj.push(u);
     var cs = {};
     lista.forEach(function (x) { (cs[x.felelos] = cs[x.felelos] || []).push(x); });
     Object.keys(cs).forEach(function (c) {
-      var v = uzenetKuld(S, c, 'napvege', 'Ma kimaradt (' + datumSzoveg(datum) + '): ' + cs[c].length + ' tétel nincs kipipálva: ' + sorok(cs[c]) + '. Ha megvolt, pipáld ki utólag.', most, 'napvege:' + datum + ':' + c);
+      // v6 / A3-javítás: csoportonkénti darabszám (1-2 tételnél név szerint); a tételek a dolgozó saját feladatlistájában
+      var v = uzenetKuld(S, c, 'napvege', lovaszNapVegeSzoveg(datum, cs[c]), most, 'napvege:' + datum + ':' + c);
       if (v) uj.push(v);
     });
     return uj;
@@ -2759,13 +2795,13 @@
   var RUTIN_FELADAT_TIPUSOK = ['etetes', 'karamba'];
   function napVegiKivetelek(S, datum, most) {
     var hatar = beallitas(S, 'napVegeIdo'), m = most || (datum + 'T' + hatar), ki = [], osszes = 0, kesz = 0;
-    function rutin(ido, cim, k) {
+    function rutin(ido, cim, k, tipus) {
       if (ido && ido > hatar) return; // ami az összegző ideje után esedékes, az még nem lejárt
       osszes++;
-      if (k) kesz++; else ki.push({ fajta: 'rutin', ido: ido || '', cim: cim });
+      if (k) kesz++; else ki.push({ fajta: 'rutin', ido: ido || '', cim: cim, csoport: rutinCsoport(cim, tipus), db: 1, rovid: cim });
     }
-    napiRutin(S, datum).sorok.forEach(function (r) { rutin(r.ido, r.cim, r.kesz); });
-    napiFeladatok(S, datum).forEach(function (x) { if (RUTIN_FELADAT_TIPUSOK.indexOf(x.tipus) >= 0) rutin(x.ido, x.cim, x.kesz); });
+    napiRutin(S, datum).sorok.forEach(function (r) { rutin(r.ido, r.cim, r.kesz, ''); });
+    napiFeladatok(S, datum).forEach(function (x) { if (RUTIN_FELADAT_TIPUSOK.indexOf(x.tipus) >= 0) rutin(x.ido, x.cim, x.kesz, x.tipus); });
     var att = istalloAlomAttekinto(S, datum);
     ['csere', 'tragya'].forEach(function (tipus) {
       var b = [], van = false;
@@ -2773,48 +2809,79 @@
       if (!van) return;
       osszes++;
       if (!b.length) { kesz++; return; }
-      ki.push({ fajta: 'rutin', ido: '', cim: ALOM_TIPUSOK[tipus] + ': ' + b.map(function (x) { return x.kod + ' ' + x[tipus].szoveg; }).join(', ') });
+      ki.push({ fajta: 'rutin', ido: '', csoport: tipus, db: b.length, rovid: alomRovid(tipus, b.map(function (x) { return x.kod; })),
+                cim: ALOM_TIPUSOK[tipus] + ': ' + b.map(function (x) { return x.kod + ' ' + x[tipus].szoveg; }).join(', ') });
     });
     (S.jelzesek || []).forEach(function (j) {
       if (j.allapot !== 'nyitott' || EGESZSEGUGYI_JELZESEK.indexOf(j.tipus) < 0 || String(j.ido || '').slice(0, 10) > datum) return;
       var l = keres(S.lovak, j.loId);
-      ki.push({ fajta: 'jelzes', ido: String(j.ido || '').slice(11, 16), cim: (l ? l.nev + ': ' : '') + j.tipus + (j.surgosseg === 'sürgős' ? ' (sürgős)' : '') + (j.szoveg ? ' – ' + j.szoveg : '') });
+      var surgos = j.surgosseg === 'sürgős';
+      ki.push({ fajta: 'jelzes', surgos: surgos, rovid: (l ? l.nev + ': ' : '') + j.tipus + (surgos ? ' (sürgős)' : ''), ido: String(j.ido || '').slice(11, 16), cim: (l ? l.nev + ': ' : '') + j.tipus + (j.surgosseg === 'sürgős' ? ' (sürgős)' : '') + (j.szoveg ? ' – ' + j.szoveg : '') });
     });
     (S.szabadsagok || []).forEach(function (x) {
       if (x.allapot !== 'fuggo') return;
       var s = keres(S.szemelyzet, szabadsagSzemely(x)) || {};
-      ki.push({ fajta: 'kerelem', ido: '', cim: 'Szabadság-kérelem: ' + (s.nev || '?') + ', ' + datumSzoveg(x.datum) + (x.ig ? ' – ' + datumSzoveg(x.ig) : '') });
+      ki.push({ fajta: 'kerelem', alfajta: 'szabadsag', rovid: (s.nev || '?') + ' (' + datumSzoveg(x.datum) + (x.ig ? '–' + datumSzoveg(x.ig) : '') + ')', ido: '', cim: 'Szabadság-kérelem: ' + (s.nev || '?') + ', ' + datumSzoveg(x.datum) + (x.ig ? ' – ' + datumSzoveg(x.ig) : '') });
     });
     // v6 / B2: még el nem fogadott óra-átadás (tájékoztatás: a döntés nem a vezetőé, a határidő után a rendszer rendezi)
     (S.atadasok || []).forEach(function (a) {
       if (a.allapot !== 'nyitott' || String(a.letrehozva || '').slice(0, 10) > datum) return;
       var f = keres(S.foglalasok, a.foglalasId) || {};
-      ki.push({ fajta: 'kerelem', ido: '', cim: 'Óra-átadás, még senki nem vette át: ' + datumSzoveg(f.datum || '') + ' ' + (f.kezdes || '') + ' ' + (f.nev || '') });
+      ki.push({ fajta: 'kerelem', alfajta: 'atadas', rovid: datumSzoveg(f.datum || '') + ' ' + (f.kezdes || '') + ' ' + (f.nev || ''), ido: '', cim: 'Óra-átadás, még senki nem vette át: ' + datumSzoveg(f.datum || '') + ' ' + (f.kezdes || '') + ' ' + (f.nev || '') });
     });
     var korabbi = 0;
     (S.foglalasok || []).forEach(function (f) {
       if (f.datum > datum) return;
       var r = oraRendezes(S, f, m);
       if (!r.rendezetlen) return;
-      if (f.datum === datum) ki.push({ fajta: 'ora', ido: f.kezdes, cim: f.kezdes + ' ' + (f.nev || '') + ' (' + ((keres(S.szemelyzet, f.oktatoId) || {}).nev || '') + ')' });
+      if (f.datum === datum) ki.push({ fajta: 'ora', alfajta: 'ma', ido: f.kezdes, cim: f.kezdes + ' ' + (f.nev || '') + ' (' + ((keres(S.szemelyzet, f.oktatoId) || {}).nev || '') + ')' });
       else korabbi++;
     });
-    if (korabbi) ki.push({ fajta: 'ora', ido: '', cim: 'korábbi napokról még ' + korabbi + ' óra' });
+    if (korabbi) ki.push({ fajta: 'ora', alfajta: 'korabbi', db: korabbi, ido: '', cim: 'korábbi napokról még ' + korabbi + ' óra' });
     (S.rendezendoTetelek || []).forEach(function (t) {
       if (t.allapot !== 'nyitott' || String(t.letrehozva || '').slice(0, 10) > datum) return;
       var tn = keres(S.tanulok, t.tanuloId) || {};
-      ki.push({ fajta: 'ora', ido: '', cim: 'Lemondási díj: ' + (tn.nev || '') + ' (' + datumSzoveg(t.datum) + ' ' + t.kezdes + ')' });
+      ki.push({ fajta: 'ora', alfajta: 'dij', ido: '', cim: 'Lemondási díj: ' + (tn.nev || '') + ' (' + datumSzoveg(t.datum) + ' ' + t.kezdes + ')' });
     });
     return { tetelek: ki, osszes: osszes, kesz: kesz };
   }
   function vezetoOsszegzoSzoveg(S, datum, k) {
     var fej = 'Nap végi összegző (' + datumSzoveg(datum, true) + '): ';
     if (!k.tetelek.length) return beallitas(S, 'napVegeUres') === 'semmi' ? null : fej + 'Minden rendben, ' + k.kesz + '/' + k.osszes + ' feladat kész.';
-    var csop = [['rutin', 'Lejárt rutin'], ['jelzes', 'Egészségügyi jelzés'], ['kerelem', 'Elfogadásra vár'], ['ora', 'Rendezetlen óra']];
-    return fej + k.tetelek.length + ' kivétel. ' + csop.map(function (c) {
-      var l = k.tetelek.filter(function (x) { return x.fajta === c[0]; });
-      return l.length ? c[1] + ' (' + l.length + '): ' + l.map(function (x) { return (x.ido && c[0] === 'rutin' ? x.ido + ' ' : '') + String(x.cim).replace(/[.\s]+$/, ''); }).join('; ') + '.' : '';
-    }).filter(Boolean).join(' ');
+    // v6 / A3-javítás: soronként egy kivétel-fajta, kb. 300 karakterig. Név szerint csak az egészségügyi jelzés (a sürgős
+    // elöl, és az mindig név szerint marad) és a kérelem; a lejárt rutin és a rendezetlen óra darabszámmal (1-2 rutinnál névvel).
+    function f(fajta, al) { return k.tetelek.filter(function (x) { return x.fajta === fajta && (!al || x.alfajta === al); }); }
+    var jel = f('jelzes').filter(function (x) { return x.surgos; }).concat(f('jelzes').filter(function (x) { return !x.surgos; }));
+    var rutin = f('rutin'), oraMa = f('ora', 'ma').length, korabbi = (f('ora', 'korabbi')[0] || {}).db || 0, dij = f('ora', 'dij').length;
+    var nevesek = [{ cim: 'Egészségügyi jelzés', l: jel, min: jel.filter(function (x) { return x.surgos; }).length },
+                   { cim: 'Szabadság-kérelem', l: f('kerelem', 'szabadsag'), min: 0 },
+                   { cim: 'Óra-átadás, nincs átvevő', l: f('kerelem', 'atadas'), min: 0 }];
+    nevesek.forEach(function (n) { n.mutat = n.l.length; });
+    function nevSor(n) {
+      if (!n.l.length) return '';
+      if (!n.mutat) return n.cim + ': ' + n.l.length + '.';
+      var rejt = n.l.length - n.mutat;
+      return n.cim + (n.l.length > 1 ? ' (' + n.l.length + ')' : '') + ': ' + n.l.slice(0, n.mutat).map(function (x) { return rovidNev(x.rovid || x.cim); }).join(', ') +
+        (rejt ? ', +' + rejt + ' további' : '') + '.';
+    }
+    var rutinSor = !rutin.length ? '' : 'Lejárt rutin: ' + rutin.length + (rutin.length <= NEVVEL_MAX
+      ? ', ' + rutin.map(function (x) { return (x.ido ? x.ido + ' ' : '') + rovidNev(x.rovid || x.cim); }).join('; ')
+      : ', ebből ' + csoportBontas(rutin, RUTIN_CSOPORTOK, ['csere', 'tragya'])) + '.';
+    var oraReszek = (oraMa ? [oraMa + ' ma'] : []).concat(korabbi ? [korabbi + ' korábbi napokról'] : []);
+    var oraSor = (oraReszek.length ? 'Rendezetlen óra: ' + oraReszek.join(', ') : '') + (dij ? (oraReszek.length ? '; nyitott lemondási díj: ' : 'Nyitott lemondási díj: ') + dij : '');
+    function szoveg() {
+      return [fej + k.tetelek.length + ' kivétel.', nevSor(nevesek[0]), rutinSor, nevSor(nevesek[1]), nevSor(nevesek[2]), oraSor ? oraSor + '.' : '']
+        .filter(Boolean).join('\n');
+    }
+    // a korláton túl előbb az óra-átadás, aztán a szabadság-kérelem, végül a nem sürgős jelzés neve marad ki („+N további”)
+    var sz = szoveg();
+    while (sz.length > VEZETO_ERTESITES_MAX) {
+      var n = [nevesek[2], nevesek[1], nevesek[0]].filter(function (x) { return x.mutat > x.min; })[0];
+      if (!n) break;
+      n.mutat--;
+      sz = szoveg();
+    }
+    return sz;
   }
   function vezetoOsszegzoKuld(S, datum, most) {
     var k = napVegiKivetelek(S, datum, most), sz = vezetoOsszegzoSzoveg(S, datum, k);
@@ -3763,11 +3830,30 @@
     v4Minta(allapot, t);
     v5Minta(allapot, t);
     v6Minta(allapot, t);
+    a3MintaNap(allapot, t);
     return allapot;
+  }
+  /* v6 / A3-javítás, minta-adat: a demó összegzője valós képet adjon. A demó betöltéskor a minta-nap ELŐTTI nap összegzőjét
+     küldi ki (app.js render), ezért az a nap kipipálva: a napi rutin és a napi feladatok mind. A box-almolás NEM pipálódik (az
+     istálló-nézet szándékosan mindhárom színt mutatja), így a lejárt almolás-csere és trágyaszedés marad: ez a két lejárt rutin-tétel. A minta-nap előtti napok érintetlen (semmilyen igazolás nélküli) órái rendezve, egy kivételével:
+     a hét eleje így nem hagy 16-20 rendezetlen órát; a régi, részben igazolt minta-órák (bérlet, kettős igazolás) változatlanok. */
+  function a3MintaNap(S, t) {
+    var tegnap = napHozzaad(t, -1);
+    function ido(x, p) { return x ? orara(Math.min(percbe(x) + p, 23 * 60 + 59)) : '17:00'; }
+    napiRutin(S, tegnap).sorok.forEach(function (r) { if (!r.kesz) rutinPipal(S, tegnap, r.id, true, ido(r.ido, 10), 'Lovász Sanyi'); });
+    napiFeladatok(S, tegnap).forEach(function (x) { if (!x.kesz && !x.csakLista) feladatPipal(S, tegnap, x.kulcs, true, ido(x.ido, 10), 'Lovász Sanyi'); });
+    var erintetlen = (S.foglalasok || []).filter(function (f) {
+      return f.datum < t && f.allapot !== 'lemondva' && !Object.keys(f.igazolas || {}).length && !Object.keys(f.fizetesIgazolas || {}).length;
+    }).sort(function (a, b) { return oraKezdetPerc(b) - oraKezdetPerc(a); });
+    erintetlen.slice(1).forEach(function (f) {
+      var v = f.datum + 'T' + orara(Math.min(percbe(f.kezdes) + idotartam(f) + 15, 23 * 60 + 59));
+      f.igazolas = { oktato: v, tanulo: v };
+      if (f.fizetesMod === 'alkalmi') f.fizetesIgazolas = { fizetve: v, megkapta: v };
+    });
   }
 
   return {
-    SZEREP_MENU: SZEREP_MENU, SZEREP_JOGOK: SZEREP_JOGOK, KIEG_FAJTAK: KIEG_FAJTAK, TAKARMANY_KATEGORIAK: TAKARMANY_KATEGORIAK, LOMOZGATAS_FAJTAK: LOMOZGATAS_FAJTAK, APOLAS_TETELEK: APOLAS_TETELEK, ALOM_TIPUSOK: ALOM_TIPUSOK, ALOM_SZINT_SZOVEG: ALOM_SZINT_SZOVEG, TANULO_OKTATO: TANULO_OKTATO, LO_BEOSZTAS: LO_BEOSZTAS, ALAP_BEALLITASOK: ALAP_BEALLITASOK, szerepMenu: szerepMenu, szerepJoga: szerepJoga, beallitas: beallitas, foglalasiAblak: foglalasiAblak, ablakHiba: ablakHiba, beallitasMent: beallitasMent, terhelesJog: terhelesJog, loNapiKivetel: loNapiKivetel, loNapiMaxOra: loNapiMaxOra, loNapiKivetelAllit: loNapiKivetelAllit, uzenetKuld: uzenetKuld, uzenetekNekem: uzenetekNekem, naploGazdaKulcs: naploGazdaKulcs, rosszIdo: rosszIdo, atfoglal: atfoglal, bertoJog: bertoJog, ismetlodoFoglalas: ismetlodoFoglalas, sorozatTorol: sorozatTorol, sorozatAlkalmai: sorozatAlkalmai, utkozesFigyelo: utkozesFigyelo, aktivOktatok: aktivOktatok, tanuloOktatoi: tanuloOktatoi, tanuloOktatoJog: tanuloOktatoJog, oraLoJog: oraLoJog, oraLoCsere: oraLoCsere, tagokLista: tagokLista, tagModosit: tagModosit, tagTilt: tagTilt, tagTorol: tagTorol, tiltasHatasa: tiltasHatasa, belepesEngedett: belepesEngedett, szemelyAktivLovardai: szemelyAktivLovardai, szemelyAktivSzerepei: szemelyAktivSzerepei, bertoTakarmanyMent: bertoTakarmanyMent, bertoKeresFelvesz: bertoKeresFelvesz, bertoKeresTorol: bertoKeresTorol, napiBertoKeresek: napiBertoKeresek, bertoKeresAllapot: bertoKeresAllapot, loFotoAllit: loFotoAllit, egeszsegLathato: egeszsegLathato, tanuloEgeszsegMent: tanuloEgeszsegMent, tanuloOktatoAllit: tanuloOktatoAllit, szemelyzetAktiv: szemelyzetAktiv, almolasRogzit: almolasRogzit, oraLoValaszt: oraLoValaszt, tanuloAdatlapAdat: tanuloAdatlapAdat, berletSorszamTerv: berletSorszamTerv, visszajelzesAlap: visszajelzesAlap, visszajelzesSzoveg: visszajelzesSzoveg, visszajelzesKuld: visszajelzesKuld, lomozgatasRogzit: lomozgatasRogzit, apolasPipal: apolasPipal, apolasNap: apolasNap, apoloNapiLista: apoloNapiLista, feladatFelvesz: feladatFelvesz, alomCiklus: alomCiklus, alomUtolso: alomUtolso, alomAllapot: alomAllapot, alomRogzit: alomRogzit, istalloAlomAttekinto: istalloAlomAttekinto, napVegiOsszegzo: napVegiOsszegzo, napVegiErtesites: napVegiErtesites, v5Kiegeszit: v5Kiegeszit, lezarasErintiE: lezarasErintiE, idopontPerc: idopontPerc,
+    SZEREP_MENU: SZEREP_MENU, SZEREP_JOGOK: SZEREP_JOGOK, KIEG_FAJTAK: KIEG_FAJTAK, TAKARMANY_KATEGORIAK: TAKARMANY_KATEGORIAK, LOMOZGATAS_FAJTAK: LOMOZGATAS_FAJTAK, APOLAS_TETELEK: APOLAS_TETELEK, ALOM_TIPUSOK: ALOM_TIPUSOK, ALOM_SZINT_SZOVEG: ALOM_SZINT_SZOVEG, TANULO_OKTATO: TANULO_OKTATO, LO_BEOSZTAS: LO_BEOSZTAS, ALAP_BEALLITASOK: ALAP_BEALLITASOK, szerepMenu: szerepMenu, szerepJoga: szerepJoga, beallitas: beallitas, foglalasiAblak: foglalasiAblak, ablakHiba: ablakHiba, beallitasMent: beallitasMent, terhelesJog: terhelesJog, loNapiKivetel: loNapiKivetel, loNapiMaxOra: loNapiMaxOra, loNapiKivetelAllit: loNapiKivetelAllit, uzenetKuld: uzenetKuld, uzenetekNekem: uzenetekNekem, naploGazdaKulcs: naploGazdaKulcs, rosszIdo: rosszIdo, atfoglal: atfoglal, bertoJog: bertoJog, ismetlodoFoglalas: ismetlodoFoglalas, sorozatTorol: sorozatTorol, sorozatAlkalmai: sorozatAlkalmai, utkozesFigyelo: utkozesFigyelo, aktivOktatok: aktivOktatok, tanuloOktatoi: tanuloOktatoi, tanuloOktatoJog: tanuloOktatoJog, oraLoJog: oraLoJog, oraLoCsere: oraLoCsere, tagokLista: tagokLista, tagModosit: tagModosit, tagTilt: tagTilt, tagTorol: tagTorol, tiltasHatasa: tiltasHatasa, belepesEngedett: belepesEngedett, szemelyAktivLovardai: szemelyAktivLovardai, szemelyAktivSzerepei: szemelyAktivSzerepei, bertoTakarmanyMent: bertoTakarmanyMent, bertoKeresFelvesz: bertoKeresFelvesz, bertoKeresTorol: bertoKeresTorol, napiBertoKeresek: napiBertoKeresek, bertoKeresAllapot: bertoKeresAllapot, loFotoAllit: loFotoAllit, egeszsegLathato: egeszsegLathato, tanuloEgeszsegMent: tanuloEgeszsegMent, tanuloOktatoAllit: tanuloOktatoAllit, szemelyzetAktiv: szemelyzetAktiv, almolasRogzit: almolasRogzit, oraLoValaszt: oraLoValaszt, tanuloAdatlapAdat: tanuloAdatlapAdat, berletSorszamTerv: berletSorszamTerv, visszajelzesAlap: visszajelzesAlap, visszajelzesSzoveg: visszajelzesSzoveg, visszajelzesKuld: visszajelzesKuld, lomozgatasRogzit: lomozgatasRogzit, apolasPipal: apolasPipal, apolasNap: apolasNap, apoloNapiLista: apoloNapiLista, feladatFelvesz: feladatFelvesz, alomCiklus: alomCiklus, alomUtolso: alomUtolso, alomAllapot: alomAllapot, alomRogzit: alomRogzit, istalloAlomAttekinto: istalloAlomAttekinto, napVegiOsszegzo: napVegiOsszegzo, napVegiErtesites: napVegiErtesites, vezetoOsszegzoSzoveg: vezetoOsszegzoSzoveg, lovaszNapVegeSzoveg: lovaszNapVegeSzoveg, rutinCsoport: rutinCsoport, VEZETO_ERTESITES_MAX: VEZETO_ERTESITES_MAX, DOLGOZO_ERTESITES_MAX: DOLGOZO_ERTESITES_MAX, v5Kiegeszit: v5Kiegeszit, lezarasErintiE: lezarasErintiE, idopontPerc: idopontPerc,
     TARTASMODOK: TARTASMODOK, FIZETES_KINEL: FIZETES_KINEL, LO_SZINTEK: LO_SZINTEK, OKTATAS_FAJTAK: OKTATAS_FAJTAK, ISKOLA_SZINTEK: ISKOLA_SZINTEK,
     ISTALLO_ELEMEK: ISTALLO_ELEMEK, PALYA_LEZARAS_OKOK: PALYA_LEZARAS_OKOK, TERHELES_SZOVEG: TERHELES_SZOVEG, ALAPLISTA: ALAPLISTA,
     ERTESITES_ELSO_PERC: ERTESITES_ELSO_PERC, ERTESITES_ISMETLES_PERC: ERTESITES_ISMETLES_PERC,

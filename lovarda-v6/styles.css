@@ -416,7 +416,7 @@ button.tn-cella { cursor: pointer; }
 /* ---------- v5 – 1. ütem ---------- */
 .rejtett-fajl { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
 .uzenetek .uzenet.uj { border-left: 4px solid var(--figy); padding-left: 8px; }
-.uzenet-szoveg { overflow-wrap: anywhere; }
+.uzenet-szoveg { overflow-wrap: anywhere; white-space: pre-line; } /* v6 / A3: a nap végi összegző soronként */
 .alom-lista .alom-sor { display: flex; flex-direction: column; gap: 6px; }
 .alom-allapot .cimke { white-space: normal; }
 .tak-sor { border-top: 1px dashed var(--vonal); padding-top: 8px; }
