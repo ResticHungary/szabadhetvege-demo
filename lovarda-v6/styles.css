@@ -497,3 +497,11 @@ button.tn-cella { cursor: pointer; }
 #bk-csikok .chipek { margin: 8px 0 4px; }
 .bk-mezok input { width: 100%; box-sizing: border-box; min-width: 0; }
 #bk-hint p { margin: 0 0 8px; }
+
+/* 3. ütem / C: ló-nyilvántartás (érkezés, ellés-, ciklus-, kezelésnapló); az érintési célok legalább 44 px-esek */
+.naplo-urlap input, .naplo-urlap select { min-height: 44px; }
+.lo-naplo .lista li { min-width: 0; overflow-wrap: anywhere; }
+.lo-valaszto .chip { min-height: 44px; }
+.kez-felkinalas { border-color: var(--kiemelt); }
+.ciklus-elo, .lo-erkezes { overflow-wrap: anywhere; }
+.kezeles-sor .cimke-sor { margin-right: 6px; }
