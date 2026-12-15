@@ -52,9 +52,9 @@
              takUjSor: {}, takHiba: {}, bkHiba: {}, vjFid: '', mozgHiba: [],
              szuloEn: '', szFul: 'orak', loRejt: false, gyHiba: '', gvHiba: '', kkHiba: '', atHiba: '',
              // v6 / B blokk
-             loSzuro: '', tanOktSzuro: '', tanSzintSzuro: '', tanReszlet: false, szReszlet: false, gyReszlet: false, fmHiba: {}, lovjHiba: '', csopHiba: '', dijHiba: '' };
+             loSzuro: '', berAllapot: 'aktiv', berNev: '', berKiadTol: '', berKiadIg: '', berLejTol: '', berLejIg: '', berErvenyes: '', tanOktSzuro: '', tanSzintSzuro: '', tanReszlet: false, szReszlet: false, gyReszlet: false, fmHiba: {}, lovjHiba: '', csopHiba: '', dijHiba: '' };
   var UI_MENTETT = ['szerep', 'vFul', 'oFul', 'lFul', 'bFul', 'aFul', 'apFul', 'mFul', 'apoloId', 'munkalovasId', 'oktatoId', 'lovaszId', 'berto', 'statIdo', 'tipus', 'tema', 'szemely', 'palyaNezet',
-                    'tFul', 'tanuloEn', 'szuloGyerek', 'gyerekEn', 'rutinNezet', 'szuloEn', 'szFul', 'loRejt', 'loSzuro', 'tanOktSzuro', 'tanSzintSzuro', 'tanReszlet', 'szReszlet', 'gyReszlet'];
+                    'tFul', 'tanuloEn', 'szuloGyerek', 'gyerekEn', 'rutinNezet', 'szuloEn', 'szFul', 'loRejt', 'loSzuro', 'berAllapot', 'berNev', 'berKiadTol', 'berKiadIg', 'berLejTol', 'berLejIg', 'berErvenyes', 'tanOktSzuro', 'tanSzintSzuro', 'tanReszlet', 'szReszlet', 'gyReszlet'];
   function uiBetolt() {
     try {
       var t = JSON.parse(localStorage.getItem(UI_KULCS) || 'null');
@@ -1825,6 +1825,47 @@
     if (p[0] === 'vezeto') return 'tulajdonos';
     return kulcsNev(k);
   }
+  /* 3. ütem A: bérlet-szűrők. A szűrés a logika.js-ben (L.berletSzures), itt csak megjelenítés. A „ma” a most() (a böngésző órája). */
+  function berSzuro() {
+    return { allapot: UI.berAllapot, nev: UI.berNev, kiadTol: UI.berKiadTol, kiadIg: UI.berKiadIg, lejTol: UI.berLejTol, lejIg: UI.berLejIg, ervenyes: UI.berErvenyes };
+  }
+  function berCsikokHtml(r) {
+    return chipek('berallapot', [{ v: 'aktiv', t: 'Aktív (' + r.darab.aktiv + ')' }, { v: 'inaktiv', t: 'Inaktív (' + r.darab.inaktiv + ')' }, { v: 'mind', t: 'Mind (' + r.darab.mind + ')' }], UI.berAllapot, 'Bérletek szűrése állapot szerint') +
+      (L.berletSzuroAlapE(berSzuro()) ? '' : '<button type="button" class="gomb gomb-masod gomb-kicsi" data-act="berszurotorol">Szűrők törlése</button>');
+  }
+  function berHintHtml(r) {
+    return (r.felcserelve.kiad ? '<p class="halvany kicsi">A kiadás két dátuma fel van cserélve a szűrésben.</p>' : '') +
+      (r.felcserelve.lej ? '<p class="halvany kicsi">A lejárat két dátuma fel van cserélve a szűrésben.</p>' : '');
+  }
+  function berletSzuroUrlap() {
+    function mezo(kulcs, id, cimke, ertek) {
+      return '<div><label for="' + id + '">' + cimke + '</label><input id="' + id + '" type="date" data-bk="' + kulcs + '" value="' + esc(ertek) + '"></div>';
+    }
+    return '<div id="bk-csikok">' + berCsikokHtml(L.berletSzures(S, berSzuro(), most())) + '</div>' +
+      '<div class="mezok bk-mezok"><div class="mezo-teljes"><label for="bk-nev">Keresés név szerint</label><input id="bk-nev" type="search" data-bk="berNev" value="' + esc(UI.berNev) + '" autocomplete="off"></div>' +
+      mezo('berKiadTol', 'bk-kt', 'Kiadva ettől', UI.berKiadTol) + mezo('berKiadIg', 'bk-ki', 'Kiadva eddig', UI.berKiadIg) +
+      mezo('berLejTol', 'bk-lt', 'Lejár ettől', UI.berLejTol) + mezo('berLejIg', 'bk-li', 'Lejár eddig', UI.berLejIg) +
+      mezo('berErvenyes', 'bk-ev', 'Érvényes ezen a napon', UI.berErvenyes) + '</div><div id="bk-hint">' + berHintHtml(L.berletSzures(S, berSzuro(), most())) + '</div>';
+  }
+  function berletSorHtml(x) {
+    var b = x.berlet, a = x.allas;
+    return '<li><div class="sor-szet"><strong>' + esc(x.nev) + '</strong><span class="halvany kicsi">' + esc(b.nev) + ' · ' + esc(L.datumSzoveg(b.kezdet)) + ' – ' + esc(L.datumSzoveg(b.lejarat)) + '</span></div>' +
+      '<div class="kicsi">' + a.felhasznalt + ' / ' + a.osszes + ' felhasználva · rendezésre vár ' + a.folyamatban + ' · lefoglalva ' + a.lefoglalt + (x.ok ? ' · <strong>' + esc(x.ok) + '</strong>' : '') + '</div></li>';
+  }
+  function berletListaHtml() {
+    var r = L.berletSzures(S, berSzuro(), most());
+    return r.sorok.length ? '<ul class="lista">' + r.sorok.map(berletSorHtml).join('') + '</ul>' : '<p class="ures">Ebben a szűrőben nincs bérlet.</p>';
+  }
+  /* Gépelés közben csak a gombsor, a figyelmeztetés és a lista cserélődik: a beviteli mezők (fókusz, kurzor) érintetlenek. */
+  function berletSzuroFrissit() {
+    var cs = document.getElementById('bk-csikok'), li = document.getElementById('bk-lista'), hi = document.getElementById('bk-hint');
+    if (!cs) return;
+    var r = L.berletSzures(S, berSzuro(), most());
+    cs.innerHTML = berCsikokHtml(r);
+    if (hi) hi.innerHTML = berHintHtml(r);
+    if (li) li.innerHTML = berletListaHtml();
+    uiMent();
+  }
   /* Vezető: bérletfajták + kiadás. */
   function berletekNezet() {
     var m = most();
@@ -1840,11 +1881,7 @@
       '<div><label for="bk-b">Bérletfajta</label><select id="bk-b" name="tipusId">' + opciok(S.berletTipusok.map(function (b) { return { v: b.id, t: b.nev + ' (' + b.alkalom + ' alkalom, ' + b.ervenyesNap + ' nap)' }; })) + '</select></div>' +
       '<div><label for="bk-k">Kezdete</label><input id="bk-k" name="kezdet" type="date" value="' + MA + '" required></div>' +
       '<div class="mezo-teljes"><button class="gomb" type="submit">Bérlet kiadása</button></div></form></section>';
-    h += '<section class="kartya"><h2>Kiadott bérletek</h2>' + (S.berletek.length ? '<ul class="lista">' + S.berletek.map(function (b) {
-      var a = L.berletAllas(S, b.id, m), t = tanulo(b.tanuloId);
-      return '<li><div class="sor-szet"><strong>' + esc(t ? t.nev : '?') + '</strong><span class="halvany kicsi">' + esc(b.nev) + ' · ' + esc(L.datumSzoveg(b.kezdet)) + ' – ' + esc(L.datumSzoveg(b.lejarat)) + '</span></div>' +
-        '<div class="kicsi">' + a.felhasznalt + ' / ' + a.osszes + ' felhasználva · rendezésre vár ' + a.folyamatban + ' · lefoglalva ' + a.lefoglalt + (a.lejart ? ' · <strong>lejárt</strong>' : '') + '</div></li>';
-    }).join('') + '</ul>' : '<p class="ures">Még nincs kiadott bérlet.</p>') + '</section>';
+    h += '<section class="kartya" id="bk-kartya"><h2>Kiadott bérletek</h2>' + (S.berletek.length ? berletSzuroUrlap() + '<div id="bk-lista">' + berletListaHtml() + '</div>' : '<p class="ures">Még nincs kiadott bérlet.</p>') + '</section>';
     return h;
   }
   function berletTipusMezok(bt, kulcs) {
@@ -2880,6 +2917,8 @@
         ment(); toast('Átvetted az órát; a tanítvány értesítést kapott.'); break;
       }
       case 'loszuro': UI.loSzuro = id || ''; break;
+      case 'berallapot': UI.berAllapot = L.BERLET_ALLAPOTOK.indexOf(id) >= 0 ? id : 'aktiv'; break;
+      case 'berszurotorol': { var ba = L.berletSzuroAlap(); UI.berAllapot = ba.allapot; UI.berNev = ''; UI.berKiadTol = ''; UI.berKiadIg = ''; UI.berLejTol = ''; UI.berLejIg = ''; UI.berErvenyes = ''; break; }
       case 'tanreszlet': UI.tanReszlet = !UI.tanReszlet; break;
       case 'gyreszlet': UI.gyReszlet = !UI.gyReszlet; break;
       case 'tanfoglal': UI.tFul = 'foglalas'; break;
@@ -3456,6 +3495,13 @@
   });
   document.addEventListener('dragend', function () { huzott = null; });
 
+  function berMezoValt(ev) {
+    var el = ev.target, k = el.getAttribute && el.getAttribute('data-bk');
+    if (!k || !/^ber(Nev|KiadTol|KiadIg|LejTol|LejIg|Ervenyes)$/.test(k)) return;
+    UI[k] = String(el.value || ''); berletSzuroFrissit();
+  }
+  document.addEventListener('change', berMezoValt);
+  document.addEventListener('input', berMezoValt);
   document.addEventListener('input', function (ev) {
     var el = ev.target, ki = el.getAttribute && el.getAttribute('data-ki');
     if (ki) { var o = document.getElementById(ki); if (o) o.textContent = L.pad(+el.value) + ':00'; }

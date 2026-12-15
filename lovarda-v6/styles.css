@@ -491,3 +491,9 @@ button.tn-cella { cursor: pointer; }
 .reszletek > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 6px; }
 /* BC3-utánpótlás (3.): a szabadságon lévő dolgozó még kiosztott feladatai kiemelve (átadandók) */
 .fm-sor.szab-feladat { background: var(--figy-hatter); border-left: 4px solid var(--figy); padding-left: 8px; border-radius: 6px; }
+
+/* 3. ütem A: bérlet-szűrők (a chipek tördelődnek, a mezők mobilon teljes szélesek) */
+#bk-csikok { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#bk-csikok .chipek { margin: 8px 0 4px; }
+.bk-mezok input { width: 100%; box-sizing: border-box; min-width: 0; }
+#bk-hint p { margin: 0 0 8px; }

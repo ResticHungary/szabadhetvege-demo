@@ -10,8 +10,8 @@
   var FIGYELMEZTETES_NAP = 30;
   /* v6 / A4: az adat-verzió és a kiadás-bélyeg MINDEN kiadásnál emelkedik (a KIADAS biztosan): a tárolt mintaadat csak egyező
      verzió ÉS bélyeg mellett marad, különben a demó szó nélkül újratölti a mintát. Az index.html a szkripteket ?v=<KIADAS>-szal hívja. */
-  var ADAT_VERZIO = 7;
-  var KIADAS = '2026-12-12-a4b';
+  var ADAT_VERZIO = 8;
+  var KIADAS = '2026-12-15-3a2';
 
   var ORATIPUSOK = {
     futoszaras: { nev: 'Futószáras', perc: 30, kapacitas: 1, alapPalya: 'p3' },
@@ -1176,6 +1176,72 @@
     return { berlet: b, osszes: b.alkalom, felhasznalt: felh, folyamatban: folyamatban, lefoglalt: lefoglalt,
              hatravan: b.alkalom - felh, szabad: b.alkalom - felh - folyamatban - lefoglalt,
              kovetkezoSorszam: Math.min(b.alkalom, felh + 1), lejart: maNap > b.lejarat };
+  }
+  /* v6 / 3. ütem A: a vezetői „Kiadott bérletek” szűrése. Mind TISZTA függvény (böngésző nélkül próbálható); az app.js csak megjelenít.
+     „Ma”: a hívó adja a most paramétert (az app.js a saját most()-át, vagyis a böngésző órája szerinti ma + idő); itt nincs rejtett óra. */
+  var BERLET_ALLAPOTOK = ['aktiv', 'inaktiv', 'mind'];
+  /* Kis-nagybetű és ékezet nélküli alak a névkereséshez (ő/ű is: NFD után a kombináló jel lekerül). */
+  function nevKulcs(s) {
+    var t = String(s == null ? '' : s).toLowerCase();
+    if (t.normalize) t = t.normalize('NFD').replace(/[̀-ͯ]/g, '');
+    return t.replace(/\s+/g, ' ').trim();
+  }
+  /* Névkeresés: az üres keresés mindent talál; több szó esetén mindegyiknek szerepelnie kell a névben (sorrendtől függetlenül). */
+  function nevEgyezik(nev, keres) {
+    var k = nevKulcs(keres);
+    if (!k) return true;
+    var n = nevKulcs(nev);
+    return k.split(' ').every(function (szo) { return n.indexOf(szo) >= 0; });
+  }
+  /* Állapot: inaktív = lejárt (ma > lejárat) VAGY elhasznált (felhasznált >= összes); minden más aktív (a még el nem kezdődött is).
+     Ok: „lejárt” (ha mindkettő is, akkor is), különben „elhasznált”. */
+  function berletBesorolas(S, b, most) {
+    var a = berletAllas(S, b.id, most);
+    var lejart = String(most).slice(0, 10) > b.lejarat, elhasznalt = a.felhasznalt >= a.osszes;
+    var inaktiv = lejart || elhasznalt;
+    return { allapot: inaktiv ? 'inaktiv' : 'aktiv', ok: lejart ? 'lejárt' : (elhasznalt ? 'elhasznált' : ''), lejart: lejart, elhasznalt: elhasznalt, allas: a };
+  }
+  /* Dátum-tartomány: üres / hibás vég = nincs korlát. Ha tól > ig, a két vég FELCSEREL (a szűrés a két nap KÖZÖTT keres, nem ad üres listát);
+     a csere a visszaadott felcserelve jelzőben látszik, a beírt értékek nem módosulnak. */
+  function tartomany(tol, ig) {
+    var t = datumE(tol) ? tol : '', i = datumE(ig) ? ig : '', f = false;
+    if (t && i && t > i) { var x = t; t = i; i = x; f = true; }
+    return { tol: t, ig: i, felcserelve: f };
+  }
+  function tartomanyban(d, r) { return (!r.tol || d >= r.tol) && (!r.ig || d <= r.ig); }
+  /* A szűrő alapértéke és „van-e aktív szűrő” (a „Szűrők törlése” gombhoz). */
+  function berletSzuroAlap() { return { allapot: 'aktiv', nev: '', kiadTol: '', kiadIg: '', lejTol: '', lejIg: '', ervenyes: '' }; }
+  function berletSzuroAlapE(sz) {
+    var a = berletSzuroAlap(), z = sz || {};
+    return Object.keys(a).every(function (k) { return (z[k] == null ? a[k] : z[k]) === a[k]; });
+  }
+  /* Szűrés + rendezés. szuro: { allapot: aktiv|inaktiv|mind, nev, kiadTol, kiadIg, lejTol, lejIg, ervenyes }.
+     Visszaad: { sorok: [{ berlet, nev, allapot, ok, allas }], darab: { aktiv, inaktiv, mind }, felcserelve: { kiad, lej } }.
+     A darabszám az ÁLLAPOT-szűrőn kívüli többi szűrőt (név, dátumok) figyelembe veszi, így a gombok száma = amit a gomb megnyomása után látsz.
+     Rendezés: lejárat növekvő (a legközelebb lejáró felül); azonos lejáratnál név (hu), végül kezdet és azonosító. */
+  function berletSzures(S, szuro, most) {
+    var z = Object.assign(berletSzuroAlap(), szuro || {});
+    if (BERLET_ALLAPOTOK.indexOf(z.allapot) < 0) z.allapot = 'aktiv';
+    var kiad = tartomany(z.kiadTol, z.kiadIg), lej = tartomany(z.lejTol, z.lejIg), nap = datumE(z.ervenyes) ? z.ervenyes : '';
+    var mind = [], darab = { aktiv: 0, inaktiv: 0, mind: 0 };
+    (S.berletek || []).forEach(function (b) {
+      var t = keres(S.tanulok, b.tanuloId), nev = t ? t.nev : '?';
+      if (!nevEgyezik(nev, z.nev)) return;
+      if (!tartomanyban(b.kezdet, kiad) || !tartomanyban(b.lejarat, lej)) return;
+      if (nap && !(b.kezdet <= nap && nap <= b.lejarat)) return;
+      var be = berletBesorolas(S, b, most);
+      darab.mind++; darab[be.allapot]++;
+      mind.push({ berlet: b, nev: nev, allapot: be.allapot, ok: be.ok, allas: be.allas });
+    });
+    var sorok = mind.filter(function (x) { return z.allapot === 'mind' || x.allapot === z.allapot; });
+    sorok.sort(function (a, b) {
+      if (a.berlet.lejarat !== b.berlet.lejarat) return a.berlet.lejarat < b.berlet.lejarat ? -1 : 1;
+      var n = a.nev.localeCompare(b.nev, 'hu');
+      if (n) return n;
+      if (a.berlet.kezdet !== b.berlet.kezdet) return a.berlet.kezdet < b.berlet.kezdet ? -1 : 1;
+      return String(a.berlet.id) < String(b.berlet.id) ? -1 : (String(a.berlet.id) > String(b.berlet.id) ? 1 : 0);
+    });
+    return { sorok: sorok, darab: darab, felcserelve: { kiad: kiad.felcserelve, lej: lej.felcserelve } };
   }
   /* Hányadik alkalom ez az óra a bérletben (csak a megtartott órák kapnak sorszámot). */
   function berletSorszam(S, f, most) {
@@ -4014,6 +4080,7 @@
     v5Minta(allapot, t);
     v6Minta(allapot, t);
     a3MintaNap(allapot, t);
+    v6BerletInaktivMinta(allapot, t);
     return allapot;
   }
   /* v6 / A3-javítás, minta-adat: a demó összegzője valós képet adjon. A demó betöltéskor a minta-nap ELŐTTI nap összegzőjét
@@ -4041,6 +4108,41 @@
     var sz = (S.szabadsagok || []).filter(function (x) { return x.allapot === 'fuggo'; })[0];
     if (sz) { sz.letrehozva = tegnap + 'T08:15'; szabadsagErtesites(S, sz, sz.letrehozva); }
   }
+  /* 3. ütem A, utánpótlás (3A2): a bérlet-szűrők a mintán is látsszanak. Egy LEJÁRT bérlet (Tanuló Feri korábbi bérlete, 3 megtartott óra
+     a 10-ből) és egy ELHASZNÁLT bérlet (Tanuló Zsófi 2 alkalmas próbabérlete, mindkét alkalom mögött megtartott óra, a lejárat a jövőben).
+     A dátumok a minta-naphoz (t) igazodnak. Az azonosítók rögzítettek (b9001, b9002, f9001...), a kovId-hez nem nyúlnak, így a minta
+     többi azonosítója nem csúszik el. Az órák a rendezettség minden kellékével (oktatói és tanítványi igazolás) múltbeliek, így
+     a berletAllas megtartottnak számolja őket; az ütközés-ellenőrzés beosztás nélkül fut, az első szabad sávot veszi. */
+  function v6BerletInaktivMinta(S, t) {
+    var d = function (n) { return napHozzaad(t, n); };
+    var tervek = [
+      { id: 'b9001', tanulo: 't2', tipus: 'bt1', kezdet: d(-75), alkalom: 10, nev: null, orak: [-70, -55, -40], oktato: 's2' },
+      { id: 'b9002', tanulo: 't4', tipus: 'bt1', kezdet: d(-45), alkalom: 2, nev: 'Próbabérlet (2 alkalom)', orak: [-40, -33], oktato: 's1' }
+    ];
+    var n = 0;
+    tervek.forEach(function (tv) {
+      var tan = keres(S.tanulok, tv.tanulo), bt = keres(S.berletTipusok, tv.tipus);
+      if (!tan || !bt) return;
+      var erv = tv.alkalom === bt.alkalom ? bt.ervenyesNap : 60;
+      S.berletek.push({ id: tv.id, tanuloId: tan.id, tipusId: bt.id, nev: tv.nev || bt.nev, alkalom: tv.alkalom, kezdet: tv.kezdet,
+                        lejarat: napHozzaad(tv.kezdet, erv - 1), oratipusok: (bt.oratipusok || []).slice() });
+      tv.orak.forEach(function (nap) {
+        var kesz = false;
+        ['10:00', '11:30', '13:00', '14:30', '16:00'].forEach(function (kezd) {
+          (S.lovak || []).filter(function (l) { return l.iskolalo; }).forEach(function (l) {
+            if (kesz) return;
+            var f = { id: 'f' + (9001 + n), datum: d(nap), kezdes: kezd, oktatoId: tv.oktato, tipus: 'egyeni', loId: l.id, palyaId: ORATIPUSOK.egyeni.alapPalya,
+                      tanuloId: tan.id, nev: tan.nev, telefon: tan.telefon, szint: tan.szint, megjegyzes: '', allapot: 'aktiv', letrehozva: d(nap - 3), mintaLezajlott: true };
+            if (foglalasEllenorzes(S, f, null, { beosztas: false }).length) return;
+            var ig = d(nap) + 'T' + orara(Math.min(1439, percbe(kezd) + idotartam(f) + 30));
+            f.fizetesMod = 'berlet'; f.berletId = tv.id; f.igazolas = { oktato: ig, tanulo: ig }; f.fizetesIgazolas = {};
+            S.foglalasok.push(f); kesz = true; n++;
+          });
+        });
+        if (!kesz) S.mintaKihagyott = (S.mintaKihagyott || 0) + 1;
+      });
+    });
+  }
   function a3MintaNap(S, t) {
     var tegnap = napHozzaad(t, -1);
     function ido(x, p) { return x ? orara(Math.min(percbe(x) + p, 23 * 60 + 59)) : '17:00'; }
@@ -4067,7 +4169,7 @@
     oraFizetve: oraFizetve, oraMegkaptam: oraMegkaptam, tanuloRendezetlenOrai: tanuloRendezetlenOrai, foglalasFuggo: foglalasFuggo,
     kovetkezoOra: kovetkezoOra, ertesitesek: ertesitesek, ertesitesekNekem: ertesitesekNekem,
     berletTipusEllenorzes: berletTipusEllenorzes, berletTipusMent: berletTipusMent, berletTipusTorol: berletTipusTorol, berletKiad: berletKiad,
-    berletAllas: berletAllas, berletSorszam: berletSorszam, alkalmasBerlet: alkalmasBerlet, tanuloBerletei: tanuloBerletei, oktatoOrai: oktatoOrai,
+    berletAllas: berletAllas, berletSzures: berletSzures, berletBesorolas: berletBesorolas, berletSzuroAlap: berletSzuroAlap, berletSzuroAlapE: berletSzuroAlapE, nevKulcs: nevKulcs, nevEgyezik: nevEgyezik, BERLET_ALLAPOTOK: BERLET_ALLAPOTOK, berletSorszam: berletSorszam, alkalmasBerlet: alkalmasBerlet, tanuloBerletei: tanuloBerletei, oktatoOrai: oktatoOrai,
     loHetiMunkanapjai: loHetiMunkanapjai, terhelesHibak: terhelesHibak, terhelesSzin: terhelesSzin, loValaszthato: loValaszthato,
     loTerhelesBeallit: loTerhelesBeallit, pihenonapAllit: pihenonapAllit, hetiTerhelesAttekinto: hetiTerhelesAttekinto,
     palyaLezarasa: palyaLezarasa, palyaMent: palyaMent, palyaTorol: palyaTorol, palyaLezar: palyaLezar, palyaFelold: palyaFelold,
